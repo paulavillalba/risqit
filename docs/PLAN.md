@@ -28,7 +28,7 @@ Salieron de revisar los 8 CSV de `data/raw/` y la especificación. **Todas aprob
 
 ---
 
-## Incremento 0 — Esqueleto y contenedores
+## Incremento 0 — Esqueleto y contenedores ☑ (14/11)
 
 | Tarea | Criterio de finalización |
 |---|---|

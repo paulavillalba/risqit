@@ -37,9 +37,12 @@ test: test-exp test-backend test-frontend ## Corre la suite completa
 test-exp: ## Pruebas del módulo experimental (incluye la igualdad de versiones)
 	cd experiment && uv run pytest -q
 
+# Separate Compose project (risqit-test): tearing it down never touches the running app.
+TEST_COMPOSE := $(COMPOSE) -p risqit-test --profile test
+
 test-backend: ## Pruebas del servicio contra un Postgres efímero (perfil test)
-	$(COMPOSE) --profile test run --rm --build backend-test; \
-	status=$$?; $(COMPOSE) --profile test down --remove-orphans >/dev/null 2>&1; exit $$status
+	$(TEST_COMPOSE) run --rm --build backend-test; \
+	status=$$?; $(TEST_COMPOSE) down >/dev/null 2>&1; exit $$status
 
 test-frontend: ## Pruebas unitarias del frontend (Vitest)
 	cd frontend && npm test

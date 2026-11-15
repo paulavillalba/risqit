@@ -41,3 +41,29 @@ Fijadas con `==` en cada `pyproject.toml`; las transitivas, en `uv.lock`.
 - **Experimental:** statsmodels 0.15.0, scikit-posthocs 0.18.0, matplotlib 3.11.2, PyYAML 6.0.3.
 - **Servicio:** FastAPI 0.163.0, uvicorn 0.54.0, Pydantic 2.14.3, pydantic-settings 2.16.3, SQLAlchemy 2.1.8, Alembic 1.20.1, psycopg 3.3.9 (binary), argon2-cffi 25.1.0, python-multipart 0.0.33.
 - **Desarrollo:** pytest 9.2.0, httpx 0.28.1, ruff 0.17.5.
+
+## Frontend (npm, `frontend/package.json` + `package-lock.json`)
+
+Solo versiones con más de dos semanas de publicadas.
+
+| Paquete | Versión | Nota |
+|---|---|---|
+| react / react-dom | 19.3.1 | |
+| vite | 7.3.7 | Se usa Vite 7 y no 8 (ver abajo) |
+| @vitejs/plugin-react | 5.2.0 | Compatible con Vite 7 |
+| vitest | 4.0.18 | |
+| typescript | 5.9.3 | `openapi-typescript` (incremento 7) exige TypeScript `^5.x`; TS 6/7 quedan descartados |
+| jsdom | 30.1.3 | Entorno de Vitest |
+| @testing-library/react / dom | 16.3.3 / 10.4.2 | `dom` es una peer dependency obligatoria de `react` |
+
+**Por qué Vite 7:** la combinación Vite 8 + Vitest ≥ 4.1 dispara un error interno de npm 10.9 (`Cannot read properties of null (reading 'edgesOut')`) al resolver las peer dependencies de Vitest. La imagen `node:22` trae la misma versión de npm, así que el error se repetiría en Docker. Vitest 4.0.18 instala bien, pero solo admite Vite ≤ 7, y mezclar dos versiones de Vite rompe los tipos. Vite 7 + Vitest 4.0 es la combinación estable.
+
+## Imágenes base
+
+| Imagen | Uso |
+|---|---|
+| `python:3.12.16-slim` | backend (api, worker, migrate, tests) y perfil `experiment` |
+| `ghcr.io/astral-sh/uv:0.13.8` | binario de uv (misma versión que la local) |
+| `node:22.23.0-alpine` | etapa de build del frontend |
+| `nginxinc/nginx-unprivileged:1.28.0-alpine` | sirve la SPA y hace de proxy, sin root |
+| `postgres:16-alpine` | base de datos (16.16 al 14/11/2026) |
