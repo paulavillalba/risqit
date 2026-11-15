@@ -1,0 +1,12 @@
+# Shared pins: MUST be identical in experiment/ and backend/ (models are trained in one
+# environment and deserialized in the other). Edit here, then run `make lock`.
+# Verified 2026-11-14 with Python 3.12.16 (see docs/VERSIONES.md).
+numpy==2.5.4
+scipy==1.18.1
+pandas==3.1.1
+pyarrow==26.0.1
+joblib==1.6.0
+scikit-learn==1.9.1
+xgboost-cpu==3.4.1
+qiskit==2.6.2
+qiskit-machine-learning==0.9.1
