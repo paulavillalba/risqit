@@ -1,0 +1,77 @@
+# CLAUDE.md — RisQit
+
+Sistema híbrido clásico-cuántico de detección de intrusiones sobre CIC-IDS2017 (TIF, Lic. en Sistemas de Información). Compara **Random Forest**, **XGBoost** y un **QSVC simulado** bajo un protocolo común. Dos componentes: **módulo experimental reproducible** (`experiment/`) y **aplicación web** (`backend/` + `frontend/`) que expone modelos ya entrenados. **La aplicación nunca entrena ni escribe modelos.**
+
+Especificación completa: `docs/PROMPT_CLAUDE_CODE.md` y `docs/GUIA_DESARROLLO_RISQIT.md`. Plan y estado: `docs/PLAN.md`.
+Entrega: **30/11/2026**. Prioridad: que funcione con la calidad pedida, por encima de la sofisticación.
+
+## Reglas de trabajo (permanentes)
+
+1. **Un incremento por vez.** Al cerrar cada uno: correr la suite completa, informar qué quedó, comandos para probarlo y decisiones tomadas, y **frenar**. No empezar el siguiente sin confirmación explícita.
+2. **Nunca inventar resultados experimentales.** Ninguna cifra de métricas en código, documentación ni fixtures presentada como real. Los datos de prueba se generan sintéticamente y se rotulan como tales (`synthetic_*`, comentario o campo `synthetic: true`).
+3. **Ambigüedades, contradicciones o inviabilidades:** avisar con una propuesta **antes** de implementar. Nunca resolver en silencio.
+4. **Versiones exactas**, verificadas contra la compatibilidad real (Python 3.12, Qiskit 2.x, qiskit-machine-learning 0.9.x, scikit-learn, XGBoost). scikit-learn, XGBoost, Qiskit y qiskit-machine-learning **idénticos** en `experiment/` y `backend/` vía `constraints.txt` compartido + test que compara los lockfiles.
+5. **Idioma:** código, identificadores y comentarios en **inglés**; interfaz, mensajes al usuario, documentación, etiquetas de gráficos y nombres de tablas de la BD (según la especificación) en **español**.
+6. **Commits chicos y descriptivos por tarea. Nunca hacer push.**
+7. **Todo el cómputo experimental en CPU.** No usar GPU (tampoco en XGBoost: `device="cpu"`, `tree_method="hist"`), para que la comparación de costo sea en el mismo hardware.
+8. Trabajar dentro del FS de Linux (`~/risqit`), nunca en `/mnt/c`.
+9. Nada de secretos en el repo: solo `.env` (ignorado) y `.env.example`.
+
+## Entorno
+
+- PC: i7 11.ª gen (14 hilos asignados a WSL), 32 GB RAM (24 GB a WSL), GTX 1050 (no se usa). Windows 11 + WSL 2 (Ubuntu) + Docker Desktop.
+- Python del sistema es 3.14: usar siempre **`uv`** con Python **3.12** (`uv run ...`), nunca el Python del sistema.
+- Presupuesto de memoria del arnés: **~20 GB**.
+
+## Stack (fijo)
+
+- **Experimental:** Python 3.12, uv (pyproject + uv.lock), pandas/pyarrow, scikit-learn, XGBoost, Qiskit + qiskit-machine-learning, statsmodels, SciPy, scikit-posthocs, matplotlib, PyYAML.
+- **Servicio:** FastAPI, Pydantic v2, SQLAlchemy 2 + Alembic, PostgreSQL 16 (psycopg 3), argon2-cffi, joblib. El trabajador cuántico usa la misma imagen que la API.
+- **Interfaz:** React + TypeScript + Vite, React Router, TanStack Query, Recharts, tipos desde OpenAPI con `openapi-typescript`.
+- **Entorno:** Docker + Compose, nginx (proxy inverso, TLS autofirmado), Makefile.
+- **Pruebas:** pytest (experimental, servicio, integración), Vitest (mínimo), Playwright (Chromium, Firefox, Edge).
+
+## Estructura
+
+```
+CLAUDE.md, docker-compose.yml, .env.example, Makefile, constraints.txt
+config/experiment.yaml          # única fuente de grilla, semillas e hiperparámetros
+experiment/                     # paquete risqit_exp + tests
+backend/                        # paquete app: api, services, db, registry, worker, security, cli + alembic + tests
+frontend/
+infra/nginx/, infra/certs/ (ignorado)
+data/ (ignorado: raw/, processed/)
+artifacts/ (ignorado)           # <version_id>/{model.joblib, manifest.json, test_predictions.parquet}
+results/                        # CSV + PNG 300 dpi para el capítulo 7
+docs/
+```
+
+## Decisiones del protocolo experimental (configurables en `config/experiment.yaml`)
+
+- **Semilla 42 en todo.** CV estratificada de 5 pliegues. Selección de hiperparámetros solo dentro de la CV; el conjunto de prueba se usa **una única vez** por modelo final.
+- **Grilla binaria (`design: factorial`):** tamaños {250, 500, 1000, 2000} × proporción de ataque {0.50, 0.20, 0.10, 0.05} = 16 condiciones.
+- **Grilla multiclase (`design: two_axes`):** eje volumen {250, 500, 1000, 2000} con 0.50; eje desbalance 2000 con {0.50, 0.20, 0.10, 0.05}; la condición 2000/0.50 es compartida y se entrena una sola vez → 7 condiciones.
+- **Multiclase:** benigno + 6 familias (DoS, DDoS, PortScan, FuerzaBruta, Web, Botnet); la proporción de ataque se reparte en partes iguales entre las 6. Infiltración y Heartbleed solo cuentan como "ataque" en la binaria.
+- **Viabilidad:** antes de entrenar, cada clase debe tener ≥ 10 muestras en la submuestra; si no, la condición queda `inviable` con motivo y no se entrena (y hay que avisar).
+- **Conjunto de prueba común:** 10.000 flujos, estratificado, ≥ 100 por familia multiclase, disjunto del pool de entrenamiento, semilla 42.
+- **Variabilidad:** toda métrica de CV se informa como media ± desvío estándar entre pliegues.
+- **Pipeline común:** `StandardScaler → PCA(n_components=8) → MinMaxScaler(feature_range=(0, π))`, ajustado solo con el pliegue de entrenamiento y serializado con cada modelo.
+- **RF:** n_estimators ∈ {100, 200}, max_depth ∈ {10, 20, None}, min_samples_leaf ∈ {1, 2}. Convergencia: árboles de a 25 con `warm_start`, registrando el error de validación; indicador = cantidad de árboles desde la que el error se estabiliza (criterio documentado en `docs/PLAN.md`).
+- **XGBoost:** max_depth ∈ {4, 6}, learning_rate ∈ {0.05, 0.1}, máx. 500 rondas, early stopping sobre el pliegue de validación. Convergencia = `best_iteration`. Modelo final reentrenado con el promedio de rondas. Persistir el LabelEncoder.
+- **QSVC (armado a mano, sin serializar objetos de Qiskit):** `zz_feature_map(8, reps=2, entanglement="linear")` + `FidelityStatevectorKernel` (vector de estado exacto, sin ruido) sobre `X * bandwidth`, bandwidth ∈ {0.1, 0.25, 0.5, 1.0}; matriz de kernel explícita (tiempo aparte) + `SVC(kernel="precomputed")`, C ∈ {1, 10}; kernel recalculado por pliegue. Convergencia = `n_iter_` con `max_iter` explícito y configurable. Concentración: desvío de los valores fuera de la diagonal < 0.01 → `flag_kernel_concentrado=true`. Profundidad del circuito leída del objeto circuito. Artefacto: pipeline, SVC, características de entrenamiento transformadas, configuración del mapa y clases.
+- **Puntaje:** RF/XGB → `predict_proba` de la clase predicha, rótulo "Probabilidad (no calibrada)". QSVC → `decision_function` (multiclase: valor de la clase predicha con `decision_function_shape="ovr"`), rótulo "Margen de decisión" + tooltip aclarando que no es probabilidad. **Prohibido `probability=True` (Platt).** La curva PR binaria usa estos puntajes.
+- **Importancia de atributos:** por permutación sobre los atributos originales a través del pipeline completo, `permutation_importance(scoring="f1_macro", n_repeats=5, random_state=42)`, muestra estratificada de 2.000 flujos de prueba, solo RF y XGB; se guarda en el manifiesto (media y desvío); la app muestra el top 15 y aclara que atributos correlacionados se reparten la importancia.
+- **Hilos y tiempos:** `n_jobs` configurable y registrado en el manifiesto; para las mediciones de tiempo, **los tres modelos se entrenan con la misma cantidad de hilos**.
+- **Manifiesto:** configuración, semilla, versiones de bibliotecas, SHA-256 del joblib y de las particiones, hiperparámetros, métricas, tiempos, iteraciones, flags, `n_jobs`.
+
+## Reglas del servicio (resumen)
+
+- SHA-256 del artefacto verificado **antes** de `joblib.load`; si no coincide, se rechaza y se audita.
+- `./artifacts` montado **de solo lectura** en `api` y `worker`. Solo `web` publica puertos (443 y 80→443).
+- Argon2id; contraseña ≥ 12 caracteres contra lista local de comunes, sin reglas de composición. Sesión del lado del servidor (en BD solo el hash del token), cookie `HttpOnly; Secure; SameSite=Strict` firmada con `SESSION_SECRET`, 30 min de inactividad, logout revoca. 5 fallos → bloqueo 15 min con mensaje genérico. Verificación de `Origin` en métodos que modifican. Una sola dependencia `require_role(...)` en todas las rutas (roles: `analista`, `admin`).
+- Cola cuántica = tabla `resultados_clasificacion`, tomada con `FOR UPDATE SKIP LOCKED` en una sentencia atómica; subproceso con 60 s de límite; 3 intentos → `fallido`; recuperación de `en_proceso` al arrancar. Una falla del trabajador nunca afecta los resultados clásicos.
+- **Contrato OpenAPI congelado** una vez aprobado (`docs/openapi.json`); el frontend genera sus tipos desde ahí.
+
+## Comandos (a medida que existan)
+
+`make up | down | logs | certs | test | prepare | grid-smoke | grid | stats | report | fmt | lint`

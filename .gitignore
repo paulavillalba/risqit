@@ -1,0 +1,7 @@
+data/
+artifacts/
+infra/certs/
+.env
+__pycache__/
+.venv/
+node_modules/

@@ -1,0 +1,151 @@
+# Plan de trabajo — RisQit
+
+Un incremento por vez. Cada tarea termina con un commit chico. Al cerrar cada incremento: suite completa, resumen (qué quedó, cómo probarlo, decisiones) y **pausa hasta tu confirmación**.
+
+Estado: ☐ pendiente · ◐ en curso · ☑ terminado
+
+---
+
+## Puntos a confirmar antes de empezar (regla 4)
+
+Salen de revisar los 8 CSV de `data/raw/` y la especificación. Cada uno trae una propuesta y queda **bloqueado** hasta que lo confirmes.
+
+| # | Tema | Qué encontré | Propuesta |
+|---|---|---|---|
+| P1 | Columnas a quitar | Los CSV son la versión **MachineLearningCVE** (79 columnas). **No tienen** Flow ID, Source IP, Destination IP, Source Port ni Timestamp; sí tienen `Destination Port`. | La regla se implementa igual (quita esas columnas *si existen*) y `depuracion.csv` registra 0 filas/columnas afectadas. **`Destination Port` se conserva como atributo**, porque la especificación no pide sacarlo (ojo: en la literatura se lo critica como atajo). Decime si preferís quitarlo. |
+| P2 | Id estable por flujo | Al no haber Flow ID, hace falta un id propio. | `flow_id` = entero asignado en orden determinista (archivo ordenado por nombre + número de fila) **antes** de depurar. Es el id que usan las particiones, las huellas y la API. |
+| P3 | Duplicados | "Duplicados" admite dos lecturas. | Regla 1: duplicados exactos (atributos + etiqueta) → se deja la primera aparición. Regla 2 (aparte en `depuracion.csv`): filas con atributos idénticos y **etiquetas distintas** → se eliminan todas, porque son contradictorias. |
+| P4 | Composición del ataque en la binaria | La especificación fija la proporción de ataque, pero no cómo se reparte entre las familias. | Muestreo **proporcional a la distribución natural** de las familias en el pool (estratificado por familia). Consecuencia: Heartbleed (11 filas) e Infiltración (36) casi nunca aparecen en las submuestras. Alternativa: repartir en partes iguales, como en la multiclase. |
+| P5 | Redondeo de cuotas | 2000 × 0,05 / 6 = 16,67 por familia; 250 × 0,05 = 12,5 ataques. | Método del **mayor resto** con desempate determinista (orden fijo de familias). Las cantidades reales por clase se guardan en el manifiesto. Mínimo resultante: 12 ataques en binaria 250/0,05 y 16 por familia en multiclase 2000/0,05 → todas las condiciones viables (≥ 10). |
+| P6 | Conjunto de prueba | Con 10.000 flujos proporcionales, Botnet y Web quedarían por debajo de 100 y Heartbleed en 0. | Asignación proporcional + piso de 100 para las 6 familias multiclase, descontado del benigno. Infiltración y Heartbleed entran con su cuota proporcional (pueden quedar en 0–1), así que el test binario no es "natural" (≈ 20 % de ataque). En la evaluación **multiclase**, las filas de Infiltración y Heartbleed se **excluyen** del test. |
+| P7 | Criterio de estabilización de RF | Me pediste definirlo. | Con los hiperparámetros elegidos, en cada pliegue se agregan árboles de a 25 hasta n_estimators (mín. 200 para tener una curva). Árboles de convergencia = menor *t* tal que para todo *t' ≥ t* se cumple \|err(t') − err(final)\| ≤ 0,005 (configurable). Se informa media ± desvío entre pliegues y como fracción de n_estimators. |
+| P8 | `max_iter` del QSVC | Con un `max_iter` finito el SVC puede cortar antes de converger. En multiclase, `n_iter_` es un vector (uno por par OvO). | `max_iter` = 100.000 (configurable). Convergencia = `max(n_iter_) / max_iter`. Si se alcanza el tope: `flag_no_convergio=true` + se registra el warning. |
+| P9 | Margen en multiclase | Con `decision_function_shape="ovr"`, sklearn deriva el valor a partir de los votos OvO más una confianza: no es un margen geométrico. | Mantenerlo (es lo decidido), pero el tooltip lo aclara: "en multiclase es un puntaje de votos + confianza". |
+| P10 | Hilos y paralelismo | "Mismos hilos por modelo" + paralelismo entre pliegues y condiciones. | Cada ajuste corre con **1 hilo** (RF `n_jobs=1`, XGB `nthread=1`, BLAS/OpenMP = 1 por variables de entorno). El paralelismo es **externo** (procesos joblib sobre condición × modelo), con `n_jobs` configurable y registrado. Así los tiempos son comparables. Opción `timing_mode: serial` para una corrida de tiempos sin contención si la querés para el 7.5. |
+| P11 | Modelo final por condición | Está implícito. | Después de la CV: se reajusta pipeline + modelo con los mejores hiperparámetros sobre **toda** la submuestra de la condición y se evalúa una vez en el test común. |
+| P12 | Early stopping de XGB | Usar el pliegue de validación tanto para el early stopping como para elegir hiperparámetros introduce un sesgo optimista leve. | Aceptarlo (práctica estándar y protocolo idéntico para todas las condiciones) y mencionarlo como limitación en el capítulo. |
+| P13 | Edge en Playwright | En WSL/Linux, `channel: "msedge"` requiere instalar Microsoft Edge para Linux (`npx playwright install msedge`, pide `sudo`). | Lo instalo en el incremento 7. Si no se puede, Edge corre desde Windows como contingencia. |
+
+---
+
+## Incremento 0 — Esqueleto y contenedores
+
+| Tarea | Criterio de finalización |
+|---|---|
+| 0.1 Verificar compatibilidad y fijar versiones (Py 3.12, Qiskit 2.x, qiskit-machine-learning 0.9.x, sklearn, XGBoost) → `constraints.txt` | Resolución con `uv` sin conflictos en ambos proyectos; versiones exactas anotadas con su justificación en `docs/VERSIONES.md` |
+| 0.2 Monorepo: `.gitignore`, `.env.example`, `config/experiment.yaml` (esqueleto), carpetas | `git status` limpio; `data/`, `artifacts/`, `infra/certs/` y `.env` ignorados |
+| 0.3 `experiment/` y `backend/` con pyproject + uv.lock + test de igualdad de lockfiles | `make test` corre ese test y pasa; si se cambia una versión en un solo lado, falla |
+| 0.4 Backend mínimo: FastAPI con `/api/health`, `app.worker` placeholder, Alembic inicializado, Dockerfile no root | La imagen construye; `/api/health` responde 200 |
+| 0.5 Frontend placeholder (Vite + React + TS) + Dockerfile multi-stage → nginx (SPA, proxy `/api`, TLS 443, 80→443) | `https://localhost` muestra el placeholder |
+| 0.6 `docker-compose.yml`: db, migrate, api, worker, web; healthchecks; `depends_on` con condiciones; artifacts `:ro`; perfiles `test` y `experiment` | `docker compose config` válido; solo `web` publica puertos |
+| 0.7 Makefile (`up, down, logs, certs, test, prepare, grid-smoke, grid, stats, report, fmt, lint`) + `make certs` con openssl | Los objetivos existen (los de incrementos futuros avisan "no implementado") |
+| **Cierre** | `docker compose up -d --build` desde cero levanta todo; `https://localhost` muestra el placeholder y `/api/health` responde |
+
+## Incremento 1 — Base experimental (RF-EXP-01)
+
+| Tarea | Criterio de finalización |
+|---|---|
+| 1.1 `config/experiment.yaml` completo (grillas `factorial`/`two_axes`, semillas, test, pipeline, hiperparámetros) + loader validado | Test: la grilla binaria expande a 16 condiciones y la multiclase a 7 (2000/0,50 una sola vez) |
+| 1.2 `prepare` — carga: 8 CSV, numéricos en float32, encabezados normalizados, quitar `Fwd Header Length.1`, tabla explícita de etiquetas web, `flow_id` (P2) | Test con CSV sintético: encabezados con espacios, etiqueta `Web Attack � XSS` corregida, columna duplicada eliminada |
+| 1.3 `prepare` — depuración (duplicados P3, ±inf/NaN, columnas identificadoras P1) con conteo por regla y clase → `results/depuracion.csv` | Test sintético: conteos exactos por regla y clase |
+| 1.4 Familias + etiquetas binaria/multiclase; separación del test común (P6) | Test: 10.000 filas, ≥ 100 por familia, disjunto del pool, determinista |
+| 1.5 Persistencia: Parquet (test + pool), huellas SHA-256, `data/processed/schema.json` (atributos, tipos y orden) | `make prepare` sobre los datos reales termina y genera los archivos; la segunda corrida da las mismas huellas |
+| 1.6 Generador de submuestras (P4, P5) + control de viabilidad + 5 particiones estratificadas con huellas | Test: dos corridas → mismas huellas; conteos por clase según cuotas; caso inviable forzado → `inviable` con motivo |
+| 1.7 Pipeline común (`StandardScaler → PCA(8) → MinMaxScaler(0, π)`) | Test sin filtración: ajustado solo con el train del pliegue (estadísticos ≠ los de train+val; rango [0, π] en train) |
+| **Cierre** | Suite verde; `make prepare` real ejecutado; muestro `depuracion.csv` y los conteos por familia (cifras **de los datos**, no de modelos) |
+
+## Incremento 2 — Modelos y arnés (RF-EXP-02, RF-EXP-03)
+
+| Tarea | Criterio de finalización |
+|---|---|
+| 2.1 RF con grilla, CV y convergencia con `warm_start` (P7) | Test sintético: elige hiperparámetros, devuelve la curva de error y los árboles de convergencia |
+| 2.2 XGB con grilla, early stopping, `best_iteration`, reentrenamiento con el promedio de rondas, LabelEncoder persistido, CPU | Test sintético con etiquetas string → decodifica bien después de cargar |
+| 2.3 QSVC a mano: `zz_feature_map`, `FidelityStatevectorKernel`, bandwidth, kernel explícito cronometrado, `SVC(precomputed)`, `n_iter_`/`max_iter` (P8), flag de concentración, profundidad del circuito, artefacto sin objetos de Qiskit | Test QSVC mínimo (2 qubits, 20 muestras) de punta a punta: entrena, serializa, carga y predice; flag de concentración con un caso forzado |
+| 2.4 Puntajes (proba de la clase predicha / margen) y métricas: accuracy, P/R/F1 macro, micro y por clase, matriz de confusión, curva PR binaria; CV como media ± desvío | Tests de forma y consistencia sobre predicciones sintéticas |
+| 2.5 Arnés reanudable: recorre condiciones, saltea las hechas, registra fallidas y sigue, paralelismo externo (P10), tiempos (entrenamiento, kernel, inferencia por muestra) | Test: corrida interrumpida + reanudación no repite condiciones; una condición que falla no frena el resto |
+| 2.6 Export: `artifacts/<version_id>/{model.joblib, manifest.json, test_predictions.parquet}` con huellas y versiones | Tests: manifiesto completo (todas las claves); la huella cambia si se altera el joblib |
+| 2.7 Importancia por permutación (RF y XGB, atributos originales a través del pipeline) | Test sintético: media y desvío por atributo en el manifiesto |
+| 2.8 `make grid-smoke` (250/0,50, ambas tareas) y `make grid` | `grid-smoke` real en pocos minutos; muestro duración y artefactos generados |
+| 2.9 Script de referencia (RF + XGB, pool completo, todos los atributos), informado aparte | Corre sobre los datos reales; su salida queda separada de la comparación |
+| 2.10 `experiment/colab_runner.ipynb` (instala versiones fijadas e importa el paquete) | El notebook no duplica código; instrucciones en el README |
+| **Cierre** | Suite verde + `grid-smoke` real. **Momento para lanzar `make grid` en la PC** |
+
+## Incremento 3 — Estadística y exportación (capítulo 7)
+
+| Tarea | Criterio de finalización |
+|---|---|
+| 3.1 `stats`: McNemar + Holm, Friedman, Nemenyi, α = 0,05, sobre resultados guardados | Tests con predicciones sintéticas de resultado conocido |
+| 3.2 `report`: CSV + PNG 300 dpi — 7.2 desempeño, 7.3 F1 macro vs. tamaño, 7.4 recall/F1 de ataques vs. desbalance, mapa de calor binario por modelo, 7.5 convergencia (fracción del máximo) y costo, tests estadísticos, inviables; etiquetas en español | Corre sobre la salida de `grid-smoke`; las figuras existen y se abren |
+| **Cierre** | Suite verde; `make stats && make report` funcionan sobre los resultados disponibles |
+
+## Incremento 4 — BD, autenticación y seguridad (RF-AUT-01, RF-AUT-02, RNF-01)
+
+| Tarea | Criterio de finalización |
+|---|---|
+| 4.1 Modelos SQLAlchemy + migración inicial (10 tablas, índices del historial y la cola) | `alembic upgrade head` sobre una BD vacía; test de ida y vuelta (upgrade/downgrade) |
+| 4.2 Contraseñas: Argon2id, ≥ 12, lista local de comunes | Tests de rechazo (corta, común) |
+| 4.3 Sesiones: token aleatorio, hash en BD, cookie firmada `HttpOnly; Secure; SameSite=Strict`, 30 min de inactividad, logout revoca | Tests: sin cookie, cookie alterada, vencida, revocada |
+| 4.4 Bloqueo: 5 fallos → 15 min, mensaje genérico | Test: 6.º intento bloqueado aun con la contraseña correcta; mismo mensaje que con usuario inexistente |
+| 4.5 Verificación de `Origin` + `require_role(...)` + test que recorre todas las rutas y exige la dependencia | Tests: Origin ajeno → 403; rol insuficiente → 403 |
+| 4.6 Auditoría + CLI `python -m app.cli create-admin` | Tests: cada evento queda auditado |
+| **Cierre** | Suite verde (con el Postgres efímero del perfil `test`) |
+
+## Incremento 5 — Registro de modelos, métricas y contrato (RF-TAB-01, RF-CFG-01, RNF-02)
+
+| Tarea | Criterio de finalización |
+|---|---|
+| 5.1 Escaneo de `/artifacts`: SHA-256 antes de `joblib.load`; rechazo + auditoría | Test: artefacto alterado → rechazado y auditado, sin deserializar |
+| 5.2 Carga de métricas y predicciones a la BD; versiones activas en memoria; cambio atómico | Test: si la escritura en la BD falla, la memoria no cambia |
+| 5.3 Todas las rutas del contrato con esquemas Pydantic y respuestas de ejemplo | Tests por ruta (OK + rechazos) |
+| 5.4 Exportar `docs/openapi.json` | **Pausa para que revises el contrato.** Una vez aprobado, queda congelado |
+
+## Incremento 6 — Clasificación y trabajador cuántico (RF-CLA-01, RF-HIS-01, RNF-03, RNF-04)
+
+| Tarea | Criterio de finalización |
+|---|---|
+| 6.1 Flujo de prueba: predicciones precalculadas de los 3 modelos + etiqueta real | Test |
+| 6.2 Registro manual: validador contra `schema.json` que lista faltantes/inválidos; RF y XGB al instante; QSVC `pendiente` | Tests: fila válida, faltantes, no numéricos; clásica < 2 s (RNF-03) |
+| 6.3 Trabajador: `FOR UPDATE SKIP LOCKED` atómico, subproceso con 60 s, 3 intentos → `fallido`, recuperación de `en_proceso` | Tests: dos trabajadores no toman la misma tarea; timeout; recuperación |
+| 6.4 Historial filtrable y paginado | Tests de filtros |
+| **Cierre** | Integración de punta a punta con un QSVC mínimo; falla inducida → los resultados clásicos siguen registrados (RNF-04) |
+
+## Incremento 7 — Interfaz (RNF-06, RNF-07)
+
+| Tarea | Criterio de finalización |
+|---|---|
+| 7.1 Tipos con `openapi-typescript`, cliente, TanStack Query, router, barra de navegación, guardas por rol | Vitest mínimo |
+| 7.2 Inicio de sesión + Tablero (filtros, tabla de 3 modelos, matriz de confusión, métricas por clase) | Estados de carga y error visibles |
+| 7.3 Clasificación (3 pestañas; polling del QSVC; etiqueta real en los flujos de prueba; rótulos y tooltip del puntaje) | Validación que indica qué atributo falla |
+| 7.4 Historial (desacuerdos resaltados), Configuración, Usuarios, Auditoría | Solo el admin ve y modifica lo suyo |
+| 7.5 Playwright: funciones Must en Chromium, Firefox y Edge (P13) | Los 3 navegadores en verde |
+
+## Incremento 8 — Should y Could (RF-CLA-02, RF-TAB-02, RF-TAB-03)
+
+| Tarea | Criterio de finalización |
+|---|---|
+| 8.1 Lote CSV: límite de tamaño, resumen estadístico, tope configurable de filas para el QSVC | Tests: archivo excedido → 413; filas inválidas informadas |
+| 8.2 Curvas de F1 macro vs. tamaño y vs. desbalance | Se ven en el tablero |
+| 8.3 Importancia por permutación: top 15 con desvío + aclaración sobre atributos correlacionados | Se ve en el tablero (solo RF y XGB) |
+| 8.4 Mapa de calor tamaño × proporción (solo binaria) | Se ve en el tablero |
+
+## Incremento 9 — Cierre
+
+| Tarea | Criterio de finalización |
+|---|---|
+| 9.1 README en español (requisitos, un solo comando, grilla local/Colab, registrar modelos, regenerar `results/`) | Revisado por vos |
+| 9.2 Encabezados de seguridad en nginx (CSP, HSTS, nosniff, frame-ancestors) | Test/curl que los verifica |
+| 9.3 RNF-05: clon limpio + `docker compose up --build` | Ejecutado y documentado |
+| 9.4 `docs/TRAZABILIDAD.md` (cada RF/RNF → prueba) + resumen final (cantidad de pruebas, duración, limitaciones: TLS autofirmado, lista local de contraseñas, simulación sin ruido) | Entregado |
+
+---
+
+## Calendario orientativo (entrega 30/11)
+
+| Fechas | Incrementos |
+|---|---|
+| 14–16/11 | 0, 1, 2 → lanzar `make grid` |
+| 17–18/11 | 3, 4 |
+| 19–21/11 | 5 (contrato congelado), 6 |
+| 22–25/11 | 7, 8 |
+| 26–28/11 | 9 + registro de los modelos definitivos |
+| 29–30/11 | Margen |
