@@ -1,4 +1,4 @@
-"""Shared libraries must be pinned identically in constraints.txt, both pyprojects and both locks."""
+"""Shared libraries must be pinned identically in constraints.txt, pyprojects and locks."""
 
 import tomllib
 from pathlib import Path
