@@ -28,4 +28,4 @@ USER root
 RUN uv sync --frozen
 COPY tests ./tests
 USER risqit
-CMD ["pytest", "-q"]
+CMD ["pytest", "-q", "-p", "no:cacheprovider"]
