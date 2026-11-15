@@ -1,0 +1,88 @@
+# RisQit — experimental protocol configuration (single source of truth).
+# Values decided on 2026-11-14 (see CLAUDE.md and docs/PLAN.md, P1–P13).
+# Increment 0: skeleton. The loader and its validation arrive in increment 1.
+
+seed: 42
+
+paths:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  artifacts_dir: artifacts
+  results_dir: results
+
+prepare:
+  dtype: float32
+  drop_duplicate_columns: ["Fwd Header Length.1"]
+  # Identifier columns: removed if present (MachineLearningCVE CSVs do not include them).
+  identifier_columns: ["Flow ID", "Source IP", "Destination IP", "Source Port", "Timestamp"]
+  # Removed as its own cleaning rule: documented shortcut feature (Engelen et al., 2021; Arp et al., 2022).
+  shortcut_columns: ["Destination Port"]
+
+families:
+  # Multiclass classes: BENIGN + 6 families. Infiltration and Heartbleed are "attack" only in binary.
+  multiclass: [DoS, DDoS, PortScan, FuerzaBruta, Web, Botnet]
+  binary_only: [Infiltracion, Heartbleed]
+
+test_set:
+  size: 10000
+  min_per_multiclass_family: 100
+
+cv:
+  n_splits: 5
+  stratified: true
+
+viability:
+  min_per_class: 10
+
+tasks:
+  binary:
+    design: factorial
+    sizes: [250, 500, 1000, 2000]
+    attack_proportions: [0.50, 0.20, 0.10, 0.05]
+    attack_allocation: natural   # proportional to the family distribution in the pool
+  multiclass:
+    design: two_axes
+    volume_axis: {sizes: [250, 500, 1000, 2000], attack_proportion: 0.50}
+    imbalance_axis: {size: 2000, attack_proportions: [0.50, 0.20, 0.10, 0.05]}
+    attack_allocation: equal     # split equally among the 6 families
+
+smoke:
+  size: 250
+  attack_proportion: 0.50
+
+pipeline:
+  pca_components: 8
+  minmax_range: [0.0, 3.141592653589793]
+
+models:
+  rf:
+    grid:
+      n_estimators: [100, 200]
+      max_depth: [10, 20, null]
+      min_samples_leaf: [1, 2]
+    convergence:
+      step: 25
+      tolerance: 0.005
+  xgb:
+    grid:
+      max_depth: [4, 6]
+      learning_rate: [0.05, 0.1]
+    max_rounds: 500
+    early_stopping_rounds: 20
+  qsvc:
+    feature_map: {reps: 2, entanglement: linear}
+    bandwidth: [0.1, 0.25, 0.5, 1.0]
+    C: [1, 10]
+    max_iter: 100000
+    concentration_threshold: 0.01
+
+permutation_importance:
+  models: [rf, xgb]
+  scoring: f1_macro
+  n_repeats: 5
+  sample_size: 2000
+  top_k_display: 15
+
+execution:
+  n_jobs: 4              # parallel conditions (processes); recorded in every manifest
+  threads_per_model: 1   # every model trains single-threaded for comparable timings

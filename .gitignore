@@ -1,7 +1,31 @@
+# Data and generated models (never versioned)
 data/
-artifacts/
-infra/certs/
+artifacts/*
+!artifacts/.gitkeep
+
+# Secrets and certificates
 .env
+infra/certs/*
+!infra/certs/.gitkeep
+
+# Python
 __pycache__/
+*.py[cod]
 .venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node / frontend
 node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
