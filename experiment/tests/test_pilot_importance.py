@@ -61,3 +61,17 @@ def test_permutation_importance_reports_every_raw_feature():
     means = [f["mean"] for f in imp["features"]]
     assert means == sorted(means, reverse=True)
     assert all(f["std"] >= 0 for f in imp["features"])
+
+
+def test_vectorized_measurement_matches_qiskit_kernel():
+    # The measurement-only variant must give the same matrix as FidelityStatevectorKernel.
+    from risqit_exp.models import qsvc
+    from risqit_exp.pilot import vectorized_fidelity
+
+    cfg = small_config(pca_components=3)
+    rng = np.random.default_rng(0)
+    x, y = rng.uniform(0, np.pi, (12, 3)), rng.uniform(0, np.pi, (5, 3))
+    kernel, circuit = qsvc.make_kernel(qsvc.feature_map_config(3, cfg))
+    k_q, _ = qsvc.kernel_matrix(kernel, y, x)
+    k_v, _ = vectorized_fidelity(circuit, y, x)
+    np.testing.assert_allclose(k_v, k_q, atol=1e-12)

@@ -44,23 +44,44 @@ def _split(cfg: Config, pool_fam: pd.DataFrame, cond: Condition) -> pd.DataFrame
     return s.frame
 
 
+def vectorized_fidelity(circuit, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, float]:
+    """MEASUREMENT ONLY (not used by any model): the same fidelities |<x|y>|^2 as
+    FidelityStatevectorKernel, from the same exact statevectors, but with one matrix
+    product instead of Qiskit's per-pair Python loop. Used to size the loop's overhead."""
+    from qiskit.quantum_info import Statevector
+
+    t0 = time.perf_counter()
+    sx = np.array([Statevector(circuit.assign_parameters(v)).data for v in x])
+    sy = np.array([Statevector(circuit.assign_parameters(v)).data for v in y])
+    k = np.abs(sx.conj() @ sy.T) ** 2
+    return k, time.perf_counter() - t0
+
+
 def kernel_timing(cfg: Config, data) -> dict:
     from risqit_exp.models import qsvc
 
     limit_threads(1)
     tr, va = data.folds != 0, data.folds == 0
     pipe = pipeline_from_config(cfg)
-    z_tr = pipe.fit_transform(data.x[tr])
-    z_va = pipe.transform(data.x[va])
-    kernel, _ = qsvc.make_kernel(qsvc.feature_map_config(z_tr.shape[1], cfg))
-    _, s_tr = qsvc.kernel_matrix(kernel, z_tr * KERNEL_BANDWIDTH)
-    _, s_va = qsvc.kernel_matrix(kernel, z_va * KERNEL_BANDWIDTH, z_tr * KERNEL_BANDWIDTH)
+    z_tr = pipe.fit_transform(data.x[tr]) * KERNEL_BANDWIDTH
+    z_va = pipe.transform(data.x[va]) * KERNEL_BANDWIDTH
+    kernel, circuit = qsvc.make_kernel(qsvc.feature_map_config(z_tr.shape[1], cfg))
+    k_tr, s_tr = qsvc.kernel_matrix(kernel, z_tr)
+    k_va, s_va = qsvc.kernel_matrix(kernel, z_va, z_tr)
+    v_tr, vs_tr = vectorized_fidelity(circuit, z_tr, z_tr)
+    v_va, vs_va = vectorized_fidelity(circuit, z_va, z_tr)
     return {
         "n": data.condition.size,
         "n_train": int(tr.sum()),
         "n_val": int(va.sum()),
+        "bandwidth": KERNEL_BANDWIDTH,
         "kernel_train_s": s_tr,
         "kernel_val_s": s_va,
+        "vectorizado_train_s (solo medicion)": vs_tr,
+        "vectorizado_val_s (solo medicion)": vs_va,
+        "max_dif_vectorizado_vs_qiskit": float(
+            max(np.abs(k_tr - v_tr).max(), np.abs(k_va - v_va).max())
+        ),
     }
 
 
