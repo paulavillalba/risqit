@@ -80,6 +80,8 @@ models:
     C: [1, 10]
     max_iter: 100000
     concentration_threshold: 0.01
+  svm:   # "SVM clásico (control)" (P19): reuses qsvc.C and qsvc.max_iter, same folds/pipeline
+    gamma: [scale, 0.1, 1, 10]
 
 permutation_importance:
   models: [rf, xgb]
