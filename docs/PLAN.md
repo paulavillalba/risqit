@@ -45,7 +45,7 @@ Salieron de revisar los 8 CSV de `data/raw/` y la especificación. **Todas aprob
 | 0.7 Makefile (`up, down, logs, certs, test, prepare, grid-smoke, grid, stats, report, fmt, lint`) + `make certs` con openssl | Los objetivos existen (los de incrementos futuros avisan "no implementado") |
 | **Cierre** | `docker compose up -d --build` desde cero levanta todo; `https://localhost` muestra el placeholder y `/api/health` responde |
 
-## Incremento 1 — Base experimental (RF-EXP-01)
+## Incremento 1 — Base experimental (RF-EXP-01) ◐ (tareas 1.1–1.7 hechas; falta cierre)
 
 | Tarea | Criterio de finalización |
 |---|---|
