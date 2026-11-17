@@ -1,0 +1,170 @@
+"""Harness, export and baselines end to end on a SYNTHETIC prepared dataset.
+
+Reduced grids keep it fast; every number produced here is synthetic.
+"""
+
+import json
+
+import pandas as pd
+import pytest
+
+import risqit_exp.run as run_mod
+from risqit_exp.config import Condition
+from risqit_exp.export import MANIFEST, MANIFEST_KEYS, MODEL, RESULT, verify_artifact
+from risqit_exp.harness import run_grid, unit_dir
+from risqit_exp.models import MODELS
+from risqit_exp.prepare import run_prepare
+from risqit_exp.run import ALL_MODELS, version_id
+from tests.synthetic import synthetic_config
+
+CONDS = [Condition("binary", 60, 0.5), Condition("multiclass", 120, 0.5)]
+REPS = 2
+
+
+def _fast(cfg):
+    m = cfg.raw["models"]
+    m["rf"]["grid"] = {"n_estimators": [100], "max_depth": [None], "min_samples_leaf": [1]}
+    m["xgb"]["grid"] = {"max_depth": [3], "learning_rate": [0.1]}
+    m["xgb"]["max_rounds"], m["xgb"]["early_stopping_rounds"] = 40, 5
+    m["qsvc"]["bandwidth"], m["qsvc"]["C"] = [1.0], [1]
+    m["svm"]["gamma"] = ["scale"]
+    cfg.raw["pipeline"]["pca_components"] = 3
+    cfg.raw["permutation_importance"]["sample_size"] = 40
+    return cfg
+
+
+@pytest.fixture(scope="module")
+def grid(tmp_path_factory):
+    cfg = _fast(synthetic_config(tmp_path_factory.mktemp("grid")))
+    run_prepare(cfg)
+    summary = run_grid(cfg, CONDS, REPS, n_jobs=1, echo=lambda *_: None)
+    return cfg, summary
+
+
+def _record(cfg, cond, r, key):
+    return json.loads((unit_dir(cfg, cond, r) / key / RESULT).read_text())
+
+
+def test_every_unit_and_model_completes(grid):
+    cfg, summary = grid
+    assert summary["ran"] == 4 and not summary["failed"] and not summary["inviable"]
+    for cond in CONDS:
+        for r in range(REPS):
+            for key in ALL_MODELS:
+                assert (unit_dir(cfg, cond, r) / key / RESULT).exists()
+            assert (unit_dir(cfg, cond, r) / "baselines.json").exists()
+
+
+def test_only_repetition_zero_exports_app_artifacts(grid):
+    cfg, _ = grid
+    arts = sorted(p.name for p in cfg.path("artifacts_dir").iterdir() if not p.name.startswith("."))
+    assert arts == sorted(version_id(k, c, cfg) for c in CONDS for k in ALL_MODELS)
+    assert not list(cfg.path("runs_dir").rglob(MODEL))  # no joblib among run results
+
+
+def test_manifest_is_complete_and_hash_verifies(grid):
+    cfg, _ = grid
+    for key in ALL_MODELS:
+        adir = cfg.path("artifacts_dir") / version_id(key, CONDS[0], cfg)
+        manifest = json.loads((adir / MANIFEST).read_text())
+        assert set(MANIFEST_KEYS) <= set(manifest), key
+        assert manifest["repetition"] == 0 and manifest["seeds"]["subsample_and_folds"] == 42
+        assert verify_artifact(adir)
+
+
+def test_tampered_joblib_fails_verification(grid, tmp_path):
+    cfg, _ = grid
+    src = cfg.path("artifacts_dir") / version_id("rf", CONDS[0], cfg)
+    import shutil
+
+    dst = tmp_path / "copy"
+    shutil.copytree(src, dst)
+    with open(dst / MODEL, "ab") as fh:
+        fh.write(b"\x00")
+    assert not verify_artifact(dst)
+
+
+def test_repetitions_use_their_own_seed_and_subsample(grid):
+    cfg, _ = grid
+    r0, r1 = (_record(cfg, CONDS[1], r, "rf") for r in (0, 1))
+    assert (r0["seeds"]["subsample_and_folds"], r1["seeds"]["subsample_and_folds"]) == (42, 43)
+    assert r0["data"]["partition"]["sample_sha256"] != r1["data"]["partition"]["sample_sha256"]
+    assert r0["data"]["test_content_sha256"] == r1["data"]["test_content_sha256"]
+
+
+def test_record_contents(grid):
+    cfg, _ = grid
+    rec = _record(cfg, CONDS[0], 1, "qsvc")
+    assert rec["display_name"] == "QSVC (simulado)" and rec["score_label"] == "Margen de decisión"
+    assert set(rec["flags"]) == {"flag_no_convergio", "flag_kernel_concentrado"}
+    assert rec["circuit"]["depth"] > 0 and rec["timing"]["cv_kernel_s"] > 0
+    assert rec["timing"]["inference_per_sample_ms"] > 0
+    assert (
+        len(rec["clipping"]["validation_folds"]) == 5 and "clipped_pct" in rec["clipping"]["test"]
+    )
+    assert set(rec["test"]["recall_by_family"]) >= {"DoS", "Web", "Botnet"}  # binary, P18
+    assert "pr_curve" in rec["test"]
+    assert rec["cv"]["summary"]["f1_macro"].keys() == {"mean", "std"}
+    svm = _record(cfg, CONDS[1], 0, "svm")
+    assert svm["display_name"] == "SVM clásico (control)" and svm["role"] == "control"
+    assert "recall_by_family" not in svm["test"]  # multiclass: per-class recall instead
+    assert _record(cfg, CONDS[0], 0, "rf")["importance"]["features"]
+    assert _record(cfg, CONDS[0], 0, "svm")["importance"] is None
+
+
+def test_test_predictions_cover_the_whole_test_set(grid):
+    cfg, _ = grid
+    preds = pd.read_parquet(unit_dir(cfg, CONDS[0], 1) / "xgb" / "test_predictions.parquet")
+    test = pd.read_parquet(cfg.path("processed_dir") / "test.parquet")
+    assert len(preds) == len(test) and set(preds["flow_id"]) == set(test["flow_id"])
+    assert {"y_true", "y_pred", "score", "score_attack", "family"} <= set(preds.columns)
+
+
+def test_baselines(grid):
+    cfg, _ = grid
+    b = json.loads((unit_dir(cfg, CONDS[0], 0) / "baselines.json").read_text())
+    mf = b["baselines"]["most_frequent"]
+    # most_frequent predicts a single class: attack recall is all-or-nothing.
+    assert mf["metrics"]["per_class"]["Ataque"]["recall"] in (0.0, 1.0)
+    assert set(mf["recall_by_family"]) >= {"DoS", "Web"}  # binary baselines also by family
+    assert set(b["baselines"]) == {"most_frequent", "stratified"}
+    assert "pr_curve" not in mf  # no scores: no artifact, no curve
+
+
+def test_rerun_skips_completed_units(grid):
+    cfg, _ = grid
+    summary = run_grid(cfg, CONDS, REPS, n_jobs=1, echo=lambda *_: None)
+    assert summary["ran"] == 0 and summary["skipped"] == 4
+
+
+def test_resume_reruns_only_missing_model(grid, monkeypatch):
+    cfg, _ = grid
+    (unit_dir(cfg, CONDS[1], 1) / "xgb" / RESULT).unlink()
+    calls = []
+    original = run_mod.run_model
+    monkeypatch.setattr(
+        "risqit_exp.harness.run_model",
+        lambda ctx, key: calls.append((ctx.repetition, key)) or original(ctx, key),
+    )
+    summary = run_grid(cfg, CONDS, REPS, n_jobs=1, echo=lambda *_: None)
+    assert summary["ran"] == 1 and calls == [(1, "xgb")]
+
+
+def test_failed_model_is_logged_others_continue_and_retry_succeeds(grid, monkeypatch):
+    cfg, _ = grid
+    cond = CONDS[0]
+    for key in ("svm", "rf"):
+        (unit_dir(cfg, cond, 1) / key / RESULT).unlink()
+
+    def boom(*a, **k):
+        raise RuntimeError("falla inducida (prueba)")
+
+    monkeypatch.setattr(MODELS["svm"], "search", boom)
+    summary = run_grid(cfg, CONDS, REPS, n_jobs=1, echo=lambda *_: None)
+    assert summary["failed"] == {f"{cond.id}__r1": ["svm"]}
+    err = unit_dir(cfg, cond, 1) / "errors" / "svm.json"
+    assert "falla inducida" in json.loads(err.read_text())["error"]
+    assert (unit_dir(cfg, cond, 1) / "rf" / RESULT).exists()  # the other model still ran
+    monkeypatch.undo()
+    summary = run_grid(cfg, CONDS, REPS, n_jobs=1, echo=lambda *_: None)
+    assert not summary["failed"] and not err.exists()

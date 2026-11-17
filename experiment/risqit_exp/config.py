@@ -77,7 +77,8 @@ def validate(raw: dict[str, Any]) -> None:
         ),
         "config",
     )
-    _require(raw["paths"], ("raw_dir", "processed_dir", "artifacts_dir", "results_dir"), "paths")
+    path_keys = ("raw_dir", "processed_dir", "artifacts_dir", "results_dir", "runs_dir")
+    _require(raw["paths"], path_keys, "paths")
     _require(raw["test_set"], ("size", "min_per_multiclass_family"), "test_set")
     for task in TASKS:
         if task not in raw["tasks"]:

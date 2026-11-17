@@ -102,6 +102,7 @@ def synthetic_config(tmp: Path, test_size: int = 60, floor: int = 5):
         "processed_dir": "data/processed",
         "artifacts_dir": "artifacts",
         "results_dir": "results",
+        "runs_dir": "runs",
     }
     raw["test_set"] = {"size": test_size, "min_per_multiclass_family": floor}
     write_synthetic_raw(tmp / "data" / "raw")

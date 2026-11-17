@@ -9,8 +9,6 @@ from risqit_exp.config import load_config
 
 # Commands not implemented yet -> increment in which they arrive (docs/PLAN.md).
 PENDING = {
-    "grid-smoke": 2,
-    "grid": 2,
     "reference": 2,
     "stats": 3,
     "report": 3,
@@ -65,7 +63,21 @@ def _pilot_estimate(cfg) -> int:
     return 0
 
 
+def _grid(cfg, smoke: bool) -> int:
+    from risqit_exp.config import expand_grid, smoke_conditions
+    from risqit_exp.harness import run_grid
+
+    if smoke:
+        conds, reps = smoke_conditions(cfg), int(cfg["smoke"]["repetitions"])
+    else:
+        conds, reps = expand_grid(cfg), int(cfg["execution"]["repetitions"])
+    summary = run_grid(cfg, conds, reps)
+    return 1 if summary["failed"] else 0
+
+
 COMMANDS = {
+    "grid-smoke": lambda cfg: _grid(cfg, smoke=True),
+    "grid": lambda cfg: _grid(cfg, smoke=False),
     "prepare": _prepare,
     "splits": _splits,
     "clipping": _clipping,
