@@ -28,6 +28,7 @@ Salieron de revisar los 8 CSV de `data/raw/` y la especificación. **Todas aprob
 | P14 | Orden de la deduplicación | Si `Destination Port` se quita **antes** de deduplicar, PortScan pasa de 90.130 a 1.850 filas (sus flujos solo difieren en el puerto) y el benigno pierde ~198 mil. | **Decidido (17/11):** primero se quitan las columnas y después se deduplica, sobre los atributos que el modelo realmente ve. |
 | P15 | Precisión de la deduplicación | 30 columnas superan 2^24: en float32 el redondeo fusiona ~34 mil flujos distintos en duplicados falsos. | **Decidido (17/11):** lectura y depuración en float64; almacenamiento y modelos en float32. Consecuencia medida en el cierre: algunos flujos de prueba pueden tener un gemelo idéntico en float32 en el pool. |
 | P16 | Columnas constantes | 8 columnas son constantes en todo el dataset (Bwd PSH Flags, Bwd URG Flags y las 6 *Bulk*). | **Decidido (17/11):** se eliminan como regla propia en `depuracion.csv` (se evalúan después de las reglas de filas). |
+| P15b | Gemelos float32 entre prueba y pool | Tras convertir a float32, 320 flujos de prueba (todos benignos, misma etiqueta) tenían un vector idéntico en el pool. | **Decidido (17/11):** regla 8 `gemelos_float32_en_pool`: se eliminan del **pool** (la prueba queda intacta), con conteo por clase en `depuracion.csv`. Pool final: 2.222.304 filas. |
 
 ---
 

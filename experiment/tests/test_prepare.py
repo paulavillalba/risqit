@@ -13,6 +13,7 @@ from risqit_exp.prepare import (
     clean,
     compute_test_quotas,
     load_raw,
+    pool_twin_mask,
     run_prepare,
 )
 from tests.synthetic import BASE_COUNTS, EXPECTED_REMOVALS, synthetic_config
@@ -190,10 +191,57 @@ def test_schema_lists_features_in_stored_order(prepared):
     assert {f["dtype"] for f in schema["features"]} == {"float32"}
 
 
-def test_depuracion_csv_is_written(prepared):
+def test_depuracion_csv_is_written_with_all_rules_in_order(prepared):
     log = prepared["log"]
     assert {"orden", "regla", "clase", "familia", "filas_eliminadas"} <= set(log.columns)
-    assert log["filas_eliminadas"].sum() == sum(sum(v.values()) for v in EXPECTED_REMOVALS.values())
+    assert list(dict.fromkeys(log["regla"]))[-1] == "gemelos_float32_en_pool"
+    cleaning = log[log["regla"] != "gemelos_float32_en_pool"]
+    expected = sum(sum(v.values()) for v in EXPECTED_REMOVALS.values())
+    assert cleaning["filas_eliminadas"].sum() == expected
+
+
+def test_twin_rule_count_matches_pool_shrinkage(prepared):
+    log, summary = prepared["log"], prepared["summary"]
+    removed = log.loc[log["regla"] == "gemelos_float32_en_pool", "filas_eliminadas"].sum()
+    assert removed == summary["pool_rows_removed_as_twins"]
+    assert summary["float32_twins_after_removal"] == 0
+
+
+def test_no_test_vector_appears_in_the_pool(prepared):
+    test, pool, schema = prepared["test"], prepared["pool"], prepared["schema"]
+    feats = [f["name"] for f in schema["features"]]
+    test_keys = {r.tobytes() for r in test[feats].to_numpy()}
+    assert not any(r.tobytes() in test_keys for r in pool[feats].to_numpy())
+
+
+def test_pool_twin_mask_removes_only_exact_float32_twins():
+    # SYNTHETIC frames: pool row 0 equals test row 0 only after float32 rounding;
+    # pool row 1 differs in one feature; pool row 2 equals test row 1 exactly.
+    feats = ["a", "b"]
+    test = pd.DataFrame({"a": [100000001.0, 5.0], "b": [1.0, 2.0]}).astype("float32")
+    pool = pd.DataFrame({"a": [100000002.0, 5.0, 5.0], "b": [1.0, 2.5, 2.0]}).astype("float32")
+    pool["label_original"] = "BENIGN"
+    assert pool_twin_mask(test, pool, feats).tolist() == [True, False, True]
+
+
+def test_twin_rule_logs_per_class(cfg, monkeypatch):
+    # Force a known twin: copy one test vector into the pool under another flow_id.
+    import risqit_exp.prepare as prep
+
+    original = prep.split_test_set
+
+    def split_with_twin(df, size, floor, seed):
+        test, pool, alloc = original(df, size, floor, seed)
+        twin = test.iloc[[0]].copy()
+        twin["flow_id"] = pool["flow_id"].max() + 1
+        return test, pd.concat([pool, twin], ignore_index=True), alloc
+
+    monkeypatch.setattr(prep, "split_test_set", split_with_twin)
+    summary = run_prepare(cfg)
+    log = pd.read_csv(cfg.path("results_dir") / "depuracion.csv")
+    rule = log[log["regla"] == "gemelos_float32_en_pool"].set_index("clase")["filas_eliminadas"]
+    assert rule.sum() == summary["pool_rows_removed_as_twins"] >= 1
+    assert summary["float32_twins_after_removal"] == 0
 
 
 def test_two_runs_produce_identical_fingerprints(tmp_path):

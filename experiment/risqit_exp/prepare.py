@@ -262,22 +262,49 @@ def split_test_set(
     return test, pool, {"family_quotas": fam_quotas, "label_quotas": label_quotas}
 
 
-def float32_twins(test: pd.DataFrame, pool: pd.DataFrame, features: list[str]) -> dict[str, int]:
-    """Test rows whose stored (float32) feature vector also appears in the pool (P15 note)."""
+def _row_keys(df: pd.DataFrame, features: list[str]) -> list[bytes]:
+    """Exact byte representation of each stored (float32) feature vector."""
+    arr = np.ascontiguousarray(df[features].to_numpy())
+    return [row.tobytes() for row in arr]
+
+
+def pool_twin_mask(test: pd.DataFrame, pool: pd.DataFrame, features: list[str]) -> pd.Series:
+    """Pool rows whose stored feature vector is identical to some test row's (P15b).
+
+    A 64-bit row hash selects candidates; each candidate is then confirmed by comparing the
+    exact bytes of the vector, so a hash collision can never remove a row.
+    """
     h_test = pd.util.hash_pandas_object(test[features], index=False)
     h_pool = pd.util.hash_pandas_object(pool[features], index=False)
-    twin = h_test.isin(set(h_pool.to_numpy()))
-    pool_labels = pd.Series(pool[LABEL_COL].to_numpy(), index=h_pool.to_numpy())
-    pool_labels = pool_labels.groupby(level=0).agg(set)
-    diff = [
-        lab not in pool_labels[h] or len(pool_labels[h]) > 1
-        for h, lab in zip(h_test[twin], test.loc[twin, LABEL_COL], strict=True)
+    candidate = h_pool.isin(set(h_test.to_numpy())).to_numpy()
+    test_keys = set(_row_keys(test, features))
+    confirmed = np.zeros(len(pool), dtype=bool)
+    idx = np.flatnonzero(candidate)
+    for i, key in zip(idx, _row_keys(pool.iloc[idx], features), strict=True):
+        confirmed[i] = key in test_keys
+    return pd.Series(confirmed, index=pool.index)
+
+
+def test_twin_stats(test: pd.DataFrame, pool: pd.DataFrame, features: list[str]) -> dict:
+    """Diagnostics: how many test rows have an identical stored vector in the pool."""
+    pool_keys: dict[bytes, set[str]] = {}
+    mask = pool_twin_mask(test, pool, features)
+    for key, lab in zip(_row_keys(pool[mask], features), pool.loc[mask, LABEL_COL], strict=True):
+        pool_keys.setdefault(key, set()).add(lab)
+    keys = _row_keys(test, features)
+    twin = [k in pool_keys for k in keys]
+    other = [
+        k in pool_keys and pool_keys[k] != {lab}
+        for k, lab in zip(keys, test[LABEL_COL], strict=True)
     ]
     return {
-        "test_rows_with_twin_in_pool": int(twin.sum()),
-        "of_which_with_other_label": int(sum(diff)),
+        "test_rows_with_twin_in_pool": int(sum(twin)),
+        "of_which_with_other_label": int(sum(other)),
         "by_family": test.loc[twin, "family"].value_counts().to_dict(),
     }
+
+
+test_twin_stats.__test__ = False  # not a pytest test despite its name
 
 
 # --------------------------------------------------------------------------- outputs
@@ -340,6 +367,20 @@ def run_prepare(cfg: Config) -> dict[str, Any]:
     test, pool, alloc = split_test_set(df, ts["size"], ts["min_per_multiclass_family"], cfg.seed)
     del df
 
+    # 8. Pool rows identical (as stored, float32) to a test row: removed from the pool only,
+    #    so no test vector is also seen in training (P15b). The test set is left untouched.
+    twins_before = test_twin_stats(test, pool, features)
+    twins = pool_twin_mask(test, pool, features)
+    clog.rows(
+        "gemelos_float32_en_pool",
+        "Filas del pool idénticas en float32 a una fila de prueba; se eliminan del pool",
+        pool.loc[twins, LABEL_COL],
+    )
+    pool = pool.loc[~twins].reset_index(drop=True)
+    twins_after = test_twin_stats(test, pool, features)
+    if twins_after["test_rows_with_twin_in_pool"]:
+        raise PrepareError("Quedaron filas de prueba con un gemelo float32 en el pool")
+
     pool_path, test_path = out_dir / "pool.parquet", out_dir / "test.parquet"
     pool.to_parquet(pool_path, index=False)
     test.to_parquet(test_path, index=False)
@@ -375,7 +416,9 @@ def run_prepare(cfg: Config) -> dict[str, Any]:
         "duplicate_columns_identical": info["duplicate_columns_identical"],
         "test_family_quotas": alloc["family_quotas"],
         "test_label_quotas": alloc["label_quotas"],
-        "float32_twins": float32_twins(test, pool, features),
+        "float32_twins_before_removal": twins_before,
+        "pool_rows_removed_as_twins": int(twins.sum()),
+        "float32_twins_after_removal": twins_after["test_rows_with_twin_in_pool"],
         "fingerprints": {k: fingerprints[k]["content_sha256"] for k in ("pool", "test")},
         "seconds": round(time.perf_counter() - t0, 1),
     }
