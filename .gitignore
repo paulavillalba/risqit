@@ -2,6 +2,8 @@
 data/
 artifacts/*
 runs/
+runs_archive/
+logs/
 !artifacts/.gitkeep
 
 # Secrets and certificates

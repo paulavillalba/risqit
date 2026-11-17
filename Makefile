@@ -5,7 +5,7 @@ COMPOSE := docker compose
 
 .DEFAULT_GOAL := help
 .PHONY: help up down logs certs test test-exp test-backend test-frontend prepare splits clipping pilot grid-smoke \
-        grid stats report fmt lint lock env-check
+        grid grid-detached grid-status reference stats report fmt lint lock env-check
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS=":.*## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -64,6 +64,19 @@ grid-smoke: ## Grilla mínima: 250 flujos al 50 %, ambas tareas (incremento 2)
 
 grid: ## Grilla completa, reanudable (incremento 2)
 	$(EXP) grid
+
+grid-detached: ## Lanza la grilla separada de la sesión (sobrevive al cierre de la terminal)
+	@mkdir -p logs
+	@if [ -f logs/grid.pid ] && kill -0 $$(cat logs/grid.pid) 2>/dev/null; then \
+		echo "La grilla ya está corriendo (pid $$(cat logs/grid.pid))."; exit 1; fi
+	setsid nohup bash -c 'echo $$$$ > logs/grid.pid; exec $(EXP) grid' > logs/grid.log 2>&1 < /dev/null &
+	@sleep 1; echo "Grilla lanzada (pid $$(cat logs/grid.pid)). Log: logs/grid.log · Estado: make grid-status"
+
+grid-status: ## Unidades completas / con fallas / pendientes y ETA de la grilla
+	@$(EXP) grid-status
+
+reference: ## Referencia: RF y XGB con el pool completo y todos los atributos (fuera de la comparación)
+	$(EXP) reference
 
 stats: ## Pruebas estadísticas sobre los resultados guardados (incremento 3)
 	$(EXP) stats

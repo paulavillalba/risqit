@@ -9,7 +9,6 @@ from risqit_exp.config import load_config
 
 # Commands not implemented yet -> increment in which they arrive (docs/PLAN.md).
 PENDING = {
-    "reference": 2,
     "stats": 3,
     "report": 3,
 }
@@ -75,7 +74,22 @@ def _grid(cfg, smoke: bool) -> int:
     return 1 if summary["failed"] else 0
 
 
+def _grid_status(cfg) -> int:
+    from risqit_exp.status import status_main
+
+    return status_main(cfg)
+
+
+def _reference(cfg) -> int:
+    from risqit_exp.reference import run_reference
+
+    print(run_reference(cfg).to_string(index=False))
+    return 0
+
+
 COMMANDS = {
+    "reference": _reference,
+    "grid-status": _grid_status,
     "grid-smoke": lambda cfg: _grid(cfg, smoke=True),
     "grid": lambda cfg: _grid(cfg, smoke=False),
     "prepare": _prepare,
