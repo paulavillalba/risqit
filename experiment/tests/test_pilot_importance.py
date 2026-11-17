@@ -8,7 +8,7 @@ import pandas as pd
 from risqit_exp.config import load_config
 from risqit_exp.importance import permutation_importances
 from risqit_exp.models import rf
-from risqit_exp.pilot import _interp, estimate, lpt_makespan, scenario_conditions
+from risqit_exp.pilot import _interp, estimate, lpt_makespan
 from tests.model_fixtures import small_config, synthetic_folds
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -17,14 +17,6 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_lpt_makespan():
     assert lpt_makespan([4, 3, 3, 2], 2) == 6
     assert lpt_makespan([10, 1, 1], 4) == 10
-
-
-def test_scenarios_condition_counts():
-    cfg = load_config(ROOT / "config" / "experiment.yaml")
-    assert len(scenario_conditions(cfg, None, False)) == 23
-    assert len(scenario_conditions(cfg, 4000, True)) == 28  # +4 binary, +1 multiclass
-    assert len(scenario_conditions(cfg, 4000, False)) == 25  # +1 binary, +1 multiclass
-    assert len(cfg["tasks"]["binary"]["sizes"]) == 4  # the real config is not mutated
 
 
 def test_interp_is_exact_at_measured_sizes():
@@ -40,9 +32,12 @@ def test_estimate_sums_conditions():
         for t in ("binary", "multiclass")
         for n in (250, 500, 1000, 2000, 4000)
     ]
-    est = estimate(cfg, pd.DataFrame(rows), workers=4)
-    a = est[0]
-    assert a["conditions"] == 23 and np.isclose(a["serial_hours"], 23 / 3600)
+    est = {
+        e["scenario"][:1] + str(e["repetitions"]): e for e in estimate(cfg, pd.DataFrame(rows), 4)
+    }
+    assert est["A1"]["conditions"] == 23 and np.isclose(est["A1"]["serial_hours"], 23 / 3600)
+    assert est["B1"]["conditions"] == 28 and est["B5"]["units"] == 140
+    assert np.isclose(est["B5"]["serial_hours"], 5 * est["B1"]["serial_hours"])
 
 
 def test_permutation_importance_reports_every_raw_feature():

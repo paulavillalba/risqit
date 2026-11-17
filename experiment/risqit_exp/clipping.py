@@ -15,7 +15,7 @@ import pandas as pd
 from risqit_exp.config import Config, expand_grid
 from risqit_exp.labels import MULTICLASS_CLASSES
 from risqit_exp.pipeline import clipping_stats, pipeline_from_config
-from risqit_exp.splits import load_condition_split
+from risqit_exp.splits import load_condition_split, n_repetitions, unit_id
 
 
 def feature_names(cfg: Config) -> list[str]:
@@ -49,28 +49,32 @@ def clipping_report(cfg: Config) -> pd.DataFrame:
     feats = feature_names(cfg)
     pool = pd.read_parquet(processed / "pool.parquet", columns=["flow_id", *feats])
     test = task_test_frame(pd.read_parquet(processed / "test.parquet", columns=["family", *feats]))
-    index = json.loads((processed / "splits" / "index.json").read_text())
+    index = json.loads((processed / "splits" / "index.json").read_text())["units"]
     records = []
     for cond in expand_grid(cfg):
-        if index["conditions"][cond.id]["status"] != "ok":
-            continue
-        sample = load_condition_split(cfg, cond).merge(pool, on="flow_id", how="left")
-        for row in condition_clipping(cfg, sample, test, feats):
-            records.append(
-                {
-                    "condicion": cond.id,
-                    "tarea": cond.task,
-                    "tamano": cond.size,
-                    "proporcion_ataque": cond.attack_proportion,
-                    "particion": row["particion"],
-                    "valores": row["values"],
-                    "por_debajo": row["below"],
-                    "por_encima": row["above"],
-                    "recortados": row["clipped"],
-                    "porcentaje_recortado": round(row["clipped_pct"], 4),
-                }
-            )
+        for r in range(n_repetitions(cfg)):
+            if index.get(unit_id(cond, r), {}).get("status") != "ok":
+                continue
+            sample = load_condition_split(cfg, cond, r).merge(pool, on="flow_id", how="left")
+            for row in condition_clipping(cfg, sample, test, feats):
+                records.append(_record(cond, r, row))
     df = pd.DataFrame(records)
     out = cfg.path("results_dir") / "recorte_pipeline.csv"
     df.to_csv(out, index=False)
     return df
+
+
+def _record(cond, r: int, row: dict) -> dict:
+    return {
+        "condicion": cond.id,
+        "repeticion": r,
+        "tarea": cond.task,
+        "tamano": cond.size,
+        "proporcion_ataque": cond.attack_proportion,
+        "particion": row["particion"],
+        "valores": row["values"],
+        "por_debajo": row["below"],
+        "por_encima": row["above"],
+        "recortados": row["clipped"],
+        "porcentaje_recortado": round(row["clipped_pct"], 4),
+    }

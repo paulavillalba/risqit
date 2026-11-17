@@ -1,6 +1,7 @@
 # Data and generated models (never versioned)
 data/
 artifacts/*
+runs/
 !artifacts/.gitkeep
 
 # Secrets and certificates

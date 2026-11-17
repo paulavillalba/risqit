@@ -8,6 +8,7 @@ paths:
   processed_dir: data/processed
   artifacts_dir: artifacts
   results_dir: results
+  runs_dir: runs           # per-run results of every repetition (not versioned)
 
 prepare:
   # Cleaning runs in float64 (avoids false duplicates from float32 rounding, P15);
@@ -41,18 +42,19 @@ viability:
 tasks:
   binary:
     design: factorial
-    sizes: [250, 500, 1000, 2000]
+    sizes: [250, 500, 1000, 2000, 4000]   # 4000 added after the scale pilot (18/11, scenario B)
     attack_proportions: [0.50, 0.20, 0.10, 0.05]
     attack_allocation: equal     # split equally among the 6 families (P4 superseded, 17/11)
   multiclass:
     design: two_axes
-    volume_axis: {sizes: [250, 500, 1000, 2000], attack_proportion: 0.50}
+    volume_axis: {sizes: [250, 500, 1000, 2000, 4000], attack_proportion: 0.50}
     imbalance_axis: {size: 2000, attack_proportions: [0.50, 0.20, 0.10, 0.05]}
     attack_allocation: equal     # split equally among the 6 families
 
 smoke:
   size: 250
   attack_proportion: 0.50
+  repetitions: 2           # shows the repetition logic working
 
 pipeline:
   pca_components: 8
@@ -91,5 +93,8 @@ permutation_importance:
   top_k_display: 15
 
 execution:
-  n_jobs: 4              # parallel conditions (processes); recorded in every manifest
+  n_jobs: 4              # parallel (condition, repetition) units; recorded in every manifest
+  # Repetition r (0..repetitions-1) uses seed + r for subsampling and folds; the common
+  # test set and model seeds stay at `seed`. Only r = 0 exports app artifacts.
+  repetitions: 5
   threads_per_model: 1   # every model trains single-threaded for comparable timings

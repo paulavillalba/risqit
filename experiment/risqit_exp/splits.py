@@ -136,21 +136,44 @@ def split_fingerprints(sample: pd.DataFrame, n_splits: int) -> dict[str, Any]:
     return {"sample_sha256": ids_fingerprint(sample["flow_id"].to_numpy()), "folds_sha256": folds}
 
 
+def unit_id(condition: Condition, repetition: int) -> str:
+    """Identifier of one (condition, repetition) unit, e.g. binary_n0250_p50__r0."""
+    return f"{condition.id}__r{repetition}"
+
+
+def repetition_seed(cfg: Config, repetition: int) -> int:
+    """Seed for subsampling and folds of repetition r (P24): base seed + r."""
+    return cfg.seed + int(repetition)
+
+
+def n_repetitions(cfg: Config) -> int:
+    return int(cfg["execution"]["repetitions"])
+
+
 def generate_splits(
-    cfg: Config, conditions: list[Condition] | None = None, pool: pd.DataFrame | None = None
+    cfg: Config,
+    conditions: list[Condition] | None = None,
+    pool: pd.DataFrame | None = None,
+    repetitions: int | None = None,
 ) -> dict[str, Any]:
-    """Write data/processed/splits/<condition>.parquet and index.json; return the index."""
+    """Write splits/<condition>__r<r>.parquet for every unit and splits/index.json.
+
+    Units already in the index are kept (the index accumulates, e.g. smoke then grid).
+    """
     processed = cfg.path("processed_dir")
     out = processed / SPLITS_DIR
     out.mkdir(parents=True, exist_ok=True)
     if pool is None:
         pool = pd.read_parquet(processed / "pool.parquet", columns=["flow_id", "family"])
     conditions = conditions if conditions is not None else expand_grid(cfg)
+    repetitions = n_repetitions(cfg) if repetitions is None else repetitions
     n_splits = int(cfg["cv"]["n_splits"])
     min_per_class = int(cfg["viability"]["min_per_class"])
     prepared = processed / "fingerprints.json"
+    index_path = out / "index.json"
+    previous = json.loads(index_path.read_text())["units"] if index_path.exists() else {}
     index: dict[str, Any] = {
-        "seed": cfg.seed,
+        "base_seed": cfg.seed,
         "n_splits": n_splits,
         "min_per_class": min_per_class,
         "pool_content_sha256": (
@@ -158,32 +181,39 @@ def generate_splits(
             if prepared.exists()
             else None
         ),
-        "conditions": {},
+        "units": dict(previous),
     }
     for cond in conditions:
         alloc = cfg["tasks"][cond.task]["attack_allocation"]
-        split = make_condition_split(pool, cond, cfg.seed, alloc, n_splits, min_per_class)
-        entry: dict[str, Any] = {
-            "task": cond.task,
-            "size": cond.size,
-            "attack_proportion": cond.attack_proportion,
-            "status": split.status,
-            "reason": split.reason,
-            "family_quotas": split.family_quotas,
-            "class_counts": split.class_counts,
-        }
-        if split.ok:
-            path = out / f"{cond.id}.parquet"
-            split.frame.to_parquet(path, index=False)
-            entry |= split_fingerprints(split.frame, n_splits)
-            entry["file_sha256"] = file_sha256(path)
-        index["conditions"][cond.id] = entry
-    (out / "index.json").write_text(json.dumps(index, indent=2, ensure_ascii=False) + "\n")
+        for r in range(repetitions):
+            seed = repetition_seed(cfg, r)
+            split = make_condition_split(pool, cond, seed, alloc, n_splits, min_per_class)
+            entry: dict[str, Any] = {
+                "condition": cond.id,
+                "task": cond.task,
+                "size": cond.size,
+                "attack_proportion": cond.attack_proportion,
+                "repetition": r,
+                "seed": seed,
+                "status": split.status,
+                "reason": split.reason,
+                "family_quotas": split.family_quotas,
+                "class_counts": split.class_counts,
+            }
+            if split.ok:
+                path = out / f"{unit_id(cond, r)}.parquet"
+                split.frame.to_parquet(path, index=False)
+                entry |= split_fingerprints(split.frame, n_splits)
+                entry["file_sha256"] = file_sha256(path)
+            index["units"][unit_id(cond, r)] = entry
+    index["units"] = dict(sorted(index["units"].items()))
+    index_path.write_text(json.dumps(index, indent=2, ensure_ascii=False) + "\n")
     return index
 
 
-def load_condition_split(cfg: Config, condition: Condition) -> pd.DataFrame:
-    return pd.read_parquet(cfg.path("processed_dir") / SPLITS_DIR / f"{condition.id}.parquet")
+def load_condition_split(cfg: Config, condition: Condition, repetition: int = 0) -> pd.DataFrame:
+    path = cfg.path("processed_dir") / SPLITS_DIR / f"{unit_id(condition, repetition)}.parquet"
+    return pd.read_parquet(path)
 
 
 def splits_dir(cfg: Config) -> Path:

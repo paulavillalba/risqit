@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 
-from risqit_exp.config import Condition, Config, expand_task
+from risqit_exp.config import Condition, Config, expand_grid
 from risqit_exp.cv import build_folds
 from risqit_exp.data import condition_data, feature_names, load_pool, load_test
 from risqit_exp.importance import permutation_importances
@@ -145,46 +145,51 @@ def lpt_makespan(durations: list[float], workers: int) -> float:
     return max(loads)
 
 
-def scenario_conditions(cfg: Config, extra_size: int | None, binary_full_factorial: bool):
-    bin_spec = dict(cfg["tasks"]["binary"])
-    mc_spec = {
-        k: (dict(v) if isinstance(v, dict) else v) for k, v in cfg["tasks"]["multiclass"].items()
-    }
-    if extra_size:
-        if binary_full_factorial:
-            bin_spec["sizes"] = [*bin_spec["sizes"], extra_size]
-        mc_spec["volume_axis"]["sizes"] = [*mc_spec["volume_axis"]["sizes"], extra_size]
-    conds = expand_task("binary", bin_spec) + expand_task("multiclass", mc_spec)
-    if extra_size and not binary_full_factorial:
-        conds.append(Condition("binary", extra_size, 0.5))
-    return conds
-
-
 def estimate(cfg: Config, fits: pd.DataFrame, workers: int) -> list[dict]:
+    """Grid duration per scenario, with 1 and with the configured number of repetitions.
+
+    Each repetition costs the same as the original run (same sizes, new subsample), so a
+    scenario with R repetitions schedules R copies of every condition.
+    """
     per_model = _model_seconds(fits)
     per_cond = per_model.groupby(["task", "n"], as_index=False)["seconds"].sum()
-    scenarios = {
-        "A: tamaños actuales (250–2000)": (None, False),
-        "B: + n=4000 en el eje de volumen (binaria factorial: 4000 × 4 proporciones)": (4000, True),
-        "B': + n=4000 solo con 50 % en ambas tareas": (4000, False),
-    }
-    scenarios = {name: scenario_conditions(cfg, *args) for name, args in scenarios.items()}
+    grid = expand_grid(cfg)
+    reps = int(cfg["execution"]["repetitions"])
+    scenarios = [
+        ("A: tope 2000 (grilla original)", [c for c in grid if c.size <= 2000], 1),
+        ("B: grilla aprobada (con 4000)", grid, 1),
+        (f"B × {reps} repeticiones (grilla aprobada)", grid, reps),
+    ]
     out = []
-    for name, conds in scenarios.items():
+    for name, conds, r in scenarios:
         durs = []
         for c in conds:
             ref = per_cond[per_cond["task"] == c.task]
             durs.append(_interp(ref["n"].to_numpy(float), ref["seconds"].to_numpy(), c.size))
+        durs = durs * r
         out.append(
             {
                 "section": "estimacion",
                 "scenario": name,
                 "conditions": len(conds),
+                "repetitions": r,
+                "units": len(durs),
                 "serial_hours": sum(durs) / 3600,
                 f"wall_hours_{workers}_procesos": lpt_makespan(durs, workers) / 3600,
             }
         )
     return out
+
+
+def reestimate(cfg: Config) -> pd.DataFrame:
+    """Recompute the estimate rows of results/piloto_escala.csv from the saved timings."""
+    path = cfg.path("results_dir") / "piloto_escala.csv"
+    df = pd.read_csv(path)
+    fits = df[df["section"] == "ajuste"]
+    rows = estimate(cfg, fits, int(cfg["execution"]["n_jobs"]))
+    df = pd.concat([df[df["section"] != "estimacion"], pd.DataFrame(rows)], ignore_index=True)
+    df.to_csv(path, index=False)
+    return df
 
 
 def run_pilot(cfg: Config, sizes=PILOT_SIZES) -> pd.DataFrame:

@@ -29,14 +29,12 @@ def _splits(cfg) -> int:
     from risqit_exp.splits import generate_splits
 
     index = generate_splits(cfg)
-    rows = []
-    for cid, e in index["conditions"].items():
+    for uid, e in index["units"].items():
         counts = ", ".join(f"{k}={v}" for k, v in e["class_counts"].items())
-        rows.append(f"{cid:24s} {e['status']:9s} {counts} {e['reason']}")
-    print("\n".join(rows))
-    inviable = [cid for cid, e in index["conditions"].items() if e["status"] != "ok"]
+        print(f"{uid:28s} seed={e['seed']} {e['status']:9s} {counts} {e['reason']}")
+    inviable = [uid for uid, e in index["units"].items() if e["status"] != "ok"]
     if inviable:
-        print(f"ATENCIÓN: condiciones inviables: {', '.join(inviable)}", file=sys.stderr)
+        print(f"ATENCIÓN: unidades inviables: {', '.join(inviable)}", file=sys.stderr)
     return 0
 
 
@@ -59,7 +57,21 @@ def _pilot(cfg) -> int:
     return 0
 
 
-COMMANDS = {"prepare": _prepare, "splits": _splits, "clipping": _clipping, "pilot": _pilot}
+def _pilot_estimate(cfg) -> int:
+    from risqit_exp.pilot import reestimate
+
+    df = reestimate(cfg)
+    print(df[df["section"] == "estimacion"].dropna(axis=1, how="all").to_string(index=False))
+    return 0
+
+
+COMMANDS = {
+    "prepare": _prepare,
+    "splits": _splits,
+    "clipping": _clipping,
+    "pilot": _pilot,
+    "pilot-estimate": _pilot_estimate,
+}
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -54,8 +54,9 @@ def condition_data(
     test: pd.DataFrame,
     features: list[str],
     split: pd.DataFrame | None = None,
+    repetition: int = 0,
 ) -> ConditionData:
-    split = load_condition_split(cfg, condition) if split is None else split
+    split = load_condition_split(cfg, condition, repetition) if split is None else split
     sample = split.merge(pool, on="flow_id", how="left", validate="one_to_one")
     if sample[features].isna().any().any():
         raise ValueError(f"{condition.id}: flow_id de la partición ausente en el pool")

@@ -13,6 +13,7 @@ from risqit_exp.splits import (
     condition_rng,
     family_quotas,
     generate_splits,
+    load_condition_split,
     make_condition_split,
 )
 from tests.synthetic import ROOT
@@ -22,10 +23,10 @@ SYNTHETIC_POOL = {
     "Benigno": 20000,
     "DoS": 4000,
     "DDoS": 2500,
-    "PortScan": 400,
+    "PortScan": 500,
     "FuerzaBruta": 600,
-    "Web": 300,
-    "Botnet": 250,
+    "Web": 450,
+    "Botnet": 400,
     "Infiltracion": 30,
     "Heartbleed": 8,
 }
@@ -145,16 +146,48 @@ def test_condition_exceeding_pool_is_inviable():
 
 def test_generate_splits_twice_gives_identical_fingerprints(cfg):
     pool = synthetic_pool()
-    a = generate_splits(cfg, pool=pool)
-    b = generate_splits(cfg, pool=pool)
+    a = generate_splits(cfg, pool=pool, repetitions=2)
+    b = generate_splits(cfg, pool=pool, repetitions=2)
     assert a == b
-    assert len(a["conditions"]) == 23
-    assert all(e["status"] == "ok" for e in a["conditions"].values())
+    assert len(a["units"]) == 28 * 2
+    assert all(e["status"] == "ok" for e in a["units"].values())
+
+
+def test_repetitions_use_seed_plus_r_and_differ(cfg):
+    cond = Condition("multiclass", 500, 0.5)
+    index = generate_splits(cfg, conditions=[cond], pool=synthetic_pool(), repetitions=3)
+    units = [index["units"][f"{cond.id}__r{r}"] for r in range(3)]
+    assert [u["seed"] for u in units] == [42, 43, 44]
+    assert len({u["sample_sha256"] for u in units}) == 3  # different subsamples
+    assert all(u["class_counts"] == units[0]["class_counts"] for u in units)  # same quotas
+
+
+def test_repetition_zero_matches_the_base_seed_split(cfg):
+    cond, pool = Condition("binary", 500, 0.2), synthetic_pool()
+    generate_splits(cfg, conditions=[cond], pool=pool, repetitions=1)
+    saved = load_condition_split(cfg, cond, 0)
+    direct = make_condition_split(pool, cond, 42, "equal", 5, 10).frame
+    pd.testing.assert_frame_equal(saved, direct)
+
+
+def test_index_accumulates_units_across_calls(cfg):
+    pool = synthetic_pool()
+    generate_splits(cfg, conditions=[Condition("binary", 250, 0.5)], pool=pool, repetitions=2)
+    index = generate_splits(
+        cfg, conditions=[Condition("binary", 500, 0.5)], pool=pool, repetitions=1
+    )
+    assert set(index["units"]) == {
+        "binary_n0250_p50__r0",
+        "binary_n0250_p50__r1",
+        "binary_n0500_p50__r0",
+    }
 
 
 def test_index_records_fingerprints_and_files(cfg):
-    index = generate_splits(cfg, conditions=[Condition("binary", 250, 0.5)], pool=synthetic_pool())
-    e = index["conditions"]["binary_n0250_p50"]
+    index = generate_splits(
+        cfg, conditions=[Condition("binary", 250, 0.5)], pool=synthetic_pool(), repetitions=1
+    )
+    e = index["units"]["binary_n0250_p50__r0"]
     assert set(e["folds_sha256"]) == {"0", "1", "2", "3", "4"}
     assert len(e["sample_sha256"]) == 64
     saved = json.loads((cfg.path("processed_dir") / "splits" / "index.json").read_text())
@@ -163,6 +196,6 @@ def test_index_records_fingerprints_and_files(cfg):
 
 def test_inviable_condition_is_recorded_without_a_file(cfg):
     cond = Condition("binary", 100, 0.05)
-    index = generate_splits(cfg, conditions=[cond], pool=synthetic_pool())
-    assert index["conditions"][cond.id]["status"] == "inviable"
-    assert not (cfg.path("processed_dir") / "splits" / f"{cond.id}.parquet").exists()
+    index = generate_splits(cfg, conditions=[cond], pool=synthetic_pool(), repetitions=1)
+    assert index["units"][f"{cond.id}__r0"]["status"] == "inviable"
+    assert not (cfg.path("processed_dir") / "splits" / f"{cond.id}__r0.parquet").exists()
