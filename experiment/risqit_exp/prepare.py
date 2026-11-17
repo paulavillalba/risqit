@@ -21,6 +21,7 @@ from risqit_exp.config import Config
 from risqit_exp.fingerprint import file_sha256, frame_fingerprint
 from risqit_exp.labels import (
     BENIGN,
+    EXCLUDED_FAMILIES,
     FAMILIES,
     FAMILY_OF,
     MULTICLASS_FAMILIES,
@@ -217,6 +218,11 @@ def compute_test_quotas(family_counts: dict[str, int], size: int, floor: int) ->
     """
     counts = {f: family_counts.get(f, 0) for f in FAMILIES if family_counts.get(f, 0) > 0}
     quotas = largest_remainder(size, counts)
+    # Excluded families are never evaluated: any unit they got goes to the benign class.
+    for fam in EXCLUDED_FAMILIES:
+        if quotas.get(fam, 0):
+            quotas[BENIGN] += quotas[fam]
+        quotas.pop(fam, None)
     for fam in MULTICLASS_FAMILIES:
         if fam in quotas and quotas[fam] < floor:
             quotas[fam] = floor

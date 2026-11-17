@@ -22,9 +22,10 @@ prepare:
   shortcut_columns: ["Destination Port"]
 
 families:
-  # Multiclass classes: BENIGN + 6 families. Infiltration and Heartbleed are "attack" only in binary.
+  # Both tasks: BENIGN + these 6 attack families.
   multiclass: [DoS, DDoS, PortScan, FuerzaBruta, Web, Botnet]
-  binary_only: [Infiltracion, Heartbleed]
+  # Not used by either task (17/11): kept in the pool, never sampled or evaluated.
+  excluded: [Infiltracion, Heartbleed]
 
 test_set:
   size: 10000
@@ -42,7 +43,7 @@ tasks:
     design: factorial
     sizes: [250, 500, 1000, 2000]
     attack_proportions: [0.50, 0.20, 0.10, 0.05]
-    attack_allocation: natural   # proportional to the family distribution in the pool
+    attack_allocation: equal     # split equally among the 6 families (P4 superseded, 17/11)
   multiclass:
     design: two_axes
     volume_axis: {sizes: [250, 500, 1000, 2000], attack_proportion: 0.50}
@@ -56,6 +57,7 @@ smoke:
 pipeline:
   pca_components: 8
   minmax_range: [0.0, 3.141592653589793]
+  clip: true   # unseen rows are clipped to [0, pi]; the clipped share is recorded (17/11)
 
 models:
   rf:

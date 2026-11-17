@@ -142,6 +142,7 @@ def test_test_quotas_apply_floor_and_take_it_from_benign():
     }
     q = compute_test_quotas(counts, size=1000, floor=8)
     assert sum(q.values()) == 1000
+    assert "Infiltracion" not in q and "Heartbleed" not in q
     assert all(q[f] >= 8 for f in MULTICLASS_FAMILIES)
     assert q["Benigno"] < round(1000 * 9000 / sum(counts.values()))
 
@@ -177,10 +178,15 @@ def test_test_set_has_size_floor_and_is_disjoint_from_pool(prepared):
 
 def test_task_labels(prepared):
     pool = prepared["pool"]
-    assert set(pool["label_binary"]) == {"Benigno", "Ataque"}
-    infil = pool[pool["family"].isin(["Infiltracion", "Heartbleed"])]
-    assert infil["label_multiclass"].isna().all()
-    assert (infil["label_binary"] == "Ataque").all()
+    assert set(pool["label_binary"].dropna()) == {"Benigno", "Ataque"}
+    excluded = pool[pool["family"].isin(["Infiltracion", "Heartbleed"])]
+    assert len(excluded) > 0  # kept in the pool...
+    assert excluded["label_multiclass"].isna().all()  # ...but unlabeled for both tasks
+    assert excluded["label_binary"].isna().all()
+
+
+def test_test_set_contains_no_excluded_family(prepared):
+    assert not prepared["test"]["family"].isin(["Infiltracion", "Heartbleed"]).any()
 
 
 def test_schema_lists_features_in_stored_order(prepared):

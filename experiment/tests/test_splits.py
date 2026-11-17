@@ -45,7 +45,7 @@ def cfg(tmp_path):
 
 
 def split(cond, pool=None, alloc=None, min_per_class=10):
-    alloc = alloc or ("natural" if cond.task == "binary" else "equal")
+    alloc = alloc or "equal"
     pool = synthetic_pool() if pool is None else pool
     return make_condition_split(pool, cond, 42, alloc, 5, min_per_class)
 
@@ -54,16 +54,27 @@ def split(cond, pool=None, alloc=None, min_per_class=10):
 
 
 def test_binary_quota_rounds_by_largest_remainder():
-    q = family_quotas(Condition("binary", 250, 0.05), SYNTHETIC_POOL, "natural")
+    q = family_quotas(Condition("binary", 250, 0.05), SYNTHETIC_POOL, "equal")
     assert q["Benigno"] == 238
     assert sum(v for f, v in q.items() if f != "Benigno") == 12
 
 
-def test_binary_attack_follows_natural_pool_distribution():
-    q = family_quotas(Condition("binary", 2000, 0.5), SYNTHETIC_POOL, "natural")
-    attack_pool = sum(v for f, v in SYNTHETIC_POOL.items() if f != "Benigno")
-    for fam in ("DoS", "DDoS"):
-        assert abs(q[fam] - 1000 * SYNTHETIC_POOL[fam] / attack_pool) < 1
+def test_binary_attack_is_split_equally_and_skips_excluded_families():
+    # P4 superseded (17/11): binary uses the same equal split as multiclass.
+    q = family_quotas(Condition("binary", 2000, 0.5), SYNTHETIC_POOL, "equal")
+    assert [q[f] for f in MULTICLASS_FAMILIES] == [167, 167, 167, 167, 166, 166]
+    assert "Infiltracion" not in q and "Heartbleed" not in q
+
+
+def test_unknown_allocation_is_rejected():
+    with pytest.raises(ValueError):
+        family_quotas(Condition("binary", 250, 0.5), SYNTHETIC_POOL, "natural")
+
+
+def test_excluded_families_are_never_sampled():
+    pool = synthetic_pool()
+    for cond in (Condition("binary", 2000, 0.5), Condition("multiclass", 2000, 0.5)):
+        assert not split(cond, pool).frame["family"].isin(["Infiltracion", "Heartbleed"]).any()
 
 
 def test_multiclass_attack_is_split_equally_among_six_families():

@@ -67,3 +67,10 @@ def test_missing_section_is_rejected(cfg):
     del raw["test_set"]
     with pytest.raises(ConfigError, match="test_set"):
         config_from_dict(raw, ROOT)
+
+
+def test_non_equal_attack_allocation_is_rejected(cfg):
+    raw = copy.deepcopy(cfg.raw)
+    raw["tasks"]["binary"]["attack_allocation"] = "natural"
+    with pytest.raises(ConfigError, match="attack_allocation"):
+        config_from_dict(raw, ROOT)

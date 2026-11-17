@@ -23,12 +23,11 @@ from risqit_exp.fingerprint import file_sha256, ids_fingerprint
 from risqit_exp.labels import (
     ATTACK,
     BENIGN,
-    BINARY_ONLY_FAMILIES,
     MULTICLASS_CLASSES,
     MULTICLASS_FAMILIES,
 )
 
-ATTACK_FAMILIES_BINARY = (*MULTICLASS_FAMILIES, *BINARY_ONLY_FAMILIES)
+ALLOCATIONS = ("equal",)
 SPLITS_DIR = "splits"
 
 
@@ -55,22 +54,18 @@ def condition_rng(seed: int, condition: Condition) -> np.random.Generator:
 def family_quotas(
     condition: Condition, pool_family_counts: dict[str, int], attack_allocation: str
 ) -> dict[str, int]:
-    """Integer number of rows to draw from each family (P4, P5).
+    """Integer number of rows to draw from each family (P5; P4 superseded on 17/11).
 
     benign vs attack: largest remainder of (1 - p, p) over the condition size.
-    attack split: "natural" -> proportional to the pool's attack families (binary);
-                  "equal"   -> equal parts among the 6 multiclass families.
+    attack split ("equal", both tasks): equal parts among the 6 attack families, so the
+    binary training data covers the same families the test set evaluates.
     """
+    if attack_allocation not in ALLOCATIONS:
+        raise ValueError(f"attack_allocation desconocido: {attack_allocation!r}")
     n, p = condition.size, condition.attack_proportion
     top = largest_remainder(n, {BENIGN: 1 - p, ATTACK: p})
-    if attack_allocation == "natural":
-        weights = {f: pool_family_counts.get(f, 0) for f in ATTACK_FAMILIES_BINARY}
-        weights = {f: w for f, w in weights.items() if w > 0}
-    elif attack_allocation == "equal":
-        weights = dict.fromkeys(MULTICLASS_FAMILIES, 1)
-    else:
-        raise ValueError(f"attack_allocation desconocido: {attack_allocation!r}")
-    quotas = {BENIGN: top[BENIGN], **largest_remainder(top[ATTACK], weights)}
+    attack = largest_remainder(top[ATTACK], dict.fromkeys(MULTICLASS_FAMILIES, 1))
+    quotas = {BENIGN: top[BENIGN], **attack}
     return {f: q for f, q in quotas.items() if q > 0}
 
 

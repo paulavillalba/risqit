@@ -83,6 +83,8 @@ def validate(raw: dict[str, Any]) -> None:
         if task not in raw["tasks"]:
             raise ConfigError(f"tasks: falta la tarea '{task}'")
         spec = raw["tasks"][task]
+        if spec.get("attack_allocation") != "equal":
+            raise ConfigError(f"tasks.{task}.attack_allocation debe ser 'equal'")
         design = spec.get("design")
         if design not in DESIGNS:
             raise ConfigError(f"tasks.{task}.design debe ser uno de {DESIGNS}, no {design!r}")

@@ -35,8 +35,10 @@ FAMILY_OF: dict[str, str] = {
 
 ORIGINAL_LABELS: tuple[str, ...] = tuple(FAMILY_OF)
 MULTICLASS_FAMILIES: tuple[str, ...] = ("DoS", "DDoS", "PortScan", "FuerzaBruta", "Web", "Botnet")
-BINARY_ONLY_FAMILIES: tuple[str, ...] = ("Infiltracion", "Heartbleed")
-FAMILIES: tuple[str, ...] = (BENIGN, *MULTICLASS_FAMILIES, *BINARY_ONLY_FAMILIES)
+# Not used by either task (decided 17/11, supersedes P4): kept in the pool, never sampled,
+# never evaluated. Both tasks use benign + the same 6 attack families.
+EXCLUDED_FAMILIES: tuple[str, ...] = ("Infiltracion", "Heartbleed")
+FAMILIES: tuple[str, ...] = (BENIGN, *MULTICLASS_FAMILIES, *EXCLUDED_FAMILIES)
 MULTICLASS_CLASSES: tuple[str, ...] = (BENIGN, *MULTICLASS_FAMILIES)
 BINARY_CLASSES: tuple[str, ...] = (BENIGN, ATTACK)
 
@@ -53,10 +55,13 @@ def correct_label(raw: str) -> str:
     return label
 
 
-def binary_label(family: str) -> str:
+def binary_label(family: str) -> str | None:
+    """Excluded families (Infiltration, Heartbleed) have no task label."""
+    if family in EXCLUDED_FAMILIES:
+        return None
     return BENIGN if family == BENIGN else ATTACK
 
 
 def multiclass_label(family: str) -> str | None:
-    """Infiltration and Heartbleed have no multiclass label (binary task only)."""
+    """Excluded families (Infiltration, Heartbleed) have no task label."""
     return family if family in MULTICLASS_CLASSES else None
