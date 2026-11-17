@@ -12,7 +12,7 @@ Entrega: **30/11/2026**. Prioridad: que funcione con la calidad pedida, por enci
 3. **Ambigüedades, contradicciones o inviabilidades:** avisar con una propuesta **antes** de implementar. Nunca resolver en silencio.
 4. **Versiones exactas**, verificadas contra la compatibilidad real (Python 3.12, Qiskit 2.x, qiskit-machine-learning 0.9.x, scikit-learn, XGBoost). scikit-learn, XGBoost, Qiskit y qiskit-machine-learning **idénticos** en `experiment/` y `backend/` vía `constraints.txt` compartido + test que compara los lockfiles.
 5. **Idioma:** código, identificadores y comentarios en **inglés**; interfaz, mensajes al usuario, documentación, etiquetas de gráficos y nombres de tablas de la BD (según la especificación) en **español**.
-6. **Commits chicos y descriptivos por tarea. Nunca hacer push.**
+6. **Commits chicos y descriptivos por tarea. Push to origin after every commit. Never push data, artifacts, .env or certificates.** (Reemplaza la regla original de "no hacer push"; decidido el 17/11.)
 7. **Todo el cómputo experimental en CPU.** No usar GPU (tampoco en XGBoost: `device="cpu"`, `tree_method="hist"`), para que la comparación de costo sea en el mismo hardware.
 8. Trabajar dentro del FS de Linux (`~/risqit`), nunca en `/mnt/c`.
 9. Nada de secretos en el repo: solo `.env` (ignorado) y `.env.example`.
