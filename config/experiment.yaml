@@ -93,7 +93,10 @@ permutation_importance:
   top_k_display: 15
 
 execution:
-  n_jobs: 4              # parallel (condition, repetition) units; recorded in every manifest
+  # Parallel (condition, repetition) units, one per physical core exposed to WSL (7 cores /
+  # 14 threads). Peak memory: parent 1.9 GB, worker <= 1.9 GB -> 7 x 1.9 + 1.9 ~ 15 GB of 24 GB.
+  # Recorded in every manifest (timing.n_jobs).
+  n_jobs: 7
   # Repetition r (0..repetitions-1) uses seed + r for subsampling and folds; the common
   # test set and model seeds stay at `seed`. Only r = 0 exports app artifacts.
   repetitions: 5
