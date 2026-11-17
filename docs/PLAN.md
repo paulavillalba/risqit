@@ -66,7 +66,7 @@ Salieron de revisar los 8 CSV de `data/raw/` y la especificación. **Todas aprob
 | 1.7 Pipeline común (`StandardScaler → PCA(8) → MinMaxScaler(0, π)`, con recorte P17 y `make clipping`) | Test sin filtración: ajustado solo con el train del pliegue (estadísticos ≠ los de train+val; rango [0, π] en train) |
 | **Cierre** | Suite verde; `make prepare` real ejecutado; muestro `depuracion.csv` y los conteos por familia (cifras **de los datos**, no de modelos) |
 
-## Incremento 2 — Modelos y arnés (RF-EXP-02, RF-EXP-03) ◐
+## Incremento 2 — Modelos y arnés (RF-EXP-02, RF-EXP-03) ◐ (2.1–2.8 hechas hasta `grid-smoke`; faltan `make grid` aprobado, 2.9 y 2.10)
 
 Dos puntos de control con pausa: **piloto de escala** (después de 2.3) y **resultados de `grid-smoke`** (2.8). `make grid` no se lanza sin aprobación.
 
