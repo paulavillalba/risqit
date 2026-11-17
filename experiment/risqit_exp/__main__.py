@@ -40,7 +40,18 @@ def _splits(cfg) -> int:
     return 0
 
 
-COMMANDS = {"prepare": _prepare, "splits": _splits}
+def _clipping(cfg) -> int:
+    from risqit_exp.clipping import clipping_report
+
+    df = clipping_report(cfg)
+    summary = df.groupby(["condicion", df["particion"].str.startswith("validacion")])[
+        "porcentaje_recortado"
+    ].agg(["mean", "max"])
+    print(summary.round(3).to_string())
+    return 0
+
+
+COMMANDS = {"prepare": _prepare, "splits": _splits, "clipping": _clipping}
 
 
 def main(argv: list[str] | None = None) -> int:

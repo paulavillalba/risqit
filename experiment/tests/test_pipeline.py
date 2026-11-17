@@ -8,7 +8,12 @@ import pytest
 from sklearn.base import clone
 
 from risqit_exp.config import load_config
-from risqit_exp.pipeline import build_pipeline, fit_transform_fold, pipeline_from_config
+from risqit_exp.pipeline import (
+    build_pipeline,
+    clipping_stats,
+    fit_transform_fold,
+    pipeline_from_config,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -28,6 +33,7 @@ def test_steps_and_parameters_follow_the_spec():
     assert pipe.named_steps["pca"].n_components == 8
     lo, hi = pipe.named_steps["minmax"].feature_range
     assert lo == 0 and math.isclose(hi, math.pi)
+    assert pipe.named_steps["minmax"].clip is True
 
 
 def test_statistics_come_from_the_training_fold_only(folds):
@@ -66,8 +72,32 @@ def test_training_output_is_in_zero_pi_with_eight_components(folds):
     assert z_train.shape == (300, 8) and z_val.shape == (100, 8)
     assert z_train.dtype == np.float64
     assert z_train.min() >= -1e-9 and z_train.max() <= math.pi + 1e-9
-    # The shifted validation fold falls outside [0, pi]: proof it was not used to fit.
+    # Clipped (17/11): even the shifted validation fold stays inside [0, pi].
+    assert z_val.min() >= 0 and z_val.max() <= math.pi
+
+
+def test_unclipped_validation_falls_outside_range(folds):
+    # Without clipping, the shifted fold leaves [0, pi]: proof it was not used to fit.
+    x_train, x_val = folds
+    _, z_val = fit_transform_fold(build_pipeline(clip=False), x_train, x_val)
     assert z_val.min() < 0 or z_val.max() > math.pi
+
+
+def test_clipping_stats_count_exactly_the_out_of_range_values(folds):
+    x_train, x_val = folds
+    clipped = build_pipeline(clip=True).fit(x_train)
+    raw = build_pipeline(clip=False).fit(x_train).transform(x_val)
+    stats = clipping_stats(clipped, x_val)
+    assert stats["below"] == int((raw < -1e-9).sum())
+    assert stats["above"] == int((raw > math.pi + 1e-9).sum())
+    assert stats["values"] == raw.size
+    assert math.isclose(stats["clipped_pct"], 100 * stats["clipped"] / raw.size)
+
+
+def test_training_fold_has_no_clipping(folds):
+    x_train, _ = folds
+    pipe = build_pipeline().fit(x_train)
+    assert clipping_stats(pipe, x_train)["clipped"] == 0
 
 
 def test_pipeline_is_deterministic(folds):
