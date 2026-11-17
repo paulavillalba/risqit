@@ -4,7 +4,7 @@ EXP := uv run --project experiment python -m risqit_exp
 COMPOSE := docker compose
 
 .DEFAULT_GOAL := help
-.PHONY: help up down logs certs test test-exp test-backend test-frontend prepare splits clipping grid-smoke \
+.PHONY: help up down logs certs test test-exp test-backend test-frontend prepare splits clipping pilot grid-smoke \
         grid stats report fmt lint lock env-check
 
 help: ## Muestra esta ayuda
@@ -55,6 +55,9 @@ splits: ## Genera submuestras y pliegues por condición (incremento 1)
 
 clipping: ## Porcentaje de valores recortados a [0, π] por condición y partición
 	$(EXP) clipping
+
+pilot: ## Piloto de escala: tiempos de kernel y de ajuste, estimación de la grilla
+	$(EXP) pilot
 
 grid-smoke: ## Grilla mínima: 250 flujos al 50 %, ambas tareas (incremento 2)
 	$(EXP) grid-smoke
