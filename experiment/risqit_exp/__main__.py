@@ -25,9 +25,27 @@ def _prepare(cfg) -> int:
     return 0
 
 
+def _splits(cfg) -> int:
+    from risqit_exp.splits import generate_splits
+
+    index = generate_splits(cfg)
+    rows = []
+    for cid, e in index["conditions"].items():
+        counts = ", ".join(f"{k}={v}" for k, v in e["class_counts"].items())
+        rows.append(f"{cid:24s} {e['status']:9s} {counts} {e['reason']}")
+    print("\n".join(rows))
+    inviable = [cid for cid, e in index["conditions"].items() if e["status"] != "ok"]
+    if inviable:
+        print(f"ATENCIÓN: condiciones inviables: {', '.join(inviable)}", file=sys.stderr)
+    return 0
+
+
+COMMANDS = {"prepare": _prepare, "splits": _splits}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="risqit_exp", description="Módulo experimental de RisQit")
-    parser.add_argument("command", choices=sorted(["prepare", *PENDING]))
+    parser.add_argument("command", choices=sorted([*COMMANDS, *PENDING]))
     parser.add_argument("--config", default="config/experiment.yaml")
     args = parser.parse_args(argv)
     if args.command in PENDING:
@@ -38,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     cfg = load_config(args.config)
-    return _prepare(cfg)
+    return COMMANDS[args.command](cfg)
 
 
 if __name__ == "__main__":
