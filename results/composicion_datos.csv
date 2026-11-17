@@ -1,0 +1,16 @@
+clase,familia,filas_iniciales,filas_depuradas,pool,prueba
+BENIGN,Benigno,2273097,1896082,1887923,8159
+DoS Hulk,DoS,231073,172712,171938,774
+DoS GoldenEye,DoS,10293,10286,10240,46
+DoS slowloris,DoS,5796,5383,5359,24
+DoS Slowhttptest,DoS,5499,5228,5205,23
+DDoS,DDoS,128027,128011,127437,574
+PortScan,PortScan,158930,1850,1750,100
+FTP-Patator,FuerzaBruta,7938,5931,5866,65
+SSH-Patator,FuerzaBruta,5897,3219,3184,35
+Web Attack - Brute Force,Web,1507,1470,1401,69
+Web Attack - XSS,Web,652,652,622,30
+Web Attack - Sql Injection,Web,21,21,20,1
+Bot,Botnet,1966,1412,1312,100
+Infiltration,Infiltracion,36,36,36,0
+Heartbleed,Heartbleed,11,11,11,0
