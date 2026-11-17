@@ -25,6 +25,9 @@ Salieron de revisar los 8 CSV de `data/raw/` y la especificación. **Todas aprob
 | P11 | Modelo final por condición | Está implícito. | Después de la CV: se reajusta pipeline + modelo con los mejores hiperparámetros sobre **toda** la submuestra de la condición y se evalúa una vez en el test común. |
 | P12 | Early stopping de XGB | Usar el pliegue de validación tanto para el early stopping como para elegir hiperparámetros introduce un sesgo optimista leve. | Aceptarlo (práctica estándar y protocolo idéntico para todas las condiciones) y mencionarlo como limitación en el capítulo. |
 | P13 | Edge en Playwright | En WSL/Linux, `channel: "msedge"` requiere instalar Microsoft Edge para Linux (`npx playwright install msedge`, pide `sudo`). | Lo instalo en el incremento 7. Si no se puede, Edge corre desde Windows como contingencia. |
+| P14 | Orden de la deduplicación | Si `Destination Port` se quita **antes** de deduplicar, PortScan pasa de 90.130 a 1.850 filas (sus flujos solo difieren en el puerto) y el benigno pierde ~198 mil. | **Decidido (17/11):** primero se quitan las columnas y después se deduplica, sobre los atributos que el modelo realmente ve. |
+| P15 | Precisión de la deduplicación | 30 columnas superan 2^24: en float32 el redondeo fusiona ~34 mil flujos distintos en duplicados falsos. | **Decidido (17/11):** lectura y depuración en float64; almacenamiento y modelos en float32. Consecuencia medida en el cierre: algunos flujos de prueba pueden tener un gemelo idéntico en float32 en el pool. |
+| P16 | Columnas constantes | 8 columnas son constantes en todo el dataset (Bwd PSH Flags, Bwd URG Flags y las 6 *Bulk*). | **Decidido (17/11):** se eliminan como regla propia en `depuracion.csv` (se evalúan después de las reglas de filas). |
 
 ---
 

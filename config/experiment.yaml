@@ -1,6 +1,5 @@
 # RisQit — experimental protocol configuration (single source of truth).
 # Values decided on 2026-11-14 (see CLAUDE.md and docs/PLAN.md, P1–P13).
-# Increment 0: skeleton. The loader and its validation arrive in increment 1.
 
 seed: 42
 
@@ -11,7 +10,11 @@ paths:
   results_dir: results
 
 prepare:
-  dtype: float32
+  # Cleaning runs in float64 (avoids false duplicates from float32 rounding, P15);
+  # stored data and models use float32.
+  cleaning_dtype: float64
+  storage_dtype: float32
+  drop_constant_columns: true   # P16
   drop_duplicate_columns: ["Fwd Header Length.1"]
   # Identifier columns: removed if present (MachineLearningCVE CSVs do not include them).
   identifier_columns: ["Flow ID", "Source IP", "Destination IP", "Source Port", "Timestamp"]
