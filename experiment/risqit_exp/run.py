@@ -42,12 +42,22 @@ LIBRARIES = (
     "qiskit",
     "qiskit-machine-learning",
 )
-# Sections that do not change what is trained (paths, parallelism, smoke selection).
-_NOT_HASHED = ("paths", "execution", "smoke")
+# Sections that do not change how a grid model is trained (paths, parallelism, smoke
+# selection, and the separate full-pool reference run of task 2.9).
+_NOT_HASHED = ("paths", "execution", "smoke", "reference")
 
 
 def config_sha256(cfg: Config) -> str:
+    """Hash of everything that changes how a given condition is trained.
+
+    The grid definition (which sizes/proportions exist) is excluded: the condition id
+    already encodes size and proportion, so adding a condition must not change the
+    version id of models already trained. Only each task's attack allocation is kept.
+    """
     relevant = {k: v for k, v in cfg.raw.items() if k not in _NOT_HASHED}
+    relevant["tasks"] = {
+        t: {"attack_allocation": s["attack_allocation"]} for t, s in cfg.raw["tasks"].items()
+    }
     return hashlib.sha256(json.dumps(relevant, sort_keys=True).encode()).hexdigest()
 
 
@@ -266,10 +276,13 @@ def run_baselines(ctx: UnitContext) -> dict:
         "task": data.condition.task,
         "condition": data.condition.id,
         "repetition": ctx.repetition,
+        "seed": repetition_seed(cfg, ctx.repetition),
         "baselines": {},
     }
     for strategy in ("most_frequent", "stratified"):
-        dummy = DummyClassifier(strategy=strategy, random_state=cfg.seed).fit(data.x, data.y)
+        # Seed 42 + r like the rest of the repetition (only "stratified" uses it).
+        seed = repetition_seed(cfg, ctx.repetition)
+        dummy = DummyClassifier(strategy=strategy, random_state=seed).fit(data.x, data.y)
         y_pred = dummy.predict(data.x_test)
         out["baselines"][strategy] = _test_section(ctx, y_pred, None)
     return _jsonable(out)

@@ -168,3 +168,48 @@ def test_failed_model_is_logged_others_continue_and_retry_succeeds(grid, monkeyp
     monkeypatch.undo()
     summary = run_grid(cfg, CONDS, REPS, n_jobs=1, echo=lambda *_: None)
     assert not summary["failed"] and not err.exists()
+
+
+def test_stratified_dummy_uses_the_repetition_seed(grid):
+    cfg, _ = grid
+    b0, b1 = (
+        json.loads((unit_dir(cfg, CONDS[1], r) / "baselines.json").read_text()) for r in (0, 1)
+    )
+    assert (b0["seed"], b1["seed"]) == (42, 43)
+    m0 = b0["baselines"]["stratified"]["metrics"]["confusion_matrix"]["matrix"]
+    m1 = b1["baselines"]["stratified"]["metrics"]["confusion_matrix"]["matrix"]
+    assert m0 != m1  # different seed -> different random predictions
+
+
+def test_grid_status_counts_and_calibration(grid):
+    import copy
+
+    from risqit_exp.config import config_from_dict
+    from risqit_exp.status import calibration, grid_status
+
+    base, _ = grid
+    cfg = config_from_dict(copy.deepcopy(base.raw), base.root)
+    cfg.raw["tasks"]["binary"] |= {"sizes": [60], "attack_proportions": [0.5]}
+    cfg.raw["tasks"]["multiclass"]["volume_axis"] |= {"sizes": [120]}
+    cfg.raw["tasks"]["multiclass"]["imbalance_axis"] |= {"size": 120, "attack_proportions": [0.5]}
+    cfg.raw["execution"]["repetitions"] = 3  # r = 2 was never run -> pending
+    s = grid_status(cfg)
+    assert (s["done"], s["pending"], s["total"]) == (4, 2, 6)
+    assert s["eta_seconds"] is None  # no pilot file in this synthetic tree
+    assert calibration([(20.0, 10.0), (40.0, 30.0)]) == 1.5
+    assert calibration([]) == 1.0
+
+
+def test_grid_definition_does_not_change_version_ids(grid):
+    import copy
+
+    from risqit_exp.config import config_from_dict
+    from risqit_exp.run import config_sha256
+
+    base, _ = grid
+    cfg = config_from_dict(copy.deepcopy(base.raw), base.root)
+    cfg.raw["tasks"]["binary"]["sizes"] = [60, 4000]
+    cfg.raw["execution"]["n_jobs"] = 8
+    assert config_sha256(cfg) == config_sha256(base)
+    cfg.raw["models"]["qsvc"]["C"] = [1, 100]  # this one does change training
+    assert config_sha256(cfg) != config_sha256(base)
