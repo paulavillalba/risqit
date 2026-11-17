@@ -30,6 +30,9 @@ Salieron de revisar los 8 CSV de `data/raw/` y la especificación. **Todas aprob
 | P16 | Columnas constantes | 8 columnas son constantes en todo el dataset (Bwd PSH Flags, Bwd URG Flags y las 6 *Bulk*). | **Decidido (17/11):** se eliminan como regla propia en `depuracion.csv` (se evalúan después de las reglas de filas). |
 | P17 | Recorte a [0, π] | En condiciones chicas, la validación cae muy fuera del rango (p. ej., [−2,97; 9,60] en `binary_n0250_p05`), lo que distorsiona los ángulos del mapa ZZ. | **Decidido (17/11):** `MinMaxScaler(clip=True)` para los tres modelos. Se registra el % recortado por condición y partición (`results/recorte_pipeline.csv` y manifiesto). Tolerancia de 1e-9 para no contar el ruido de punto flotante en los extremos. |
 | P18 | Recall por familia en la binaria | La prueba conoce la familia de cada flujo. | **Decidido (17/11):** en el incremento 2 se registra el recall de ataque por familia en la binaria y se guarda en el manifiesto. |
+| P19 | SVM clásico (control) | Hace falta separar "método de kernel vs. árboles" de "cuántico vs. clásico". | **Decidido (17/11):** `SVC(kernel="rbf")` sobre la misma salida del pipeline, mismos pliegues, C ∈ {1, 10}, gamma ∈ {"scale", 0.1, 1, 10}, mismo `max_iter`, mismas métricas y manifiesto. Rótulo "SVM clásico (control)". No es un cuarto paradigma. |
+| P20 | Línea de base trivial | Hace falta un piso de referencia. | **Decidido (17/11):** `DummyClassifier` `most_frequent` y `stratified` por condición, evaluado en la prueba; solo en los resultados (sin artefacto, fuera de la aplicación). |
+| P21 | Métrica de selección | La especificación no dice con qué métrica se eligen los hiperparámetros en la CV. | **Propuesta en uso:** F1 macro medio de validación (coherente con el énfasis en macro y con la importancia por permutación); empate → primero de la grilla. |
 | P15b | Gemelos float32 entre prueba y pool | Tras convertir a float32, 320 flujos de prueba (todos benignos, misma etiqueta) tenían un vector idéntico en el pool. | **Decidido (17/11):** regla 8 `gemelos_float32_en_pool`: se eliminan del **pool** (la prueba queda intacta), con conteo por clase en `depuracion.csv`. Pool final: 2.222.304 filas. |
 
 ---
@@ -60,21 +63,25 @@ Salieron de revisar los 8 CSV de `data/raw/` y la especificación. **Todas aprob
 | 1.7 Pipeline común (`StandardScaler → PCA(8) → MinMaxScaler(0, π)`, con recorte P17 y `make clipping`) | Test sin filtración: ajustado solo con el train del pliegue (estadísticos ≠ los de train+val; rango [0, π] en train) |
 | **Cierre** | Suite verde; `make prepare` real ejecutado; muestro `depuracion.csv` y los conteos por familia (cifras **de los datos**, no de modelos) |
 
-## Incremento 2 — Modelos y arnés (RF-EXP-02, RF-EXP-03)
+## Incremento 2 — Modelos y arnés (RF-EXP-02, RF-EXP-03) ◐
+
+Dos puntos de control con pausa: **piloto de escala** (después de 2.3) y **resultados de `grid-smoke`** (2.8). `make grid` no se lanza sin aprobación.
 
 | Tarea | Criterio de finalización |
 |---|---|
 | 2.1 RF con grilla, CV y convergencia con `warm_start` (P7) | Test sintético: elige hiperparámetros, devuelve la curva de error y los árboles de convergencia |
 | 2.2 XGB con grilla, early stopping, `best_iteration`, reentrenamiento con el promedio de rondas, LabelEncoder persistido, CPU | Test sintético con etiquetas string → decodifica bien después de cargar |
 | 2.3 QSVC a mano: `zz_feature_map`, `FidelityStatevectorKernel`, bandwidth, kernel explícito cronometrado, `SVC(precomputed)`, `n_iter_`/`max_iter` (P8), flag de concentración, profundidad del circuito, artefacto sin objetos de Qiskit | Test QSVC mínimo (2 qubits, 20 muestras) de punta a punta: entrena, serializa, carga y predice; flag de concentración con un caso forzado |
+| 2.3b SVM clásico (control) (P19) | Test sintético: misma salida del pipeline y mismos pliegues que el QSVC; grilla C × gamma; `n_iter_` |
+| **Punto de control: piloto de escala** | Con datos reales: tiempo de la matriz de kernel para n = 250, 500, 1000, 2000 y 4000 (un pliegue, un bandwidth) y ajuste completo de cada modelo con n = 2000 y 4000. Estimación de la duración de `make grid` con los tamaños actuales y agregando n = 4000 al eje de volumen de ambas tareas → `results/piloto_escala.csv`. **Pausa: decidís el tope de tamaño.** |
 | 2.4 Puntajes (proba de la clase predicha / margen) y métricas: accuracy, P/R/F1 macro, micro y por clase, matriz de confusión, curva PR binaria, **recall de ataque por familia en la binaria (P18)**; CV como media ± desvío | Tests de forma y consistencia sobre predicciones sintéticas |
+| 2.4b Líneas de base `DummyClassifier` (P20) | Resultados en prueba por condición, sin artefacto |
 | 2.5 Arnés reanudable: recorre condiciones, saltea las hechas, registra fallidas y sigue, paralelismo entre condiciones con `n_jobs=4` por defecto (P10), tiempos (entrenamiento, kernel, inferencia por muestra) | Test: corrida interrumpida + reanudación no repite condiciones; una condición que falla no frena el resto |
 | 2.6 Export: `artifacts/<version_id>/{model.joblib, manifest.json, test_predictions.parquet}` con huellas, versiones y **% recortado por pliegue de validación y prueba (P17)** | Tests: manifiesto completo (todas las claves); la huella cambia si se altera el joblib |
 | 2.7 Importancia por permutación (RF y XGB, atributos originales a través del pipeline) | Test sintético: media y desvío por atributo en el manifiesto |
-| 2.8 `make grid-smoke` (250/0,50, ambas tareas) y `make grid` | `grid-smoke` real en pocos minutos; muestro duración y artefactos generados |
+| 2.8 `make grid-smoke` (250/0,50, ambas tareas) y `make grid` | `grid-smoke` real en pocos minutos. **Pausa:** por tarea y modelo (incluidos el control y las líneas de base): métricas de CV (media ± desvío), métricas de prueba (F1 macro, accuracy, recall por clase y por familia en la binaria), hiperparámetros elegidos, tiempos, convergencia, flags y % recortado. **`make grid` solo con aprobación** |
 | 2.9 Script de referencia (RF + XGB, pool completo, todos los atributos), informado aparte | Corre sobre los datos reales; su salida queda separada de la comparación |
 | 2.10 `experiment/colab_runner.ipynb` (instala versiones fijadas e importa el paquete) | El notebook no duplica código; instrucciones en el README |
-| **Cierre** | Suite verde + `grid-smoke` real. **Momento para lanzar `make grid` en la PC** |
 
 ## Incremento 3 — Estadística y exportación (capítulo 7)
 
