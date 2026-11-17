@@ -1,0 +1,193 @@
+"""Scale pilot (checkpoint after task 2.3).
+
+1. Kernel-matrix time for several n (one fold, one bandwidth).
+2. Full per-condition training (CV search + final fit + test prediction + permutation
+   importance) of every model for both tasks at each n, run with the same process
+   parallelism as the grid so timings include the same CPU contention.
+3. Estimated `make grid` duration for the current grid and with n = 4000 added.
+Writes results/piloto_escala.csv. Uses timings only; no metric is reported.
+"""
+
+from __future__ import annotations
+
+import itertools
+import time
+
+import numpy as np
+import pandas as pd
+from joblib import Parallel, delayed
+
+from risqit_exp.config import Condition, Config, expand_task
+from risqit_exp.cv import build_folds
+from risqit_exp.data import condition_data, feature_names, load_pool, load_test
+from risqit_exp.importance import permutation_importances
+from risqit_exp.models import MODELS
+from risqit_exp.pipeline import pipeline_from_config
+from risqit_exp.runtime import limit_threads
+from risqit_exp.splits import make_condition_split
+
+PILOT_SIZES = (250, 500, 1000, 2000, 4000)
+KERNEL_BANDWIDTH = 1.0
+
+
+def _split(cfg: Config, pool_fam: pd.DataFrame, cond: Condition) -> pd.DataFrame:
+    s = make_condition_split(
+        pool_fam,
+        cond,
+        cfg.seed,
+        "equal",
+        int(cfg["cv"]["n_splits"]),
+        int(cfg["viability"]["min_per_class"]),
+    )
+    if not s.ok:
+        raise RuntimeError(f"{cond.id}: {s.reason}")
+    return s.frame
+
+
+def kernel_timing(cfg: Config, data) -> dict:
+    from risqit_exp.models import qsvc
+
+    limit_threads(1)
+    tr, va = data.folds != 0, data.folds == 0
+    pipe = pipeline_from_config(cfg)
+    z_tr = pipe.fit_transform(data.x[tr])
+    z_va = pipe.transform(data.x[va])
+    kernel, _ = qsvc.make_kernel(qsvc.feature_map_config(z_tr.shape[1], cfg))
+    _, s_tr = qsvc.kernel_matrix(kernel, z_tr * KERNEL_BANDWIDTH)
+    _, s_va = qsvc.kernel_matrix(kernel, z_va * KERNEL_BANDWIDTH, z_tr * KERNEL_BANDWIDTH)
+    return {
+        "n": data.condition.size,
+        "n_train": int(tr.sum()),
+        "n_val": int(va.sum()),
+        "kernel_train_s": s_tr,
+        "kernel_val_s": s_va,
+    }
+
+
+def full_condition(cfg: Config, data) -> list[dict]:
+    """Everything the grid will do for one condition, timed per model and phase."""
+    limit_threads(1)
+    t0 = time.perf_counter()
+    folds = build_folds(data.x, data.y, data.folds, cfg)
+    pipe = pipeline_from_config(cfg)
+    z = pipe.fit_transform(data.x)
+    z_test = pipe.transform(data.x_test)
+    rows = [
+        {
+            "model": "pipeline",
+            "phase": "pipeline_folds_and_final",
+            "seconds": time.perf_counter() - t0,
+        }
+    ]
+    for key, model in MODELS.items():
+        res = model.search(folds, data.classes, cfg)
+        final = model.fit_final(z, data.y, res.best_params, data.classes, cfg)
+        t_pred = time.perf_counter()
+        model.predict(final.payload, z_test)
+        pred_s = time.perf_counter() - t_pred
+        imp_s = 0.0
+        if key in cfg["permutation_importance"]["models"]:
+            imp_s = permutation_importances(
+                pipe, model, final.payload, data.x_test, data.y_test, data.features, cfg
+            )["seconds"]
+        phases = {
+            "cv_search": res.cv_s,
+            "cv_kernel (incluido en cv_search)": res.kernel_s or 0.0,
+            "final_fit": final.train_s + (final.kernel_s or 0.0),
+            "final_kernel (incluido en final_fit)": final.kernel_s or 0.0,
+            "predict_test": pred_s,
+            "permutation_importance": imp_s,
+        }
+        rows += [{"model": key, "phase": p, "seconds": s} for p, s in phases.items()]
+    for r in rows:
+        r |= {"task": data.condition.task, "n": data.condition.size}
+    return rows
+
+
+def _model_seconds(fits: pd.DataFrame) -> pd.DataFrame:
+    """Per (task, n, model) total seconds (phases marked 'incluido' are not double-counted)."""
+    real = fits[~fits["phase"].str.contains("incluido")]
+    return real.groupby(["task", "n", "model"], as_index=False)["seconds"].sum()
+
+
+def _interp(ns: np.ndarray, secs: np.ndarray, n: int) -> float:
+    """Log-log interpolation of time vs size (the pilot measures every size it estimates)."""
+    order = np.argsort(ns)
+    ln, ls = np.log(ns[order]), np.log(np.maximum(secs[order], 1e-3))
+    return float(np.exp(np.interp(np.log(n), ln, ls)))
+
+
+def lpt_makespan(durations: list[float], workers: int) -> float:
+    loads = [0.0] * workers
+    for d in sorted(durations, reverse=True):
+        loads[loads.index(min(loads))] += d
+    return max(loads)
+
+
+def scenario_conditions(cfg: Config, extra_size: int | None, binary_full_factorial: bool):
+    bin_spec = dict(cfg["tasks"]["binary"])
+    mc_spec = {
+        k: (dict(v) if isinstance(v, dict) else v) for k, v in cfg["tasks"]["multiclass"].items()
+    }
+    if extra_size:
+        if binary_full_factorial:
+            bin_spec["sizes"] = [*bin_spec["sizes"], extra_size]
+        mc_spec["volume_axis"]["sizes"] = [*mc_spec["volume_axis"]["sizes"], extra_size]
+    conds = expand_task("binary", bin_spec) + expand_task("multiclass", mc_spec)
+    if extra_size and not binary_full_factorial:
+        conds.append(Condition("binary", extra_size, 0.5))
+    return conds
+
+
+def estimate(cfg: Config, fits: pd.DataFrame, workers: int) -> list[dict]:
+    per_model = _model_seconds(fits)
+    per_cond = per_model.groupby(["task", "n"], as_index=False)["seconds"].sum()
+    scenarios = {
+        "A: tamaños actuales (250–2000)": (None, False),
+        "B: + n=4000 en el eje de volumen (binaria factorial: 4000 × 4 proporciones)": (4000, True),
+        "B': + n=4000 solo con 50 % en ambas tareas": (4000, False),
+    }
+    scenarios = {name: scenario_conditions(cfg, *args) for name, args in scenarios.items()}
+    out = []
+    for name, conds in scenarios.items():
+        durs = []
+        for c in conds:
+            ref = per_cond[per_cond["task"] == c.task]
+            durs.append(_interp(ref["n"].to_numpy(float), ref["seconds"].to_numpy(), c.size))
+        out.append(
+            {
+                "section": "estimacion",
+                "scenario": name,
+                "conditions": len(conds),
+                "serial_hours": sum(durs) / 3600,
+                f"wall_hours_{workers}_procesos": lpt_makespan(durs, workers) / 3600,
+            }
+        )
+    return out
+
+
+def run_pilot(cfg: Config, sizes=PILOT_SIZES) -> pd.DataFrame:
+    workers = int(cfg["execution"]["n_jobs"])
+    feats = feature_names(cfg)
+    pool = load_pool(cfg, feats)
+    pool_fam = pd.read_parquet(
+        cfg.path("processed_dir") / "pool.parquet", columns=["flow_id", "family"]
+    )
+    test = load_test(cfg, feats)
+    datas = {}
+    for task, n in itertools.product(("binary", "multiclass"), sizes):
+        cond = Condition(task, n, 0.5)
+        datas[(task, n)] = condition_data(cfg, cond, pool, test, feats, _split(cfg, pool_fam, cond))
+
+    kern = [kernel_timing(cfg, datas[("binary", n)]) for n in sizes]  # serial, uncontended
+    # Largest first so the long jobs start early (same scheduling idea as the grid).
+    jobs = sorted(datas.values(), key=lambda d: -d.condition.size)
+    fits = Parallel(n_jobs=workers, backend="loky")(delayed(full_condition)(cfg, d) for d in jobs)
+    fits = pd.DataFrame([r for rows in fits for r in rows])
+
+    rows = [{"section": "kernel", **k} for k in kern]
+    rows += [{"section": "ajuste", **r} for r in fits.to_dict("records")]
+    rows += estimate(cfg, fits, workers)
+    df = pd.DataFrame(rows)
+    df.to_csv(cfg.path("results_dir") / "piloto_escala.csv", index=False)
+    return df

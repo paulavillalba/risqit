@@ -51,7 +51,15 @@ def _clipping(cfg) -> int:
     return 0
 
 
-COMMANDS = {"prepare": _prepare, "splits": _splits, "clipping": _clipping}
+def _pilot(cfg) -> int:
+    from risqit_exp.pilot import run_pilot
+
+    df = run_pilot(cfg)
+    print(df.to_string())
+    return 0
+
+
+COMMANDS = {"prepare": _prepare, "splits": _splits, "clipping": _clipping, "pilot": _pilot}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -65,6 +73,9 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
+    from risqit_exp.runtime import limit_threads
+
+    limit_threads(int(load_config(args.config)["execution"]["threads_per_model"]))
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     cfg = load_config(args.config)
     return COMMANDS[args.command](cfg)
