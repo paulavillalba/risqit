@@ -170,8 +170,8 @@ def test_svm_control_uses_qsvc_c_grid_same_folds_and_gamma_grid():
     res_svm = svm.search(folds, ("Benigno", "Ataque"), cfg)
     res_q = qsvc.search(folds, ("Benigno", "Ataque"), cfg)
     assert {p["params"]["C"] for p in res_svm.table} == {p["params"]["C"] for p in res_q.table}
-    assert {p["params"]["gamma"] for p in res_svm.table} == {"scale", 0.1, 1.0, 10.0}
-    assert len(res_svm.table) == 8
+    assert {p["params"]["gamma"] for p in res_svm.table} == {"scale", 0.1, 1.0, 10.0, 30.0, 100.0}
+    assert len(res_svm.table) == 4 * 6  # C {1, 10, 100, 1000} x 6 gamma values
     assert [i["fold"] for i in res_svm.fold_info] == [i["fold"] for i in res_q.fold_info]
 
 

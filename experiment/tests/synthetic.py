@@ -103,7 +103,9 @@ def synthetic_config(tmp: Path, test_size: int = 60, floor: int = 5):
         "artifacts_dir": "artifacts",
         "results_dir": "results",
         "runs_dir": "runs",
+        "original_kernel_runs": "runs_archive/grilla-original-kernel/runs",
     }
+    raw["models"]["qsvc"]["reuse_cv"]["enabled"] = False  # tests that need it switch it on
     raw["test_set"] = {"size": test_size, "min_per_multiclass_family": floor}
     write_synthetic_raw(tmp / "data" / "raw")
     return config_from_dict(raw, tmp)

@@ -12,7 +12,7 @@ import numpy as np
 
 from risqit_exp.config import Config
 from risqit_exp.cv import Fold, select_best
-from risqit_exp.models.common import MARGIN_LABEL, Final, Prediction, SearchResult
+from risqit_exp.models.common import MARGIN_LABEL, Final, Prediction, SearchResult, class_weight
 from risqit_exp.models.svc_common import fit_svc, svc_convergence, svc_predict
 
 KEY = "svm"
@@ -36,7 +36,14 @@ def search(folds: list[Fold], classes, cfg: Config) -> SearchResult:
     t0 = time.perf_counter()
     for i, params in enumerate(candidates):
         for fold in folds:
-            svc, info = fit_svc(fold.z_train, fold.y_train, max_iter, kernel="rbf", **params)
+            svc, info = fit_svc(
+                fold.z_train,
+                fold.y_train,
+                max_iter,
+                kernel="rbf",
+                class_weight=class_weight(cfg),
+                **params,
+            )
             preds[i].append(svc.predict(fold.z_val))
             infos[i].append({"fold": fold.k, **info})
     cv_s = time.perf_counter() - t0
@@ -47,7 +54,7 @@ def search(folds: list[Fold], classes, cfg: Config) -> SearchResult:
 
 def fit_final(z: np.ndarray, y: np.ndarray, params: dict, classes, cfg: Config) -> Final:
     max_iter = int(cfg["models"]["qsvc"]["max_iter"])
-    svc, info = fit_svc(z, y, max_iter, kernel="rbf", **params)
+    svc, info = fit_svc(z, y, max_iter, kernel="rbf", class_weight=class_weight(cfg), **params)
     return Final({"estimator": svc}, info["fit_s"], None, info)
 
 

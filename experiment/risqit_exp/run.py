@@ -44,7 +44,15 @@ LIBRARIES = (
 )
 # Sections that do not change how a grid model is trained (paths, parallelism, smoke
 # selection, and the separate full-pool reference run of task 2.9).
-_NOT_HASHED = ("paths", "execution", "smoke", "reference")
+_NOT_HASHED = (
+    "paths",
+    "execution",
+    "smoke",
+    "reference",
+    "kernel_grid_check",  # stopping rule, does not change how a model is trained
+    "imbalance_analysis",  # definition of a separate run; its weighting is hashed via
+    # the top-level `class_weighting` key that the derived config sets
+)
 
 
 def config_sha256(cfg: Config) -> str:
@@ -153,10 +161,47 @@ def _test_section(ctx: UnitContext, y_pred, score_attack) -> dict:
     return out
 
 
+def reuse_enabled(cfg: Config) -> bool:
+    reuse = cfg["models"]["qsvc"].get("reuse_cv") or {}
+    return bool(reuse.get("enabled"))
+
+
+def stored_cv_table(cfg: Config, cond, repetition: int, partition: dict) -> list[dict]:
+    """Candidate table of the same unit in the archived original grid (pruning rule P26).
+
+    Reusing scores is only valid on exactly the same subsample and folds: a missing record
+    or a different fingerprint is an error, never a silent fallback.
+    """
+    path = cfg.path("original_kernel_runs") / cond.id / f"r{repetition}" / "qsvc" / "result.json"
+    record = json.loads(path.read_text())
+    stored = record["data"]["partition"]
+    for key in ("sample_sha256", "folds_sha256"):
+        if stored[key] != partition[key]:
+            raise ValueError(f"{path}: {key} no coincide con la unidad actual")
+    old, new = record["config"], cfg.raw
+    same = {
+        "pipeline": old["pipeline"] == new["pipeline"],
+        "cv": old["cv"] == new["cv"],
+        "seed": old["seed"] == new["seed"],
+        "qsvc.feature_map": old["models"]["qsvc"]["feature_map"]
+        == new["models"]["qsvc"]["feature_map"],
+        "qsvc.max_iter": old["models"]["qsvc"]["max_iter"] == new["models"]["qsvc"]["max_iter"],
+        "class_weighting": old.get("class_weighting") == new.get("class_weighting"),
+    }
+    if not all(same.values()):
+        raise ValueError(
+            f"{path}: configuración distinta en {[k for k, v in same.items() if not v]}"
+        )
+    return record["cv"]["candidates"]
+
+
 def run_model(ctx: UnitContext, key: str) -> tuple[dict, pd.DataFrame, dict]:
     """Returns (record, test predictions, joblib-ready model dict)."""
     cfg, data, model = ctx.cfg, ctx.data, MODELS[key]
-    search = model.search(ctx.folds, data.classes, cfg)
+    extra = {}
+    if key == "qsvc" and reuse_enabled(cfg):
+        extra["stored_cv"] = stored_cv_table(cfg, data.condition, ctx.repetition, ctx.partition)
+    search = model.search(ctx.folds, data.classes, cfg, **extra)
     final = model.fit_final(ctx.z, data.y, search.best_params, data.classes, cfg)
     pred = model.predict(final.payload, ctx.z_test)
 
@@ -210,6 +255,7 @@ def run_model(ctx: UnitContext, key: str) -> tuple[dict, pd.DataFrame, dict]:
             "test_class_counts": {c: int((data.y_test == c).sum()) for c in data.classes},
             "partition": ctx.partition,
         },
+        "class_weighting": cfg.raw.get("class_weighting") or "ninguna",
         "hyperparameters": search.best_params,
         "cv": {
             "selection": "F1 macro medio de validación; empate → primero de la grilla (P21)",

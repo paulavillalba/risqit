@@ -16,7 +16,14 @@ from sklearn.ensemble import RandomForestClassifier
 
 from risqit_exp.config import Config
 from risqit_exp.cv import Fold, select_best
-from risqit_exp.models.common import PROBA_LABEL, Final, Prediction, SearchResult, proba_scores
+from risqit_exp.models.common import (
+    PROBA_LABEL,
+    Final,
+    Prediction,
+    SearchResult,
+    class_weight,
+    proba_scores,
+)
 
 KEY = "rf"
 DISPLAY = "Random Forest"
@@ -34,10 +41,11 @@ def convergence_trees(curve: list[tuple[int, float]], tolerance: float) -> int:
     return t_conv
 
 
-def _forest(params: dict, seed: int, **extra) -> RandomForestClassifier:
+def _forest(params: dict, seed: int, weight: str | None = None, **extra) -> RandomForestClassifier:
     return RandomForestClassifier(
         max_depth=params["max_depth"],
         min_samples_leaf=params["min_samples_leaf"],
+        class_weight=weight,
         n_jobs=1,
         random_state=seed,
         **extra,
@@ -65,7 +73,12 @@ def search(folds: list[Fold], classes, cfg: Config) -> SearchResult:
     for d, m in shapes:
         curves[(d, m)] = []
         for fold in folds:
-            rf = _forest({"max_depth": d, "min_samples_leaf": m}, cfg.seed, warm_start=True)
+            rf = _forest(
+                {"max_depth": d, "min_samples_leaf": m},
+                cfg.seed,
+                class_weight(cfg),
+                warm_start=True,
+            )
             curve = []
             for t in range(step, t_max + 1, step):
                 rf.set_params(n_estimators=t)
@@ -99,7 +112,7 @@ def search(folds: list[Fold], classes, cfg: Config) -> SearchResult:
 
 
 def fit_final(z: np.ndarray, y: np.ndarray, params: dict, classes, cfg: Config) -> Final:
-    rf = _forest(params, cfg.seed, n_estimators=params["n_estimators"])
+    rf = _forest(params, cfg.seed, class_weight(cfg), n_estimators=params["n_estimators"])
     t0 = time.perf_counter()
     rf.fit(z, y)
     return Final({"estimator": rf}, time.perf_counter() - t0)

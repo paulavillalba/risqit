@@ -12,11 +12,19 @@ import time
 
 import numpy as np
 from sklearn.preprocessing import LabelEncoder
+from sklearn.utils.class_weight import compute_sample_weight
 from xgboost import XGBClassifier
 
 from risqit_exp.config import Config
 from risqit_exp.cv import Fold, select_best
-from risqit_exp.models.common import PROBA_LABEL, Final, Prediction, SearchResult, proba_scores
+from risqit_exp.models.common import (
+    PROBA_LABEL,
+    Final,
+    Prediction,
+    SearchResult,
+    class_weight,
+    proba_scores,
+)
 
 KEY = "xgb"
 DISPLAY = "XGBoost"
@@ -37,6 +45,16 @@ def _booster(params: dict, n_estimators: int, seed: int, n_classes: int, **extra
     )
 
 
+def _weights(cfg: Config, y) -> np.ndarray | None:
+    """Balanced sample weights for the imbalance analysis (P27); None in the main grid."""
+    weight = class_weight(cfg)
+    if weight is None:
+        return None
+    if weight != "balanced":
+        raise ValueError(f"ponderación no soportada: {weight!r}")
+    return compute_sample_weight("balanced", y)
+
+
 def search(folds: list[Fold], classes, cfg: Config) -> SearchResult:
     spec = cfg["models"]["xgb"]
     max_rounds, patience = int(spec["max_rounds"]), int(spec["early_stopping_rounds"])
@@ -53,10 +71,14 @@ def search(folds: list[Fold], classes, cfg: Config) -> SearchResult:
             model = _booster(
                 params, max_rounds, cfg.seed, len(classes), early_stopping_rounds=patience
             )
+            w_tr, w_va = _weights(cfg, fold.y_train), _weights(cfg, fold.y_val)
             model.fit(
                 fold.z_train,
                 enc.transform(fold.y_train),
+                sample_weight=w_tr,
                 eval_set=[(fold.z_val, enc.transform(fold.y_val))],
+                # early stopping on the same weighting as training (P27)
+                sample_weight_eval_set=None if w_va is None else [w_va],
                 verbose=False,
             )
             # predict() uses the best iteration when early stopping was active.
@@ -84,7 +106,7 @@ def fit_final(z: np.ndarray, y: np.ndarray, params: dict, classes, cfg: Config) 
     enc = LabelEncoder().fit(list(classes))
     model = _booster(params, params["n_estimators"], cfg.seed, len(classes))
     t0 = time.perf_counter()
-    model.fit(z, enc.transform(y), verbose=False)
+    model.fit(z, enc.transform(y), sample_weight=_weights(cfg, y), verbose=False)
     return Final({"estimator": model, "label_encoder": enc}, time.perf_counter() - t0)
 
 

@@ -28,7 +28,7 @@ from risqit_exp.export import (
     write_json_atomic,
     write_run,
 )
-from risqit_exp.run import ALL_MODELS, build_context, run_baselines, run_model, version_id
+from risqit_exp.run import ALL_MODELS, build_context, run_baselines, run_model
 from risqit_exp.runtime import limit_threads
 from risqit_exp.splits import generate_splits, unit_id
 
@@ -41,11 +41,23 @@ def unit_dir(cfg: Config, cond: Condition, r: int) -> Path:
     return cfg.path("runs_dir") / cond.id / f"r{r}"
 
 
+def exports_artifacts(cfg: Config) -> bool:
+    return bool(cfg["execution"].get("export_artifacts", True))
+
+
 def model_complete(cfg: Config, cond: Condition, r: int, key: str) -> bool:
-    if not (unit_dir(cfg, cond, r) / key / RESULT).exists():
+    """Done = result.json exists (and, for r = 0 when exporting, the artifact it names).
+
+    The artifact is looked up by the version_id stored in the record itself, not recomputed
+    from the current config: changing one model's grid must not send the other models back
+    to training. Stale results are retired explicitly by archiving them (see docs/PLAN.md).
+    """
+    result = unit_dir(cfg, cond, r) / key / RESULT
+    if not result.exists():
         return False
-    if r == 0:  # repetition 0 must also have its app artifact
-        return (cfg.path("artifacts_dir") / version_id(key, cond, cfg) / MANIFEST).exists()
+    if r == 0 and exports_artifacts(cfg):
+        vid = json.loads(result.read_text())["version_id"]
+        return (cfg.path("artifacts_dir") / vid / MANIFEST).exists()
     return True
 
 
@@ -101,7 +113,7 @@ def execute_unit(
     for key in keys:
         try:
             record, predictions, model_obj = run_model(ctx, key)
-            if r == 0:
+            if r == 0 and exports_artifacts(cfg):
                 write_artifact(cfg.path("artifacts_dir"), record, predictions, model_obj)
             write_run(udir / key, record, predictions)
             (udir / "errors" / f"{key}.json").unlink(missing_ok=True)
@@ -135,6 +147,7 @@ def run_grid(
     keys=ALL_MODELS,
     n_jobs: int | None = None,
     echo=print,
+    baselines: bool = True,
 ) -> dict:
     keys = list(keys)
     n_jobs = int(cfg["execution"]["n_jobs"]) if n_jobs is None else n_jobs
@@ -169,15 +182,17 @@ def run_grid(
                 )
                 inviable.append(unit_id(cond, r))
                 continue
-            models, baselines = pending(cfg, cond, r, keys)
-            if not models and not baselines:
+            models, need_baselines = pending(cfg, cond, r, keys)
+            need_baselines = need_baselines and baselines
+            if not models and not need_baselines:
                 skipped.append(unit_id(cond, r))
                 continue
-            todo.append((cond, r, entry, models, baselines))
+            todo.append((cond, r, entry, models, need_baselines))
     todo.sort(key=lambda u: (-u[0].size, u[0].task, u[0].attack_proportion, u[1]))
     note(
         f"grilla: {len(todo)} unidades por correr, {len(skipped)} ya hechas, "
-        f"{len(inviable)} inviables; n_jobs={n_jobs}"
+        f"{len(inviable)} inviables; n_jobs={n_jobs}; modelos={','.join(keys)}; "
+        f"repeticiones=0..{repetitions - 1}"
     )
     if inviable:
         note(f"ATENCIÓN: unidades inviables: {', '.join(inviable)}")

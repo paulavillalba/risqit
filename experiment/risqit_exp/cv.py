@@ -48,16 +48,32 @@ def macro_f1(y_true, y_pred, classes) -> float:
     return float(f1_score(y_true, y_pred, labels=list(classes), average="macro", zero_division=0))
 
 
-def select_best(candidates: list[dict], fold_preds: dict[int, list[np.ndarray]], folds, classes):
+def select_best(
+    candidates: list[dict],
+    fold_preds: dict[int, list[np.ndarray]],
+    folds,
+    classes,
+    stored_scores: dict[int, list[float]] | None = None,
+):
     """Highest mean validation macro F1; ties -> first candidate in grid order (P21).
 
+    `stored_scores` gives, for candidates that were not recomputed (pruning rule P26), the
+    per-fold validation F1 read from an earlier run on the same folds.
     Returns (best_index, per-candidate table with fold scores).
     """
+    stored_scores = stored_scores or {}
     table = []
     for i, params in enumerate(candidates):
-        scores = [macro_f1(f.y_val, p, classes) for f, p in zip(folds, fold_preds[i], strict=True)]
-        table.append(
-            {"params": params, "f1_macro_folds": scores, "f1_macro_mean": float(np.mean(scores))}
-        )
+        if i in stored_scores:
+            scores, source = [float(s) for s in stored_scores[i]], "reutilizado"
+        else:
+            scores = [
+                macro_f1(f.y_val, p, classes) for f, p in zip(folds, fold_preds[i], strict=True)
+            ]
+            source = "calculado"
+        row = {"params": params, "f1_macro_folds": scores, "f1_macro_mean": float(np.mean(scores))}
+        if stored_scores:
+            row["source"] = source
+        table.append(row)
     best = max(range(len(table)), key=lambda i: (table[i]["f1_macro_mean"], -i))
     return best, table

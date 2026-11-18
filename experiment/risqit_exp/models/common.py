@@ -15,6 +15,13 @@ import numpy as np
 from risqit_exp.labels import ATTACK
 
 PROBA_LABEL = "Probabilidad (no calibrada)"
+
+
+def class_weight(cfg) -> str | None:
+    """Class weighting for the complementary imbalance analysis (P27); None in the main grid."""
+    return cfg.raw.get("class_weighting")
+
+
 MARGIN_LABEL = "Margen de decisión"
 
 
