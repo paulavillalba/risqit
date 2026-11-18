@@ -1,0 +1,57 @@
+etapa,modelo,tarea,condicion,repeticion,bandwidth,C,en_borde,f1_macro_cv,f1_macro_prueba,flag_kernel_concentrado,flag_no_convergio,gamma
+A,QSVC (simulado),binary,binary_n0250_p05,0,2.0,1000.0,True,0.7229152957519924,0.665829597198666,False,False,
+A,SVM clásico (control),binary,binary_n0250_p05,0,,10.0,False,0.7250639946700328,0.8399234737188299,,False,scale
+A,QSVC (simulado),binary,binary_n0250_p10,0,0.25,10.0,False,0.8198983811887037,0.8602133464455348,False,False,
+A,SVM clásico (control),binary,binary_n0250_p10,0,,100.0,False,0.8037715101766348,0.864317440359168,,False,scale
+A,QSVC (simulado),binary,binary_n0250_p20,0,0.5,10.0,False,0.9151467205435969,0.8558252487817412,False,False,
+A,SVM clásico (control),binary,binary_n0250_p20,0,,1000.0,True,0.8883261760003588,0.8628689762541528,,False,1.0
+A,QSVC (simulado),binary,binary_n0250_p50,0,1.0,10.0,False,0.9079149347414598,0.8884240323330588,False,False,
+A,SVM clásico (control),binary,binary_n0250_p50,0,,100.0,False,0.9158540334578694,0.8961570835950174,,False,10.0
+A,QSVC (simulado),binary,binary_n0500_p05,0,3.0,10.0,True,0.7988035260708385,0.6541096050868763,False,False,
+A,SVM clásico (control),binary,binary_n0500_p05,0,,10.0,False,0.8003304329219467,0.6761054199910598,,False,30.0
+A,QSVC (simulado),binary,binary_n0500_p10,0,0.5,10.0,False,0.8523013482400618,0.8326010227153223,False,False,
+A,SVM clásico (control),binary,binary_n0500_p10,0,,100.0,True,0.8565266808490908,0.775559719991513,,False,100.0
+A,QSVC (simulado),binary,binary_n0500_p20,0,0.5,10.0,False,0.8990325224674427,0.8823353222147743,False,False,
+A,SVM clásico (control),binary,binary_n0500_p20,0,,10.0,False,0.9074872652813157,0.8859940144110434,,False,10.0
+A,QSVC (simulado),binary,binary_n0500_p50,0,0.5,10.0,False,0.9359499430874003,0.8914392970213201,False,False,
+A,SVM clásico (control),binary,binary_n0500_p50,0,,10.0,False,0.933962162087942,0.9077823895017018,,False,10.0
+A,QSVC (simulado),binary,binary_n1000_p05,0,1.5,1000.0,True,0.8845624692681513,0.8028533199696888,False,False,
+A,SVM clásico (control),binary,binary_n1000_p05,0,,100.0,False,0.8778776634109597,0.8126749355269809,,False,30.0
+A,QSVC (simulado),binary,binary_n1000_p10,0,1.0,100.0,False,0.8837789142300345,0.9124463226767976,False,False,
+A,SVM clásico (control),binary,binary_n1000_p10,0,,100.0,False,0.8797565799170449,0.9131643983382088,,False,10.0
+A,QSVC (simulado),binary,binary_n1000_p20,0,1.5,1000.0,True,0.9246827042911769,0.9167524682553376,False,False,
+A,SVM clásico (control),binary,binary_n1000_p20,0,,1000.0,True,0.9321518705170057,0.9315210198304751,,False,30.0
+A,QSVC (simulado),binary,binary_n1000_p50,0,1.5,100.0,False,0.920954441210162,0.8980766018255344,False,False,
+A,SVM clásico (control),binary,binary_n1000_p50,0,,1000.0,True,0.9309748627101844,0.9048972319332108,,False,10.0
+A,QSVC (simulado),binary,binary_n2000_p05,0,0.5,1000.0,True,0.8745348623435995,0.8946624393639198,False,False,
+A,SVM clásico (control),binary,binary_n2000_p05,0,,100.0,False,0.8720932550292172,0.891746659479239,,False,10.0
+A,QSVC (simulado),binary,binary_n2000_p10,0,1.5,1000.0,True,0.9129676401438326,0.8937607098117503,False,False,
+A,SVM clásico (control),binary,binary_n2000_p10,0,,1000.0,True,0.9150473669203759,0.9059188342967245,,False,30.0
+A,QSVC (simulado),binary,binary_n2000_p20,0,1.5,1000.0,True,0.9314696064964109,0.9250741233449028,False,False,
+A,SVM clásico (control),binary,binary_n2000_p20,0,,1000.0,True,0.9334848560026907,0.9241734794759746,,False,10.0
+A,QSVC (simulado),binary,binary_n2000_p50,0,3.0,10.0,True,0.938979072564235,0.928787812353647,False,False,
+A,SVM clásico (control),binary,binary_n2000_p50,0,,1000.0,True,0.9509901093090963,0.947164127999668,,False,10.0
+A,QSVC (simulado),binary,binary_n4000_p05,0,2.0,1000.0,True,0.8918798029915231,0.9036997749977826,False,False,
+A,SVM clásico (control),binary,binary_n4000_p05,0,,1000.0,True,0.9125753578821403,0.8734979502814615,,False,100.0
+A,QSVC (simulado),binary,binary_n4000_p10,0,1.0,1000.0,True,0.9161954902581254,0.9112080277929775,False,False,
+A,SVM clásico (control),binary,binary_n4000_p10,0,,1000.0,True,0.9253592307598026,0.9319801058071311,,False,30.0
+A,QSVC (simulado),binary,binary_n4000_p20,0,1.0,1000.0,True,0.9483228671112285,0.942849737960976,False,True,
+A,SVM clásico (control),binary,binary_n4000_p20,0,,1000.0,True,0.9545563521038327,0.9521871071973054,,False,30.0
+A,QSVC (simulado),binary,binary_n4000_p50,0,1.0,1000.0,True,0.9592450770902813,0.9463421679463315,False,False,
+A,SVM clásico (control),binary,binary_n4000_p50,0,,1000.0,True,0.9652477165721507,0.9578647869389363,,False,30.0
+A,QSVC (simulado),multiclass,multiclass_n0250_p50,0,0.5,10.0,False,0.8506904803879592,0.7206277120875814,False,False,
+A,SVM clásico (control),multiclass,multiclass_n0250_p50,0,,100.0,False,0.8762445945788263,0.7194897856898196,,False,1.0
+A,QSVC (simulado),multiclass,multiclass_n0500_p50,0,0.5,100.0,False,0.9270309972047922,0.7404798639904985,False,False,
+A,SVM clásico (control),multiclass,multiclass_n0500_p50,0,,1000.0,True,0.9327676907779618,0.7361051949133968,,False,1.0
+A,QSVC (simulado),multiclass,multiclass_n1000_p50,0,0.5,100.0,False,0.9095088165496786,0.7484451980537015,False,False,
+A,SVM clásico (control),multiclass,multiclass_n1000_p50,0,,1000.0,True,0.9085077350012517,0.7932317726175064,,False,30.0
+A,QSVC (simulado),multiclass,multiclass_n2000_p05,0,1.5,1000.0,True,0.7147304927994084,0.807583647266604,False,False,
+A,SVM clásico (control),multiclass,multiclass_n2000_p05,0,,1000.0,True,0.7365121958795294,0.8114563128680418,,False,30.0
+A,QSVC (simulado),multiclass,multiclass_n2000_p10,0,1.0,1000.0,True,0.8620484422586948,0.872620374630349,False,False,
+A,SVM clásico (control),multiclass,multiclass_n2000_p10,0,,1000.0,True,0.8570864088505236,0.8647474133845533,,False,10.0
+A,QSVC (simulado),multiclass,multiclass_n2000_p20,0,0.5,100.0,False,0.9097388946187955,0.8437898420305646,False,False,
+A,SVM clásico (control),multiclass,multiclass_n2000_p20,0,,100.0,False,0.9206668143609754,0.8472443851449167,,False,10.0
+A,QSVC (simulado),multiclass,multiclass_n2000_p50,0,0.5,1000.0,True,0.9380880977925379,0.8521689722863046,False,False,
+A,SVM clásico (control),multiclass,multiclass_n2000_p50,0,,1000.0,True,0.9420557503374581,0.8650644767061584,,False,10.0
+A,QSVC (simulado),multiclass,multiclass_n4000_p50,0,1.5,1000.0,True,0.9462954430424226,0.8830264482938356,False,False,
+A,SVM clásico (control),multiclass,multiclass_n4000_p50,0,,1000.0,True,0.9475524236599057,0.8799078204004137,,False,10.0
