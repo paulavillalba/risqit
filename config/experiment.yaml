@@ -9,6 +9,8 @@ paths:
   artifacts_dir: artifacts
   results_dir: results
   runs_dir: runs           # per-run results of every repetition (not versioned)
+  # Original-grid results of the kernel models (archived 17/11); source of the reused CV scores.
+  original_kernel_runs: runs_archive/grilla-original-kernel/runs
 
 prepare:
   # Cleaning runs in float64 (avoids false duplicates from float32 rounding, P15);
@@ -78,12 +80,26 @@ models:
     early_stopping_rounds: 20
   qsvc:
     feature_map: {reps: 2, entanglement: linear}
-    bandwidth: [0.1, 0.25, 0.5, 1.0]
-    C: [1, 10]
+    # Extended grid (P25, 17/11): the original {0.1, 0.25, 0.5, 1.0} x C {1, 10} left the CV
+    # choice at the upper edge in most units (bandwidth 1.0: 112/140, C 10: 139/140). The
+    # extended grid is the main comparison for the kernel models; the original results are
+    # archived and reported in an annex.
+    bandwidth: [0.1, 0.25, 0.5, 1.0, 1.5, 2.0, 3.0]
+    C: [1, 10, 100, 1000]
+    # Pruning rule (P26, fixed before stage A): original bandwidths chosen in < 5 % of the
+    # original units (0.1: 3/140, 0.25: 5/140) are not recomputed. Their original candidates
+    # (C in reuse_cv.C) enter the selection with the validation F1 stored in the archived
+    # original grid (same folds, deterministic); (0.1 | 0.25) x C {100, 1000} are not
+    # evaluated. `check` candidates are recomputed and must match the stored F1 exactly.
+    reuse_cv:
+      enabled: true
+      bandwidth: [0.1, 0.25]
+      C: [1, 10]
+      check: {bandwidth: [0.5, 1.0], C: [1, 10]}
     max_iter: 100000
     concentration_threshold: 0.01
   svm:   # "SVM clásico (control)" (P19): reuses qsvc.C and qsvc.max_iter, same folds/pipeline
-    gamma: [scale, 0.1, 1, 10]
+    gamma: [scale, 0.1, 1, 10, 30, 100]   # extended with 30 and 100 (P25); no pruning
 
 permutation_importance:
   models: [rf, xgb]
@@ -101,6 +117,33 @@ execution:
   # test set and model seeds stay at `seed`. Only r = 0 exports app artifacts.
   repetitions: 5
   threads_per_model: 1   # every model trains single-threaded for comparable timings
+
+# Stopping rule for the extended kernel grid (P25, fixed 17/11 before stage A). A unit is
+# "at the boundary" for a model if it selects any listed value. After stage A (r = 0): if the
+# share of units at the boundary exceeds max_share for either kernel model, stop and report
+# before stage B. After stage B: if still above, report it as a limitation (no more extensions).
+kernel_grid_check:
+  boundary:
+    qsvc: {bandwidth: 3.0, C: 1000}
+    svm: {gamma: 100, C: 1000}
+  max_share: 0.25
+
+# Complementary imbalance analysis (chapter 3; P27): the most imbalanced conditions rerun
+# with class weighting in all four models. Stored apart, never exported to the app, not part
+# of the main comparison. Same seeds as the main grid -> same subsamples and folds (paired).
+# Kernel models use the extended grid without reuse (no weighted scores exist to reuse):
+# the pruned bandwidths are simply dropped.
+imbalance_analysis:
+  runs_dir: runs_balanceado
+  class_weight: balanced
+  repetitions: 5
+  conditions:
+    - {task: binary, size: 250, attack_proportion: 0.05}
+    - {task: binary, size: 500, attack_proportion: 0.05}
+    - {task: binary, size: 1000, attack_proportion: 0.05}
+    - {task: binary, size: 2000, attack_proportion: 0.05}
+    - {task: binary, size: 4000, attack_proportion: 0.05}
+    - {task: multiclass, size: 2000, attack_proportion: 0.05}
 
 # Task 2.9 — reference run, reported separately and outside the comparison: RF and XGBoost
 # on the full pool with all 68 features (no PCA, no subsample, no CV selection). Fixed

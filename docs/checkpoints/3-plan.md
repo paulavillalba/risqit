@@ -1,6 +1,17 @@
 # Plan del incremento 3 — Estadística y exportación para el capítulo 7
 
-**Fecha:** 17/11/2026 · **Estado:** propuesta, pendiente de aprobación. No se implementó nada de este plan.
+**Fecha:** 17/11/2026 · **Estado:** aprobado el 17/11/2026 con las decisiones de abajo (P25–P28 en `docs/PLAN.md`). En ejecución: tareas 3.0 y 3.1.
+
+## Decisiones (17/11)
+
+1. **La grilla extendida es la comparación principal para los modelos de kernel** (QSVC y SVM clásico (control)), no un análisis de sensibilidad. El diagnóstico sale de los hiperparámetros elegidos por CV en el borde (112/140, 139/140, 129/140, 137/140), no de resultados de prueba, y vale igual para los dos modelos de kernel: una comparación con dos de los cuatro modelos mal ajustados no es justa. Los resultados de la grilla original se conservan (`runs_archive/grilla-original-kernel/`) y van a un anexo; el capítulo 6 cuenta la cronología tal como ocurrió. RF y XGBoost conservan sus resultados (sus elecciones son interiores). Los artefactos de QSVC y SVM para la aplicación salen de r = 0 de la grilla extendida (los anteriores se archivan). El análisis de desbalance usa la grilla extendida para los modelos de kernel.
+2. **Regla de frenado (fijada ahora):** después de la etapa A, si más del 25 % de las unidades elige un valor de borde (bandwidth 3,0, C 1000, gamma 100), se frena y se informa antes de la etapa B. Después de la etapa B, si la proporción sigue arriba del 25 %, se informa como limitación, sin más extensiones. **Cómo se aplica:** la proporción se calcula **por modelo** (QSVC por un lado, SVM por el otro, cada uno sobre sus 28 unidades en la etapa A) y se frena si **cualquiera** de los dos supera el 25 %. También se frena si alguna unidad falla o no reproduce los puntajes guardados (P26).
+3. **Caché de vectores de estado de Qiskit:** apagada, para medir el costo del QSVC igual que en la grilla original.
+4. **Regla de poda:** aprobada tal como está escrita abajo.
+5. **Estadística:** se aceptan todas las correcciones del punto 1. Wilcoxon + Holm como inferencia primaria por pares; Nemenyi y el diagrama de diferencia crítica, descriptivos; McNemar se mantiene y se agrega un **bootstrap pareado de la diferencia de F1 macro** (en lugar de la aleatorización propuesta), con el "en cuántas de 5" rotulado como descriptivo; signed-rank bayesiano con sensibilidad al ROPE (±0,005, ±0,01, ±0,02), TOST solo en un anexo; interacción rotulada exploratoria (ANOVA de dos factores sobre las brechas por repetición en la binaria, descriptiva en la multiclase).
+6. **Ejecución:** la etapa A corre separada de la sesión. Si cumple la regla 2, la cadena sigue sola con la etapa B y después con el análisis de desbalance (`make kernel-stages`, `scripts/kernel_stages.sh`).
+
+Lo que sigue es el plan tal como se aprobó. Las secciones con opciones quedaron resueltas por las decisiones de arriba.
 
 Base: la propuesta del 17/11 (Friedman/Nemenyi, Wilcoxon + Holm, equivalencia bayesiana, McNemar por repetición, interacción, análisis complementario de desbalance, exportaciones) y el pedido de revisar la búsqueda de *bandwidth*. Lo que fija la especificación (`docs/PROMPT_CLAUDE_CODE.md`, incremento 3) se mantiene: McNemar + Holm (statsmodels), Friedman (SciPy), Nemenyi (scikit-posthocs), α = 0,05, todo sobre los resultados guardados, sin reentrenar.
 
@@ -54,7 +65,7 @@ Para XGBoost, el registro guarda la media y el desvío de `best_iteration` entre
 - **QSVC (simulado):** bandwidth {0,1; 0,25; 0,5; 1,0; **1,5; 2,0; 3,0**}, C {1; 10; **100; 1000**}, con la poda de abajo.
 - **SVM clásico (control):** gamma {scale; 0,1; 1; 10; **30; 100**}, C {1; 10; **100; 1000**}, **sin poda** (cuesta ≈ 0,07 horas-núcleo en toda la grilla). Comparte la grilla de C con el QSVC, como ya está decidido.
 - **Concentración del kernel:** con bandwidth > 1 los ángulos superan π. Si las fidelidades fuera de la diagonal se concentran, `flag_kernel_concentrado` lo detecta y se registra; el criterio de selección no cambia.
-- **Separado de la grilla principal:** se guarda en `runs_sensibilidad_bw/`, sin artefactos para la aplicación. Usa las mismas semillas, así que tiene las mismas submuestras y pliegues: la comparación con la grilla original es pareada.
+- **Dónde se guarda (actualizado por la decisión 1):** en `runs/` como resultados principales de QSVC y SVM, con artefactos de r = 0 para la aplicación; los originales quedan en `runs_archive/grilla-original-kernel/`. Usa las mismas semillas, así que tiene las mismas submuestras y pliegues: la comparación con la grilla original es pareada.
 
 #### Optimizaciones previas (agregado 17/11; ninguna cambia resultados)
 
@@ -91,7 +102,7 @@ Por unidad: kernel de CV × 5/4 (bandwidths calculados) + ajustes de SVC × 20/8
 Antes, sin poda y con B sobre las 5 repeticiones: ≈ 1,5 h (A) + ≈ 5,7 h (B, r = 1..4) + ≈ 1,0–1,3 h ≈ **8,2–8,5 h**. Correr B y el desbalance en una sola tanda no acorta el total (≈ 5,3 h juntos frente a 4,3 + 1,0), porque el límite son las horas-núcleo. **Incertidumbre:** con C = 100 o 1000, el SVC puede necesitar más iteraciones. En esta escala, ajustar el SVC es una parte chica frente al kernel, pero el tiempo real puede pasarse algunos puntos porcentuales; `grid-status` lo recalibra en vivo. Si la regla del punto anterior lleva a adoptar la grilla extendida también para el desbalance, ese análisis sube a ≈ 1,2 h.
 - **Reporte:** se informa **sea cual sea el resultado**, en una tabla y una figura del capítulo 7: elección por unidad, F1 de prueba original vs. extendida, y diferencia pareada.
 
-### Decisión que necesito antes de seguir (una regla fijada antes de ver los resultados)
+### Decisión que necesito antes de seguir (una regla fijada antes de ver los resultados) — **resuelta el 17/11: opción 2** (ver «Decisiones»)
 
 ¿Qué pasa si la grilla extendida cambia las conclusiones? Opciones:
 
