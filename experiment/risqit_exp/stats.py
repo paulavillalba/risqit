@@ -426,6 +426,22 @@ def _count_table(t: pd.DataFrame, sign_col: str | None) -> pd.DataFrame:
     return out.reset_index()
 
 
+def spearman_exact(x, y, max_exact: int = 9) -> tuple[float, float]:
+    """Spearman rho; two-sided p by full permutation for small N (the asymptotic p is
+    wrong there: with N = 4 and rho = -1 it gives 0 instead of 2/24)."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    res = sps.spearmanr(x, y)
+    if len(x) > max_exact:
+        return float(res.statistic), float(res.pvalue)
+    rx, ry = sps.rankdata(x), sps.rankdata(y)
+    obs = abs(np.corrcoef(rx, ry)[0, 1])
+    perms = np.array(list(itertools.permutations(ry)))
+    rxc = rx - rx.mean()
+    pc = perms - perms.mean(axis=1, keepdims=True)
+    r = (pc @ rxc) / (np.linalg.norm(rxc) * np.linalg.norm(pc, axis=1))
+    return float(res.statistic), float(np.mean(np.abs(r) >= obs - 1e-12))
+
+
 def interaction(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Exploratory: two-way ANOVA (binary, per-repetition gaps) and rank correlations."""
     import statsmodels.formula.api as smf
@@ -478,7 +494,7 @@ def interaction(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
                     sub = g[g["proporcion_ataque"] == 0.5] if factor == "n" else g[g["n"] == 2000]
                 if sub[factor].nunique() < 3:
                     continue
-                rho = sps.spearmanr(sub[factor], sub["brecha"])
+                rho, rho_p = spearman_exact(sub[factor], sub["brecha"])
                 tau = sps.kendalltau(sub[factor], sub["brecha"], variant="b")
                 corr_rows.append(
                     {
@@ -486,8 +502,8 @@ def interaction(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
                         **lab,
                         "factor": factor,
                         "N": len(sub),
-                        "spearman_rho": rho.statistic,
-                        "spearman_p": rho.pvalue,
+                        "spearman_rho": rho,
+                        "spearman_p": rho_p,
                         "kendall_tau_b": tau.statistic,
                         "kendall_p": tau.pvalue,
                         "nota": "exploratorio"

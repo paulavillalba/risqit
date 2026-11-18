@@ -90,7 +90,7 @@ Dos puntos de control con pausa: **piloto de escala** (después de 2.3) y **resu
 | 2.9 Script de referencia (RF + XGB, pool completo, todos los atributos), informado aparte — **corrida el 17/11** (`results/referencia_pool_completo.csv`) | Corre sobre los datos reales; su salida queda separada de la comparación |
 | 2.10 `experiment/colab_runner.ipynb` (instala versiones fijadas e importa el paquete) — **listo** | El notebook no duplica código; instrucciones en el README |
 
-## Incremento 3 — Estadística y exportación (capítulo 7) — plan en revisión: `docs/checkpoints/3-plan.md`
+## Incremento 3 — Estadística y exportación (capítulo 7) — en curso. Plan: `docs/checkpoints/3-plan.md`. Resultados de la comparación principal: `docs/checkpoints/3-resultados.md` (18/11); falta el desbalance complementario y el cierre
 
 > **Nota (P24):** las pruebas estadísticas deben usar las 5 repeticiones por condición; el método concreto (p. ej., cómo combinar McNemar entre repeticiones y qué bloques usa Friedman) se define al empezar este incremento.
 

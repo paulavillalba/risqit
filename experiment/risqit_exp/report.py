@@ -112,6 +112,17 @@ def _rc(presentation: bool = False) -> None:
     )
 
 
+def _read(path: Path) -> pd.DataFrame | None:
+    """A results CSV, or None if it is missing or has no rows (e.g. Friedman with N = 1)."""
+    if not path.exists() or path.stat().st_size == 0:
+        return None
+    try:
+        df = pd.read_csv(path)
+    except pd.errors.EmptyDataError:
+        return None
+    return df if len(df) else None
+
+
 def _save(fig, path: Path) -> str:
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=DPI, bbox_inches="tight")
@@ -304,6 +315,9 @@ def fig_family_recall(df: pd.DataFrame, out: Path) -> list[str]:
     fig, axes = plt.subplots(1, 2, figsize=(7.4, 3.0), sharey=True)
     for ax, prop in zip(axes, (0.5, 0.05), strict=True):
         sub = long[long["proporcion_ataque"] == prop]
+        if not len(sub):
+            ax.axis("off")
+            continue
         mat = sub.groupby(["clave", "familia"])["recall"].mean().unstack()
         mat = mat.loc[list(MODELS), [f for f in FAMILIES if f in mat.columns]]
         im = ax.imshow(mat.to_numpy(float), cmap=SEQ, vmin=0, vmax=1, aspect="auto")
@@ -650,12 +664,10 @@ def fig_reference(cfg: Config, df: pd.DataFrame, out: Path) -> list[str]:
 
 
 def fig_cd(res: Path, out: Path) -> list[str]:
-    path = res / "estadistica_friedman.csv"
-    if not path.exists():
+    fr, nem = _read(res / "estadistica_friedman.csv"), _read(res / "estadistica_nemenyi.csv")
+    if fr is None or nem is None:
         return []
-    fr = pd.read_csv(path)
     fr = fr[fr["comparacion"] == "4 modelos"]
-    nem = pd.read_csv(res / "estadistica_nemenyi.csv")
     fig, axes = plt.subplots(2, 1, figsize=(7.2, 3.6))
     key_of = {v: k for k, v in DISPLAY.items()}
     for ax, task in zip(axes, ("binary", "multiclass"), strict=True):
@@ -754,10 +766,9 @@ def _bayes_bars(ax, sub: pd.DataFrame, fontsize=7):
 
 
 def fig_bayes(res: Path, out: Path) -> list[str]:
-    path = res / "estadistica_bayes.csv"
-    if not path.exists():
+    bay = _read(res / "estadistica_bayes.csv")
+    if bay is None:
         return []
-    bay = pd.read_csv(path)
     names = []
     prim = bay[bay["primario"]]
     fig, ax = plt.subplots(figsize=(7.2, 2.8))
@@ -830,10 +841,9 @@ def fig_extended_grid(cfg: Config, df: pd.DataFrame, out: Path) -> list[str]:
 
 
 def fig_imbalance_weighted(res: Path, out: Path) -> list[str]:
-    path = res / "estadistica_desbalance_pares.csv"
-    if not path.exists():
+    d = _read(res / "estadistica_desbalance_pares.csv")
+    if d is None:
         return []
-    d = pd.read_csv(path)
     agg = d.groupby(["tarea", "condicion", "n", "clave", "modelo"])[
         ["dif_f1_macro", "dif_recall_ataque"]
     ].agg(["mean", "std"])
@@ -991,9 +1001,8 @@ def presentation(df: pd.DataFrame, base: pd.DataFrame, res: Path, out: Path) -> 
     names.append(_save(fig, out / "p4_costo.png"))
 
     # 5. equivalence
-    path = res / "estadistica_bayes.csv"
-    if path.exists():
-        bay = pd.read_csv(path)
+    bay = _read(res / "estadistica_bayes.csv")
+    if bay is not None:
         fig, ax = plt.subplots(figsize=(13.33, 5.2))
         _bayes_bars(ax, bay[bay["primario"]], fontsize=13)
         ax.set_xlabel(

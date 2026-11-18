@@ -1,0 +1,561 @@
+tarea,condicion,repeticion,modelo,convergencia_fraccion,flag_no_convergio
+binary,binary_n0250_p05,0,Random Forest,0.225,False
+binary,binary_n0250_p05,0,XGBoost,0.1856,False
+binary,binary_n0250_p05,0,QSVC (simulado),0.001538,False
+binary,binary_n0250_p05,0,SVM clásico (control),0.001968,False
+binary,binary_n0250_p05,1,Random Forest,0.125,False
+binary,binary_n0250_p05,1,XGBoost,0.1584,False
+binary,binary_n0250_p05,1,QSVC (simulado),0.0014240000000000001,False
+binary,binary_n0250_p05,1,SVM clásico (control),0.003716,False
+binary,binary_n0250_p05,2,Random Forest,0.175,False
+binary,binary_n0250_p05,2,XGBoost,0.052,False
+binary,binary_n0250_p05,2,QSVC (simulado),0.001824,False
+binary,binary_n0250_p05,2,SVM clásico (control),0.016054000000000002,False
+binary,binary_n0250_p05,3,Random Forest,0.325,False
+binary,binary_n0250_p05,3,XGBoost,0.106,False
+binary,binary_n0250_p05,3,QSVC (simulado),0.001622,False
+binary,binary_n0250_p05,3,SVM clásico (control),0.004888,False
+binary,binary_n0250_p05,4,Random Forest,0.175,False
+binary,binary_n0250_p05,4,XGBoost,0.1296,False
+binary,binary_n0250_p05,4,QSVC (simulado),0.0015480000000000001,False
+binary,binary_n0250_p05,4,SVM clásico (control),0.005446,False
+binary,binary_n0250_p10,0,Random Forest,0.35,False
+binary,binary_n0250_p10,0,XGBoost,0.188,False
+binary,binary_n0250_p10,0,QSVC (simulado),0.001464,False
+binary,binary_n0250_p10,0,SVM clásico (control),0.003068,False
+binary,binary_n0250_p10,1,Random Forest,0.5,False
+binary,binary_n0250_p10,1,XGBoost,0.0996,False
+binary,binary_n0250_p10,1,QSVC (simulado),0.004012,False
+binary,binary_n0250_p10,1,SVM clásico (control),0.016198,False
+binary,binary_n0250_p10,2,Random Forest,0.3,False
+binary,binary_n0250_p10,2,XGBoost,0.0968,False
+binary,binary_n0250_p10,2,QSVC (simulado),0.002,False
+binary,binary_n0250_p10,2,SVM clásico (control),0.002798,False
+binary,binary_n0250_p10,3,Random Forest,0.625,False
+binary,binary_n0250_p10,3,XGBoost,0.1536,False
+binary,binary_n0250_p10,3,QSVC (simulado),0.005247999999999999,False
+binary,binary_n0250_p10,3,SVM clásico (control),0.005942,False
+binary,binary_n0250_p10,4,Random Forest,0.5,False
+binary,binary_n0250_p10,4,XGBoost,0.2484,False
+binary,binary_n0250_p10,4,QSVC (simulado),0.0024980000000000002,False
+binary,binary_n0250_p10,4,SVM clásico (control),0.008512,False
+binary,binary_n0250_p20,0,Random Forest,0.45,False
+binary,binary_n0250_p20,0,XGBoost,0.42719999999999997,False
+binary,binary_n0250_p20,0,QSVC (simulado),0.0021980000000000003,False
+binary,binary_n0250_p20,0,SVM clásico (control),0.014447999999999999,False
+binary,binary_n0250_p20,1,Random Forest,0.225,False
+binary,binary_n0250_p20,1,XGBoost,0.2728,False
+binary,binary_n0250_p20,1,QSVC (simulado),0.00194,False
+binary,binary_n0250_p20,1,SVM clásico (control),0.0050360000000000005,False
+binary,binary_n0250_p20,2,Random Forest,0.375,False
+binary,binary_n0250_p20,2,XGBoost,0.15680000000000002,False
+binary,binary_n0250_p20,2,QSVC (simulado),0.0036060000000000003,False
+binary,binary_n0250_p20,2,SVM clásico (control),0.03678,False
+binary,binary_n0250_p20,3,Random Forest,0.325,False
+binary,binary_n0250_p20,3,XGBoost,0.366,False
+binary,binary_n0250_p20,3,QSVC (simulado),0.00373,False
+binary,binary_n0250_p20,3,SVM clásico (control),0.007108,False
+binary,binary_n0250_p20,4,Random Forest,0.7,False
+binary,binary_n0250_p20,4,XGBoost,0.22080000000000002,False
+binary,binary_n0250_p20,4,QSVC (simulado),0.0056560000000000004,False
+binary,binary_n0250_p20,4,SVM clásico (control),0.00431,False
+binary,binary_n0250_p50,0,Random Forest,0.55,False
+binary,binary_n0250_p50,0,XGBoost,0.206,False
+binary,binary_n0250_p50,0,QSVC (simulado),0.002578,False
+binary,binary_n0250_p50,0,SVM clásico (control),0.004112,False
+binary,binary_n0250_p50,1,Random Forest,0.35,False
+binary,binary_n0250_p50,1,XGBoost,0.22719999999999999,False
+binary,binary_n0250_p50,1,QSVC (simulado),0.0032960000000000003,False
+binary,binary_n0250_p50,1,SVM clásico (control),0.031888,False
+binary,binary_n0250_p50,2,Random Forest,0.575,False
+binary,binary_n0250_p50,2,XGBoost,0.1316,False
+binary,binary_n0250_p50,2,QSVC (simulado),0.017984,False
+binary,binary_n0250_p50,2,SVM clásico (control),0.005062,False
+binary,binary_n0250_p50,3,Random Forest,0.425,False
+binary,binary_n0250_p50,3,XGBoost,0.2936,False
+binary,binary_n0250_p50,3,QSVC (simulado),0.002542,False
+binary,binary_n0250_p50,3,SVM clásico (control),0.008302,False
+binary,binary_n0250_p50,4,Random Forest,0.5,False
+binary,binary_n0250_p50,4,XGBoost,0.1844,False
+binary,binary_n0250_p50,4,QSVC (simulado),0.00599,False
+binary,binary_n0250_p50,4,SVM clásico (control),0.006927999999999999,False
+binary,binary_n0500_p05,0,Random Forest,0.2,False
+binary,binary_n0500_p05,0,XGBoost,0.1296,False
+binary,binary_n0500_p05,0,QSVC (simulado),0.002912,False
+binary,binary_n0500_p05,0,SVM clásico (control),0.0027839999999999996,False
+binary,binary_n0500_p05,1,Random Forest,0.375,False
+binary,binary_n0500_p05,1,XGBoost,0.1368,False
+binary,binary_n0500_p05,1,QSVC (simulado),0.011984000000000002,False
+binary,binary_n0500_p05,1,SVM clásico (control),0.009964,False
+binary,binary_n0500_p05,2,Random Forest,0.45,False
+binary,binary_n0500_p05,2,XGBoost,0.1276,False
+binary,binary_n0500_p05,2,QSVC (simulado),0.007873999999999999,False
+binary,binary_n0500_p05,2,SVM clásico (control),0.012107999999999999,False
+binary,binary_n0500_p05,3,Random Forest,0.35,False
+binary,binary_n0500_p05,3,XGBoost,0.088,False
+binary,binary_n0500_p05,3,QSVC (simulado),0.00643,False
+binary,binary_n0500_p05,3,SVM clásico (control),0.00382,False
+binary,binary_n0500_p05,4,Random Forest,0.3,False
+binary,binary_n0500_p05,4,XGBoost,0.1384,False
+binary,binary_n0500_p05,4,QSVC (simulado),0.021632,False
+binary,binary_n0500_p05,4,SVM clásico (control),0.007117999999999999,False
+binary,binary_n0500_p10,0,Random Forest,0.45,False
+binary,binary_n0500_p10,0,XGBoost,0.1716,False
+binary,binary_n0500_p10,0,QSVC (simulado),0.002662,False
+binary,binary_n0500_p10,0,SVM clásico (control),0.00455,False
+binary,binary_n0500_p10,1,Random Forest,0.25,False
+binary,binary_n0500_p10,1,XGBoost,0.3408,False
+binary,binary_n0500_p10,1,QSVC (simulado),0.006214,False
+binary,binary_n0500_p10,1,SVM clásico (control),0.043994,False
+binary,binary_n0500_p10,2,Random Forest,0.325,False
+binary,binary_n0500_p10,2,XGBoost,0.2764,False
+binary,binary_n0500_p10,2,QSVC (simulado),0.007312000000000001,False
+binary,binary_n0500_p10,2,SVM clásico (control),0.004622,False
+binary,binary_n0500_p10,3,Random Forest,0.6,False
+binary,binary_n0500_p10,3,XGBoost,0.116,False
+binary,binary_n0500_p10,3,QSVC (simulado),0.007627999999999999,False
+binary,binary_n0500_p10,3,SVM clásico (control),0.049544,False
+binary,binary_n0500_p10,4,Random Forest,0.275,False
+binary,binary_n0500_p10,4,XGBoost,0.2376,False
+binary,binary_n0500_p10,4,QSVC (simulado),0.010648,False
+binary,binary_n0500_p10,4,SVM clásico (control),0.009602000000000001,False
+binary,binary_n0500_p20,0,Random Forest,0.325,False
+binary,binary_n0500_p20,0,XGBoost,0.38480000000000003,False
+binary,binary_n0500_p20,0,QSVC (simulado),0.00482,False
+binary,binary_n0500_p20,0,SVM clásico (control),0.0040219999999999995,False
+binary,binary_n0500_p20,1,Random Forest,0.425,False
+binary,binary_n0500_p20,1,XGBoost,0.1464,False
+binary,binary_n0500_p20,1,QSVC (simulado),0.012432,False
+binary,binary_n0500_p20,1,SVM clásico (control),0.017518,False
+binary,binary_n0500_p20,2,Random Forest,0.55,False
+binary,binary_n0500_p20,2,XGBoost,0.19080000000000003,False
+binary,binary_n0500_p20,2,QSVC (simulado),0.012317999999999999,False
+binary,binary_n0500_p20,2,SVM clásico (control),0.010936,False
+binary,binary_n0500_p20,3,Random Forest,0.45,False
+binary,binary_n0500_p20,3,XGBoost,0.4016,False
+binary,binary_n0500_p20,3,QSVC (simulado),0.009074,False
+binary,binary_n0500_p20,3,SVM clásico (control),0.010812,False
+binary,binary_n0500_p20,4,Random Forest,0.325,False
+binary,binary_n0500_p20,4,XGBoost,0.25680000000000003,False
+binary,binary_n0500_p20,4,QSVC (simulado),0.026402,False
+binary,binary_n0500_p20,4,SVM clásico (control),0.034752,False
+binary,binary_n0500_p50,0,Random Forest,0.65,False
+binary,binary_n0500_p50,0,XGBoost,0.4692,False
+binary,binary_n0500_p50,0,QSVC (simulado),0.004058,False
+binary,binary_n0500_p50,0,SVM clásico (control),0.004136,False
+binary,binary_n0500_p50,1,Random Forest,0.775,False
+binary,binary_n0500_p50,1,XGBoost,0.1792,False
+binary,binary_n0500_p50,1,QSVC (simulado),0.0073560000000000006,False
+binary,binary_n0500_p50,1,SVM clásico (control),0.007252000000000001,False
+binary,binary_n0500_p50,2,Random Forest,0.425,False
+binary,binary_n0500_p50,2,XGBoost,0.22119999999999998,False
+binary,binary_n0500_p50,2,QSVC (simulado),0.015358,False
+binary,binary_n0500_p50,2,SVM clásico (control),0.024608,False
+binary,binary_n0500_p50,3,Random Forest,0.525,False
+binary,binary_n0500_p50,3,XGBoost,0.2392,False
+binary,binary_n0500_p50,3,QSVC (simulado),0.05022,False
+binary,binary_n0500_p50,3,SVM clásico (control),0.012768,False
+binary,binary_n0500_p50,4,Random Forest,0.95,False
+binary,binary_n0500_p50,4,XGBoost,0.238,False
+binary,binary_n0500_p50,4,QSVC (simulado),0.016498,False
+binary,binary_n0500_p50,4,SVM clásico (control),0.009702,False
+binary,binary_n1000_p05,0,Random Forest,0.2,False
+binary,binary_n1000_p05,0,XGBoost,0.41960000000000003,False
+binary,binary_n1000_p05,0,QSVC (simulado),0.025928000000000003,False
+binary,binary_n1000_p05,0,SVM clásico (control),0.01086,False
+binary,binary_n1000_p05,1,Random Forest,0.375,False
+binary,binary_n1000_p05,1,XGBoost,0.26680000000000004,False
+binary,binary_n1000_p05,1,QSVC (simulado),0.0037619999999999997,False
+binary,binary_n1000_p05,1,SVM clásico (control),0.011045999999999999,False
+binary,binary_n1000_p05,2,Random Forest,0.25,False
+binary,binary_n1000_p05,2,XGBoost,0.252,False
+binary,binary_n1000_p05,2,QSVC (simulado),0.02231,False
+binary,binary_n1000_p05,2,SVM clásico (control),0.018168,False
+binary,binary_n1000_p05,3,Random Forest,0.2,False
+binary,binary_n1000_p05,3,XGBoost,0.1296,False
+binary,binary_n1000_p05,3,QSVC (simulado),0.013158,False
+binary,binary_n1000_p05,3,SVM clásico (control),0.015998,False
+binary,binary_n1000_p05,4,Random Forest,0.275,False
+binary,binary_n1000_p05,4,XGBoost,0.2532,False
+binary,binary_n1000_p05,4,QSVC (simulado),0.008642,False
+binary,binary_n1000_p05,4,SVM clásico (control),0.012787999999999999,False
+binary,binary_n1000_p10,0,Random Forest,0.15,False
+binary,binary_n1000_p10,0,XGBoost,0.1812,False
+binary,binary_n1000_p10,0,QSVC (simulado),0.015422,False
+binary,binary_n1000_p10,0,SVM clásico (control),0.015106,False
+binary,binary_n1000_p10,1,Random Forest,0.5,False
+binary,binary_n1000_p10,1,XGBoost,0.4516,False
+binary,binary_n1000_p10,1,QSVC (simulado),0.11346,False
+binary,binary_n1000_p10,1,SVM clásico (control),0.00939,False
+binary,binary_n1000_p10,2,Random Forest,0.2,False
+binary,binary_n1000_p10,2,XGBoost,0.34,False
+binary,binary_n1000_p10,2,QSVC (simulado),0.007168,False
+binary,binary_n1000_p10,2,SVM clásico (control),0.008787999999999999,False
+binary,binary_n1000_p10,3,Random Forest,0.2,False
+binary,binary_n1000_p10,3,XGBoost,0.26039999999999996,False
+binary,binary_n1000_p10,3,QSVC (simulado),0.020168,False
+binary,binary_n1000_p10,3,SVM clásico (control),0.017388,False
+binary,binary_n1000_p10,4,Random Forest,0.375,False
+binary,binary_n1000_p10,4,XGBoost,0.15480000000000002,False
+binary,binary_n1000_p10,4,QSVC (simulado),0.014822,False
+binary,binary_n1000_p10,4,SVM clásico (control),0.01551,False
+binary,binary_n1000_p20,0,Random Forest,0.3,False
+binary,binary_n1000_p20,0,XGBoost,0.1504,False
+binary,binary_n1000_p20,0,QSVC (simulado),0.069328,False
+binary,binary_n1000_p20,0,SVM clásico (control),0.18786799999999998,False
+binary,binary_n1000_p20,1,Random Forest,0.5,False
+binary,binary_n1000_p20,1,XGBoost,0.2112,False
+binary,binary_n1000_p20,1,QSVC (simulado),0.076046,False
+binary,binary_n1000_p20,1,SVM clásico (control),0.02079,False
+binary,binary_n1000_p20,2,Random Forest,0.3,False
+binary,binary_n1000_p20,2,XGBoost,0.32280000000000003,False
+binary,binary_n1000_p20,2,QSVC (simulado),0.02046,False
+binary,binary_n1000_p20,2,SVM clásico (control),0.019264,False
+binary,binary_n1000_p20,3,Random Forest,0.275,False
+binary,binary_n1000_p20,3,XGBoost,0.2812,False
+binary,binary_n1000_p20,3,QSVC (simulado),0.007864,False
+binary,binary_n1000_p20,3,SVM clásico (control),0.09991799999999999,False
+binary,binary_n1000_p20,4,Random Forest,0.6,False
+binary,binary_n1000_p20,4,XGBoost,0.29960000000000003,False
+binary,binary_n1000_p20,4,QSVC (simulado),0.052764,False
+binary,binary_n1000_p20,4,SVM clásico (control),0.0383,False
+binary,binary_n1000_p50,0,Random Forest,0.6,False
+binary,binary_n1000_p50,0,XGBoost,0.39280000000000004,False
+binary,binary_n1000_p50,0,QSVC (simulado),0.023138000000000002,False
+binary,binary_n1000_p50,0,SVM clásico (control),0.10812200000000001,False
+binary,binary_n1000_p50,1,Random Forest,0.3,False
+binary,binary_n1000_p50,1,XGBoost,0.2364,False
+binary,binary_n1000_p50,1,QSVC (simulado),0.01056,False
+binary,binary_n1000_p50,1,SVM clásico (control),0.047492,False
+binary,binary_n1000_p50,2,Random Forest,0.325,False
+binary,binary_n1000_p50,2,XGBoost,0.2708,False
+binary,binary_n1000_p50,2,QSVC (simulado),0.0089,False
+binary,binary_n1000_p50,2,SVM clásico (control),0.09147200000000001,False
+binary,binary_n1000_p50,3,Random Forest,0.55,False
+binary,binary_n1000_p50,3,XGBoost,0.208,False
+binary,binary_n1000_p50,3,QSVC (simulado),0.060428,False
+binary,binary_n1000_p50,3,SVM clásico (control),0.077892,False
+binary,binary_n1000_p50,4,Random Forest,0.35,False
+binary,binary_n1000_p50,4,XGBoost,0.2744,False
+binary,binary_n1000_p50,4,QSVC (simulado),0.07348,False
+binary,binary_n1000_p50,4,SVM clásico (control),0.072004,False
+binary,binary_n2000_p05,0,Random Forest,0.225,False
+binary,binary_n2000_p05,0,XGBoost,0.2724,False
+binary,binary_n2000_p05,0,QSVC (simulado),0.138792,False
+binary,binary_n2000_p05,0,SVM clásico (control),0.027268,False
+binary,binary_n2000_p05,1,Random Forest,0.125,False
+binary,binary_n2000_p05,1,XGBoost,0.25680000000000003,False
+binary,binary_n2000_p05,1,QSVC (simulado),0.09080799999999999,False
+binary,binary_n2000_p05,1,SVM clásico (control),0.012564,False
+binary,binary_n2000_p05,2,Random Forest,0.225,False
+binary,binary_n2000_p05,2,XGBoost,0.4624,False
+binary,binary_n2000_p05,2,QSVC (simulado),0.028825999999999997,False
+binary,binary_n2000_p05,2,SVM clásico (control),0.16566,False
+binary,binary_n2000_p05,3,Random Forest,0.125,False
+binary,binary_n2000_p05,3,XGBoost,0.2736,False
+binary,binary_n2000_p05,3,QSVC (simulado),0.043508000000000005,False
+binary,binary_n2000_p05,3,SVM clásico (control),0.127492,False
+binary,binary_n2000_p05,4,Random Forest,0.175,False
+binary,binary_n2000_p05,4,XGBoost,0.51,False
+binary,binary_n2000_p05,4,QSVC (simulado),0.070108,False
+binary,binary_n2000_p05,4,SVM clásico (control),0.017,False
+binary,binary_n2000_p10,0,Random Forest,0.15,False
+binary,binary_n2000_p10,0,XGBoost,0.49560000000000004,False
+binary,binary_n2000_p10,0,QSVC (simulado),0.239698,False
+binary,binary_n2000_p10,0,SVM clásico (control),0.11542200000000001,False
+binary,binary_n2000_p10,1,Random Forest,0.325,False
+binary,binary_n2000_p10,1,XGBoost,0.1748,False
+binary,binary_n2000_p10,1,QSVC (simulado),0.22363599999999997,False
+binary,binary_n2000_p10,1,SVM clásico (control),0.223356,False
+binary,binary_n2000_p10,2,Random Forest,0.15,False
+binary,binary_n2000_p10,2,XGBoost,0.2384,False
+binary,binary_n2000_p10,2,QSVC (simulado),0.05062,False
+binary,binary_n2000_p10,2,SVM clásico (control),0.149626,False
+binary,binary_n2000_p10,3,Random Forest,0.125,False
+binary,binary_n2000_p10,3,XGBoost,0.2764,False
+binary,binary_n2000_p10,3,QSVC (simulado),0.10769200000000001,False
+binary,binary_n2000_p10,3,SVM clásico (control),0.05143,False
+binary,binary_n2000_p10,4,Random Forest,0.25,False
+binary,binary_n2000_p10,4,XGBoost,0.556,False
+binary,binary_n2000_p10,4,QSVC (simulado),0.093806,False
+binary,binary_n2000_p10,4,SVM clásico (control),0.09380200000000001,False
+binary,binary_n2000_p20,0,Random Forest,0.125,False
+binary,binary_n2000_p20,0,XGBoost,0.6984,False
+binary,binary_n2000_p20,0,QSVC (simulado),0.315398,False
+binary,binary_n2000_p20,0,SVM clásico (control),0.337058,False
+binary,binary_n2000_p20,1,Random Forest,0.3,False
+binary,binary_n2000_p20,1,XGBoost,0.432,False
+binary,binary_n2000_p20,1,QSVC (simulado),0.054556,False
+binary,binary_n2000_p20,1,SVM clásico (control),0.21557,False
+binary,binary_n2000_p20,2,Random Forest,0.25,False
+binary,binary_n2000_p20,2,XGBoost,0.336,False
+binary,binary_n2000_p20,2,QSVC (simulado),0.418606,False
+binary,binary_n2000_p20,2,SVM clásico (control),0.164162,False
+binary,binary_n2000_p20,3,Random Forest,0.25,False
+binary,binary_n2000_p20,3,XGBoost,0.174,False
+binary,binary_n2000_p20,3,QSVC (simulado),0.245308,False
+binary,binary_n2000_p20,3,SVM clásico (control),0.04199,False
+binary,binary_n2000_p20,4,Random Forest,0.275,False
+binary,binary_n2000_p20,4,XGBoost,0.3508,False
+binary,binary_n2000_p20,4,QSVC (simulado),0.058131999999999996,False
+binary,binary_n2000_p20,4,SVM clásico (control),0.050026,False
+binary,binary_n2000_p50,0,Random Forest,0.375,False
+binary,binary_n2000_p50,0,XGBoost,0.6648,False
+binary,binary_n2000_p50,0,QSVC (simulado),0.016055999999999997,False
+binary,binary_n2000_p50,0,SVM clásico (control),0.148806,False
+binary,binary_n2000_p50,1,Random Forest,0.475,False
+binary,binary_n2000_p50,1,XGBoost,0.37639999999999996,False
+binary,binary_n2000_p50,1,QSVC (simulado),0.037346,False
+binary,binary_n2000_p50,1,SVM clásico (control),0.03515,False
+binary,binary_n2000_p50,2,Random Forest,0.25,False
+binary,binary_n2000_p50,2,XGBoost,0.3648,False
+binary,binary_n2000_p50,2,QSVC (simulado),0.148808,False
+binary,binary_n2000_p50,2,SVM clásico (control),0.22375599999999998,False
+binary,binary_n2000_p50,3,Random Forest,0.325,False
+binary,binary_n2000_p50,3,XGBoost,0.33,False
+binary,binary_n2000_p50,3,QSVC (simulado),0.04909,False
+binary,binary_n2000_p50,3,SVM clásico (control),0.1641,False
+binary,binary_n2000_p50,4,Random Forest,0.45,False
+binary,binary_n2000_p50,4,XGBoost,0.374,False
+binary,binary_n2000_p50,4,QSVC (simulado),0.013714,False
+binary,binary_n2000_p50,4,SVM clásico (control),0.124002,False
+binary,binary_n4000_p05,0,Random Forest,0.125,False
+binary,binary_n4000_p05,0,XGBoost,0.37760000000000005,False
+binary,binary_n4000_p05,0,QSVC (simulado),0.161504,False
+binary,binary_n4000_p05,0,SVM clásico (control),0.07733,False
+binary,binary_n4000_p05,1,Random Forest,0.125,False
+binary,binary_n4000_p05,1,XGBoost,0.19319999999999998,False
+binary,binary_n4000_p05,1,QSVC (simulado),0.16848,False
+binary,binary_n4000_p05,1,SVM clásico (control),0.089,False
+binary,binary_n4000_p05,2,Random Forest,0.125,False
+binary,binary_n4000_p05,2,XGBoost,0.3168,False
+binary,binary_n4000_p05,2,QSVC (simulado),0.19734400000000002,False
+binary,binary_n4000_p05,2,SVM clásico (control),0.144092,False
+binary,binary_n4000_p05,3,Random Forest,0.125,False
+binary,binary_n4000_p05,3,XGBoost,0.404,False
+binary,binary_n4000_p05,3,QSVC (simulado),0.19657,False
+binary,binary_n4000_p05,3,SVM clásico (control),0.12633,False
+binary,binary_n4000_p05,4,Random Forest,0.125,False
+binary,binary_n4000_p05,4,XGBoost,0.2964,False
+binary,binary_n4000_p05,4,QSVC (simulado),0.19219799999999998,False
+binary,binary_n4000_p05,4,SVM clásico (control),0.183148,False
+binary,binary_n4000_p10,0,Random Forest,0.125,False
+binary,binary_n4000_p10,0,XGBoost,0.24080000000000001,False
+binary,binary_n4000_p10,0,QSVC (simulado),0.5438459999999999,False
+binary,binary_n4000_p10,0,SVM clásico (control),0.429078,False
+binary,binary_n4000_p10,1,Random Forest,0.125,False
+binary,binary_n4000_p10,1,XGBoost,0.3532,False
+binary,binary_n4000_p10,1,QSVC (simulado),0.437804,False
+binary,binary_n4000_p10,1,SVM clásico (control),0.459144,False
+binary,binary_n4000_p10,2,Random Forest,0.125,False
+binary,binary_n4000_p10,2,XGBoost,0.3332,False
+binary,binary_n4000_p10,2,QSVC (simulado),0.237006,False
+binary,binary_n4000_p10,2,SVM clásico (control),0.144172,False
+binary,binary_n4000_p10,3,Random Forest,0.15,False
+binary,binary_n4000_p10,3,XGBoost,0.226,False
+binary,binary_n4000_p10,3,QSVC (simulado),0.24119,False
+binary,binary_n4000_p10,3,SVM clásico (control),0.27423,False
+binary,binary_n4000_p10,4,Random Forest,0.125,False
+binary,binary_n4000_p10,4,XGBoost,0.26039999999999996,False
+binary,binary_n4000_p10,4,QSVC (simulado),0.082384,False
+binary,binary_n4000_p10,4,SVM clásico (control),0.313086,False
+binary,binary_n4000_p20,0,Random Forest,0.125,False
+binary,binary_n4000_p20,0,XGBoost,0.538,False
+binary,binary_n4000_p20,0,QSVC (simulado),0.524628,True
+binary,binary_n4000_p20,0,SVM clásico (control),0.47853599999999996,False
+binary,binary_n4000_p20,1,Random Forest,0.125,False
+binary,binary_n4000_p20,1,XGBoost,0.3068,False
+binary,binary_n4000_p20,1,QSVC (simulado),0.117952,False
+binary,binary_n4000_p20,1,SVM clásico (control),0.100868,False
+binary,binary_n4000_p20,2,Random Forest,0.125,False
+binary,binary_n4000_p20,2,XGBoost,0.2296,False
+binary,binary_n4000_p20,2,QSVC (simulado),0.580878,False
+binary,binary_n4000_p20,2,SVM clásico (control),0.562108,False
+binary,binary_n4000_p20,3,Random Forest,0.125,False
+binary,binary_n4000_p20,3,XGBoost,0.8528,False
+binary,binary_n4000_p20,3,QSVC (simulado),0.10687,False
+binary,binary_n4000_p20,3,SVM clásico (control),0.443702,False
+binary,binary_n4000_p20,4,Random Forest,0.125,False
+binary,binary_n4000_p20,4,XGBoost,0.2512,False
+binary,binary_n4000_p20,4,QSVC (simulado),0.117658,False
+binary,binary_n4000_p20,4,SVM clásico (control),0.472976,False
+binary,binary_n4000_p50,0,Random Forest,0.225,False
+binary,binary_n4000_p50,0,XGBoost,0.5292,False
+binary,binary_n4000_p50,0,QSVC (simulado),0.5232180000000001,False
+binary,binary_n4000_p50,0,SVM clásico (control),0.186656,False
+binary,binary_n4000_p50,1,Random Forest,0.125,False
+binary,binary_n4000_p50,1,XGBoost,0.5147999999999999,False
+binary,binary_n4000_p50,1,QSVC (simulado),0.37948,False
+binary,binary_n4000_p50,1,SVM clásico (control),0.495518,False
+binary,binary_n4000_p50,2,Random Forest,0.125,False
+binary,binary_n4000_p50,2,XGBoost,0.5584,False
+binary,binary_n4000_p50,2,QSVC (simulado),0.46404599999999996,False
+binary,binary_n4000_p50,2,SVM clásico (control),0.26695599999999997,False
+binary,binary_n4000_p50,3,Random Forest,0.175,False
+binary,binary_n4000_p50,3,XGBoost,0.32439999999999997,False
+binary,binary_n4000_p50,3,QSVC (simulado),0.405154,False
+binary,binary_n4000_p50,3,SVM clásico (control),0.05764,False
+binary,binary_n4000_p50,4,Random Forest,0.125,False
+binary,binary_n4000_p50,4,XGBoost,0.3508,False
+binary,binary_n4000_p50,4,QSVC (simulado),0.511892,False
+binary,binary_n4000_p50,4,SVM clásico (control),0.335252,False
+multiclass,multiclass_n0250_p50,0,Random Forest,0.55,False
+multiclass,multiclass_n0250_p50,0,XGBoost,0.2464,False
+multiclass,multiclass_n0250_p50,0,QSVC (simulado),0.001686,False
+multiclass,multiclass_n0250_p50,0,SVM clásico (control),0.003594,False
+multiclass,multiclass_n0250_p50,1,Random Forest,0.525,False
+multiclass,multiclass_n0250_p50,1,XGBoost,0.3984,False
+multiclass,multiclass_n0250_p50,1,QSVC (simulado),0.002496,False
+multiclass,multiclass_n0250_p50,1,SVM clásico (control),0.007732,False
+multiclass,multiclass_n0250_p50,2,Random Forest,0.475,False
+multiclass,multiclass_n0250_p50,2,XGBoost,0.4204,False
+multiclass,multiclass_n0250_p50,2,QSVC (simulado),0.0025440000000000003,False
+multiclass,multiclass_n0250_p50,2,SVM clásico (control),0.001868,False
+multiclass,multiclass_n0250_p50,3,Random Forest,0.425,False
+multiclass,multiclass_n0250_p50,3,XGBoost,0.2868,False
+multiclass,multiclass_n0250_p50,3,QSVC (simulado),0.0015140000000000002,False
+multiclass,multiclass_n0250_p50,3,SVM clásico (control),0.003214,False
+multiclass,multiclass_n0250_p50,4,Random Forest,0.625,False
+multiclass,multiclass_n0250_p50,4,XGBoost,0.19080000000000003,False
+multiclass,multiclass_n0250_p50,4,QSVC (simulado),0.0034419999999999997,False
+multiclass,multiclass_n0250_p50,4,SVM clásico (control),0.018628,False
+multiclass,multiclass_n0500_p50,0,Random Forest,0.55,False
+multiclass,multiclass_n0500_p50,0,XGBoost,0.30639999999999995,False
+multiclass,multiclass_n0500_p50,0,QSVC (simulado),0.004922,False
+multiclass,multiclass_n0500_p50,0,SVM clásico (control),0.011118,False
+multiclass,multiclass_n0500_p50,1,Random Forest,0.625,False
+multiclass,multiclass_n0500_p50,1,XGBoost,0.22440000000000002,False
+multiclass,multiclass_n0500_p50,1,QSVC (simulado),0.0027619999999999997,False
+multiclass,multiclass_n0500_p50,1,SVM clásico (control),0.003192,False
+multiclass,multiclass_n0500_p50,2,Random Forest,0.35,False
+multiclass,multiclass_n0500_p50,2,XGBoost,0.32239999999999996,False
+multiclass,multiclass_n0500_p50,2,QSVC (simulado),0.006967999999999999,False
+multiclass,multiclass_n0500_p50,2,SVM clásico (control),0.002308,False
+multiclass,multiclass_n0500_p50,3,Random Forest,0.4,False
+multiclass,multiclass_n0500_p50,3,XGBoost,0.12240000000000001,False
+multiclass,multiclass_n0500_p50,3,QSVC (simulado),0.00585,False
+multiclass,multiclass_n0500_p50,3,SVM clásico (control),0.0034460000000000003,False
+multiclass,multiclass_n0500_p50,4,Random Forest,0.5,False
+multiclass,multiclass_n0500_p50,4,XGBoost,0.1704,False
+multiclass,multiclass_n0500_p50,4,QSVC (simulado),0.0021019999999999997,False
+multiclass,multiclass_n0500_p50,4,SVM clásico (control),0.021251999999999997,False
+multiclass,multiclass_n1000_p50,0,Random Forest,0.425,False
+multiclass,multiclass_n1000_p50,0,XGBoost,0.44839999999999997,False
+multiclass,multiclass_n1000_p50,0,QSVC (simulado),0.008668,False
+multiclass,multiclass_n1000_p50,0,SVM clásico (control),0.032734,False
+multiclass,multiclass_n1000_p50,1,Random Forest,0.35,False
+multiclass,multiclass_n1000_p50,1,XGBoost,0.394,False
+multiclass,multiclass_n1000_p50,1,QSVC (simulado),0.031644,False
+multiclass,multiclass_n1000_p50,1,SVM clásico (control),0.029522,False
+multiclass,multiclass_n1000_p50,2,Random Forest,0.2,False
+multiclass,multiclass_n1000_p50,2,XGBoost,0.2228,False
+multiclass,multiclass_n1000_p50,2,QSVC (simulado),0.007872,False
+multiclass,multiclass_n1000_p50,2,SVM clásico (control),0.00749,False
+multiclass,multiclass_n1000_p50,3,Random Forest,0.425,False
+multiclass,multiclass_n1000_p50,3,XGBoost,0.2988,False
+multiclass,multiclass_n1000_p50,3,QSVC (simulado),0.01501,False
+multiclass,multiclass_n1000_p50,3,SVM clásico (control),0.012728,False
+multiclass,multiclass_n1000_p50,4,Random Forest,0.525,False
+multiclass,multiclass_n1000_p50,4,XGBoost,0.32480000000000003,False
+multiclass,multiclass_n1000_p50,4,QSVC (simulado),0.00776,False
+multiclass,multiclass_n1000_p50,4,SVM clásico (control),0.019494,False
+multiclass,multiclass_n2000_p05,0,Random Forest,0.2,False
+multiclass,multiclass_n2000_p05,0,XGBoost,0.1352,False
+multiclass,multiclass_n2000_p05,0,QSVC (simulado),0.02465,False
+multiclass,multiclass_n2000_p05,0,SVM clásico (control),0.008754,False
+multiclass,multiclass_n2000_p05,1,Random Forest,0.125,False
+multiclass,multiclass_n2000_p05,1,XGBoost,0.2288,False
+multiclass,multiclass_n2000_p05,1,QSVC (simulado),0.010572,False
+multiclass,multiclass_n2000_p05,1,SVM clásico (control),0.012784,False
+multiclass,multiclass_n2000_p05,2,Random Forest,0.125,False
+multiclass,multiclass_n2000_p05,2,XGBoost,0.2072,False
+multiclass,multiclass_n2000_p05,2,QSVC (simulado),0.016758,False
+multiclass,multiclass_n2000_p05,2,SVM clásico (control),0.014846,False
+multiclass,multiclass_n2000_p05,3,Random Forest,0.2,False
+multiclass,multiclass_n2000_p05,3,XGBoost,0.32680000000000003,False
+multiclass,multiclass_n2000_p05,3,QSVC (simulado),0.009914,False
+multiclass,multiclass_n2000_p05,3,SVM clásico (control),0.009524,False
+multiclass,multiclass_n2000_p05,4,Random Forest,0.125,False
+multiclass,multiclass_n2000_p05,4,XGBoost,0.262,False
+multiclass,multiclass_n2000_p05,4,QSVC (simulado),0.009102,False
+multiclass,multiclass_n2000_p05,4,SVM clásico (control),0.005704,False
+multiclass,multiclass_n2000_p10,0,Random Forest,0.175,False
+multiclass,multiclass_n2000_p10,0,XGBoost,0.266,False
+multiclass,multiclass_n2000_p10,0,QSVC (simulado),0.042634,False
+multiclass,multiclass_n2000_p10,0,SVM clásico (control),0.048043999999999996,False
+multiclass,multiclass_n2000_p10,1,Random Forest,0.175,False
+multiclass,multiclass_n2000_p10,1,XGBoost,0.14880000000000002,False
+multiclass,multiclass_n2000_p10,1,QSVC (simulado),0.036884,False
+multiclass,multiclass_n2000_p10,1,SVM clásico (control),0.034942,False
+multiclass,multiclass_n2000_p10,2,Random Forest,0.15,False
+multiclass,multiclass_n2000_p10,2,XGBoost,0.2808,False
+multiclass,multiclass_n2000_p10,2,QSVC (simulado),0.06928,False
+multiclass,multiclass_n2000_p10,2,SVM clásico (control),0.031814,False
+multiclass,multiclass_n2000_p10,3,Random Forest,0.125,False
+multiclass,multiclass_n2000_p10,3,XGBoost,0.2284,False
+multiclass,multiclass_n2000_p10,3,QSVC (simulado),0.015116,False
+multiclass,multiclass_n2000_p10,3,SVM clásico (control),0.012476,False
+multiclass,multiclass_n2000_p10,4,Random Forest,0.2,False
+multiclass,multiclass_n2000_p10,4,XGBoost,0.224,False
+multiclass,multiclass_n2000_p10,4,QSVC (simulado),0.046332,False
+multiclass,multiclass_n2000_p10,4,SVM clásico (control),0.039986,False
+multiclass,multiclass_n2000_p20,0,Random Forest,0.25,False
+multiclass,multiclass_n2000_p20,0,XGBoost,0.2632,False
+multiclass,multiclass_n2000_p20,0,QSVC (simulado),0.019316,False
+multiclass,multiclass_n2000_p20,0,SVM clásico (control),0.020042,False
+multiclass,multiclass_n2000_p20,1,Random Forest,0.225,False
+multiclass,multiclass_n2000_p20,1,XGBoost,0.24480000000000002,False
+multiclass,multiclass_n2000_p20,1,QSVC (simulado),0.04547,False
+multiclass,multiclass_n2000_p20,1,SVM clásico (control),0.034828000000000005,False
+multiclass,multiclass_n2000_p20,2,Random Forest,0.2,False
+multiclass,multiclass_n2000_p20,2,XGBoost,0.30960000000000004,False
+multiclass,multiclass_n2000_p20,2,QSVC (simulado),0.09188,False
+multiclass,multiclass_n2000_p20,2,SVM clásico (control),0.108646,False
+multiclass,multiclass_n2000_p20,3,Random Forest,0.3,False
+multiclass,multiclass_n2000_p20,3,XGBoost,0.3192,False
+multiclass,multiclass_n2000_p20,3,QSVC (simulado),0.044244,False
+multiclass,multiclass_n2000_p20,3,SVM clásico (control),0.034631999999999996,False
+multiclass,multiclass_n2000_p20,4,Random Forest,0.225,False
+multiclass,multiclass_n2000_p20,4,XGBoost,0.3356,False
+multiclass,multiclass_n2000_p20,4,QSVC (simulado),0.094094,False
+multiclass,multiclass_n2000_p20,4,SVM clásico (control),0.077188,False
+multiclass,multiclass_n2000_p50,0,Random Forest,0.275,False
+multiclass,multiclass_n2000_p50,0,XGBoost,0.2788,False
+multiclass,multiclass_n2000_p50,0,QSVC (simulado),0.07477600000000001,False
+multiclass,multiclass_n2000_p50,0,SVM clásico (control),0.05302,False
+multiclass,multiclass_n2000_p50,1,Random Forest,0.175,False
+multiclass,multiclass_n2000_p50,1,XGBoost,0.488,False
+multiclass,multiclass_n2000_p50,1,QSVC (simulado),0.100394,False
+multiclass,multiclass_n2000_p50,1,SVM clásico (control),0.08865,False
+multiclass,multiclass_n2000_p50,2,Random Forest,0.35,False
+multiclass,multiclass_n2000_p50,2,XGBoost,0.2336,False
+multiclass,multiclass_n2000_p50,2,QSVC (simulado),0.086724,False
+multiclass,multiclass_n2000_p50,2,SVM clásico (control),0.064202,False
+multiclass,multiclass_n2000_p50,3,Random Forest,0.275,False
+multiclass,multiclass_n2000_p50,3,XGBoost,0.2788,False
+multiclass,multiclass_n2000_p50,3,QSVC (simulado),0.141034,False
+multiclass,multiclass_n2000_p50,3,SVM clásico (control),0.02234,False
+multiclass,multiclass_n2000_p50,4,Random Forest,0.275,False
+multiclass,multiclass_n2000_p50,4,XGBoost,0.178,False
+multiclass,multiclass_n2000_p50,4,QSVC (simulado),0.015408,False
+multiclass,multiclass_n2000_p50,4,SVM clásico (control),0.057076,False
+multiclass,multiclass_n4000_p50,0,Random Forest,0.15,False
+multiclass,multiclass_n4000_p50,0,XGBoost,0.1656,False
+multiclass,multiclass_n4000_p50,0,QSVC (simulado),0.16619,False
+multiclass,multiclass_n4000_p50,0,SVM clásico (control),0.142058,False
+multiclass,multiclass_n4000_p50,1,Random Forest,0.15,False
+multiclass,multiclass_n4000_p50,1,XGBoost,0.422,False
+multiclass,multiclass_n4000_p50,1,QSVC (simulado),0.152966,False
+multiclass,multiclass_n4000_p50,1,SVM clásico (control),0.10494200000000001,False
+multiclass,multiclass_n4000_p50,2,Random Forest,0.125,False
+multiclass,multiclass_n4000_p50,2,XGBoost,0.6396000000000001,False
+multiclass,multiclass_n4000_p50,2,QSVC (simulado),0.149778,False
+multiclass,multiclass_n4000_p50,2,SVM clásico (control),0.099566,False
+multiclass,multiclass_n4000_p50,3,Random Forest,0.125,False
+multiclass,multiclass_n4000_p50,3,XGBoost,0.182,False
+multiclass,multiclass_n4000_p50,3,QSVC (simulado),0.18586,False
+multiclass,multiclass_n4000_p50,3,SVM clásico (control),0.20390599999999998,False
+multiclass,multiclass_n4000_p50,4,Random Forest,0.125,False
+multiclass,multiclass_n4000_p50,4,XGBoost,0.364,False
+multiclass,multiclass_n4000_p50,4,QSVC (simulado),0.136044,False
+multiclass,multiclass_n4000_p50,4,SVM clásico (control),0.133514,False

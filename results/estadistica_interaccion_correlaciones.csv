@@ -1,0 +1,13 @@
+tarea,modelo_a,modelo_b,par,factor,N,spearman_rho,spearman_p,kendall_tau_b,kendall_p,nota
+binary,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,n,20,0.5150370451673713,0.020132202616028803,0.4129483209670111,0.016795223112260005,exploratorio
+binary,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,proporcion_ataque,20,0.7755667343294813,5.875281463148285e-05,0.6397367879798198,0.0002792735233841477,exploratorio
+multiclass,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,n,5,0.6,0.35,0.39999999999999997,0.48333333333333334,descriptivo (sin potencia)
+multiclass,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,proporcion_ataque,4,-1.0,0.08333333333333333,-1.0,0.08333333333333333,descriptivo (sin potencia)
+binary,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,n,20,0.1594162282660911,0.5020042780010269,0.13764944032233706,0.42542002046934857,exploratorio
+binary,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,proporcion_ataque,20,0.829856405732545,6.011773737872333e-06,0.698971675755729,7.179217868960447e-05,exploratorio
+multiclass,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,n,5,-0.3,0.6833333333333333,-0.19999999999999998,0.8166666666666667,descriptivo (sin potencia)
+multiclass,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,proporcion_ataque,4,-1.0,0.08333333333333333,-1.0,0.08333333333333333,descriptivo (sin potencia)
+binary,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),n,20,-0.018394180184548973,0.9386469395878739,-0.034412360080584264,0.8420567473022875,exploratorio
+binary,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),proporcion_ataque,20,-0.20164735092566516,0.3939165069928085,-0.1421637306621822,0.41937162023762986,exploratorio
+multiclass,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),n,5,-0.6,0.35,-0.39999999999999997,0.48333333333333334,descriptivo (sin potencia)
+multiclass,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),proporcion_ataque,4,-1.0,0.08333333333333333,-1.0,0.08333333333333333,descriptivo (sin potencia)

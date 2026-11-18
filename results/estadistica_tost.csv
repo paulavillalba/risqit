@@ -1,0 +1,7 @@
+tarea,modelo_a,modelo_b,par,N,margen,media,p_tost,nota
+binary,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,20,0.01,-0.06306603297089312,0.9999979768740485,anexo (robustez)
+binary,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,20,0.01,-0.05017268186540332,0.9999953080218117,anexo (robustez)
+binary,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),20,0.01,-0.012094873770105142,0.6329180835120836,anexo (robustez)
+multiclass,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,8,0.01,-0.05035113046911059,0.9999348127069513,anexo (robustez)
+multiclass,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,8,0.01,-0.03188768220298241,0.9997516560057843,anexo (robustez)
+multiclass,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),8,0.01,-0.002428716863780281,0.06661705348442017,anexo (robustez)

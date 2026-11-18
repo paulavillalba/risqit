@@ -33,3 +33,6 @@ frontend/playwright-report/
 Thumbs.db
 *:Zone.Identifier
 *.tsbuildinfo
+
+# Imbalance analysis results (P27): run outputs, like runs/
+runs_balanceado/

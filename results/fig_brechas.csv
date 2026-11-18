@@ -1,0 +1,85 @@
+tarea,condicion,n,proporcion_ataque,modelo_a,modelo_b,par,brecha_media,brecha_desvio
+binary,binary_n0250_p05,250,0.05,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.16352590902795092,0.03515447305949022
+binary,binary_n0250_p05,250,0.05,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.11937090794473215,0.09075317311182192
+binary,binary_n0250_p05,250,0.05,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.05810542555080591,0.14799611285416156
+binary,binary_n0250_p10,250,0.1,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.10972221120782207,0.07089103196795347
+binary,binary_n0250_p10,250,0.1,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.01424773695064927,0.03248580211855227
+binary,binary_n0250_p10,250,0.1,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.09080866671996987,0.05745945005025943
+binary,binary_n0250_p20,250,0.2,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.043973951014466925,0.013154814538743074
+binary,binary_n0250_p20,250,0.2,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),0.015724934494919674,0.036311348271959906
+binary,binary_n0250_p20,250,0.2,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.01763653483779821,0.03273557758022341
+binary,binary_n0250_p50,250,0.5,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.031103972886646947,0.03155666263259521
+binary,binary_n0250_p50,250,0.5,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.0075750942566655596,0.01360120040781036
+binary,binary_n0250_p50,250,0.5,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.009145490368357833,0.02552707510215245
+binary,binary_n0500_p05,500,0.05,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.11832258674928804,0.05381042045340172
+binary,binary_n0500_p05,500,0.05,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),0.005843316416894862,0.04657759070295428
+binary,binary_n0500_p05,500,0.05,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.10204648739366733,0.045518870345070586
+binary,binary_n0500_p10,500,0.1,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.09313257419184091,0.044993663794330355
+binary,binary_n0500_p10,500,0.1,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),0.013608664107915702,0.05654924464671981
+binary,binary_n0500_p10,500,0.1,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.08693330529389434,0.043827209733441896
+binary,binary_n0500_p20,500,0.2,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.07018480680971148,0.041279749006452156
+binary,binary_n0500_p20,500,0.2,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.01832260768651244,0.027223518783747735
+binary,binary_n0500_p20,500,0.2,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.0636184922216009,0.04208075692227713
+binary,binary_n0500_p50,500,0.5,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.05111300166726192,0.011860741920790147
+binary,binary_n0500_p50,500,0.5,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.021999323806978287,0.023906178693944444
+binary,binary_n0500_p50,500,0.5,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.03479202306413194,0.021664644482593497
+binary,binary_n1000_p05,1000,0.05,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.09991081478005223,0.06662277150844177
+binary,binary_n1000_p05,1000,0.05,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.0018173057980825024,0.01806752504072403
+binary,binary_n1000_p05,1000,0.05,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.09839565010539093,0.06604694340155864
+binary,binary_n1000_p10,1000,0.1,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.055123729355348726,0.025084496568293403
+binary,binary_n1000_p10,1000,0.1,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),0.0065379221502756876,0.027364675904143973
+binary,binary_n1000_p10,1000,0.1,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.05077570143831185,0.026941876455982318
+binary,binary_n1000_p20,1000,0.2,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.04311450901436507,0.009715140736847452
+binary,binary_n1000_p20,1000,0.2,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.012328328111585551,0.007635308504982027
+binary,binary_n1000_p20,1000,0.2,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.04076451877215159,0.005737919920634936
+binary,binary_n1000_p50,1000,0.5,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.03814456167821996,0.008517382577532664
+binary,binary_n1000_p50,1000,0.5,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.007066145939234558,0.004510134635389752
+binary,binary_n1000_p50,1000,0.5,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.022235857048204632,0.00676920358823452
+binary,binary_n2000_p05,2000,0.05,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.08273813903769733,0.055446601517685
+binary,binary_n2000_p05,2000,0.05,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.01449531295012787,0.051248988537658045
+binary,binary_n2000_p05,2000,0.05,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.08782251384866151,0.053634477560031035
+binary,binary_n2000_p10,2000,0.1,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.04542585856750854,0.015673713518737215
+binary,binary_n2000_p10,2000,0.1,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.005541818884726091,0.005551945200432574
+binary,binary_n2000_p10,2000,0.1,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.04445006782328638,0.01846130910256328
+binary,binary_n2000_p20,2000,0.2,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.038661679251482804,0.004274018623172243
+binary,binary_n2000_p20,2000,0.2,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.008526504121955191,0.010816623719712915
+binary,binary_n2000_p20,2000,0.2,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.03460988873545925,0.0052463840544569275
+binary,binary_n2000_p50,2000,0.5,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.027067034804814982,0.008163067644872138
+binary,binary_n2000_p50,2000,0.5,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.016889870704435483,0.005901620445870167
+binary,binary_n2000_p50,2000,0.5,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.01455643587672666,0.009920449249854716
+binary,binary_n4000_p05,4000,0.05,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.06221935039299546,0.018433890574912862
+binary,binary_n4000_p05,4000,0.05,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.007684517706793015,0.028899131231744934
+binary,binary_n4000_p05,4000,0.05,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.06683826041137708,0.02070782095245407
+binary,binary_n4000_p10,4000,0.1,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.033283916420294116,0.0050978834456471955
+binary,binary_n4000_p10,4000,0.1,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.007075505974536167,0.008942209213610375
+binary,binary_n4000_p10,4000,0.1,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.03476815784100342,0.009746430525139928
+binary,binary_n4000_p20,4000,0.2,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.02892198702386186,0.004693259999424262
+binary,binary_n4000_p20,4000,0.2,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.009444362191202505,0.002592891732319766
+binary,binary_n4000_p20,4000,0.2,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.027254587946204212,0.00528853168849315
+binary,binary_n4000_p50,4000,0.5,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.025630065536233038,0.00637166892486797
+binary,binary_n4000_p50,4000,0.5,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.011226969543892374,0.0021898636488512247
+binary,binary_n4000_p50,4000,0.5,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.017895572011062844,0.0050900251479430465
+multiclass,multiclass_n0250_p50,250,0.5,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.05769525105038076,0.034581064719978585
+multiclass,multiclass_n0250_p50,250,0.5,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),0.022709560978936304,0.04082091709960076
+multiclass,multiclass_n0250_p50,250,0.5,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.02620318999516469,0.03342135411975607
+multiclass,multiclass_n0500_p50,500,0.5,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.0666920465328632,0.018491369361318823
+multiclass,multiclass_n0500_p50,500,0.5,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.006097514943085658,0.03540262875178635
+multiclass,multiclass_n0500_p50,500,0.5,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.030571016305528075,0.03889401798167288
+multiclass,multiclass_n1000_p50,1000,0.5,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.07319675111116712,0.02450817120705305
+multiclass,multiclass_n1000_p50,1000,0.5,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.016835959493626085,0.027518334777411363
+multiclass,multiclass_n1000_p50,1000,0.5,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.052144796179486266,0.039972583047067994
+multiclass,multiclass_n2000_p05,2000,0.05,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.03352213229408376,0.019148682451226955
+multiclass,multiclass_n2000_p05,2000,0.05,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),0.0063232719597821506,0.026047558339945424
+multiclass,multiclass_n2000_p05,2000,0.05,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.017507818302414168,0.027502537522863805
+multiclass,multiclass_n2000_p10,2000,0.1,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.03499099335204816,0.02287603397155877
+multiclass,multiclass_n2000_p10,2000,0.1,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),0.0007775454298259543,0.01161577234326811
+multiclass,multiclass_n2000_p10,2000,0.1,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.030121486465329573,0.021186837572493573
+multiclass,multiclass_n2000_p20,2000,0.2,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.050254721123812886,0.006124464664737269
+multiclass,multiclass_n2000_p20,2000,0.2,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.0055202423888199405,0.005032133652012957
+multiclass,multiclass_n2000_p20,2000,0.2,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.034508978963557556,0.009784956672208321
+multiclass,multiclass_n2000_p50,2000,0.5,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.051325000832246295,0.021513759217562343
+multiclass,multiclass_n2000_p50,2000,0.5,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.01467016605591378,0.014380392556915152
+multiclass,multiclass_n2000_p50,2000,0.5,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.037612780071409446,0.019284076367344173
+multiclass,multiclass_n4000_p50,4000,0.5,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,-0.03513214745628266,0.011644708759908522
+multiclass,multiclass_n4000_p50,4000,0.5,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),-0.006116230397341571,0.008799738965796982
+multiclass,multiclass_n4000_p50,4000,0.5,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,-0.02643139134096979,0.011324232291067778

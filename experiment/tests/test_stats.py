@@ -103,3 +103,10 @@ def test_tost_equivalent_when_differences_are_tiny():
     d = np.array([0.001, -0.001, 0.0005, -0.0005, 0.0, 0.001, -0.001, 0.0])
     assert st.tost_paired(d, 0.01)["p_tost"] < 0.05
     assert st.tost_paired(d + 0.05, 0.01)["p_tost"] > 0.5
+
+
+def test_spearman_exact_small_n():
+    rho, p = st.spearman_exact([0.05, 0.1, 0.2, 0.5], [0.4, 0.3, 0.2, 0.1])
+    assert rho == -1.0 and p == pytest.approx(2 / 24)
+    rho, p = st.spearman_exact(np.arange(20), np.arange(20) ** 2)
+    assert rho == 1.0 and p < 1e-6

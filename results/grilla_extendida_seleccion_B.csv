@@ -1,0 +1,281 @@
+etapa,modelo,tarea,condicion,repeticion,bandwidth,C,en_borde,f1_macro_cv,f1_macro_prueba,flag_kernel_concentrado,flag_no_convergio,gamma
+B,QSVC (simulado),binary,binary_n0250_p05,0,2.0,1000.0,True,0.7229152957519924,0.665829597198666,False,False,
+B,SVM clásico (control),binary,binary_n0250_p05,0,,10.0,False,0.7250639946700328,0.8399234737188299,,False,scale
+B,QSVC (simulado),binary,binary_n0250_p05,1,2.0,10.0,False,0.692825583841784,0.6460102107014921,False,False,
+B,SVM clásico (control),binary,binary_n0250_p05,1,,1000.0,True,0.6656516707983059,0.8274131620221641,,False,1.0
+B,QSVC (simulado),binary,binary_n0250_p05,2,1.5,10.0,False,0.809385738831615,0.7259282464898182,False,False,
+B,SVM clásico (control),binary,binary_n0250_p05,2,,1000.0,True,0.7351304341133598,0.6880179150080244,,False,1.0
+B,QSVC (simulado),binary,binary_n0250_p05,3,1.5,1000.0,True,0.7872366160245976,0.7060977205075493,False,False,
+B,SVM clásico (control),binary,binary_n0250_p05,3,,1000.0,True,0.8226973684210528,0.8622150700111291,,False,scale
+B,QSVC (simulado),binary,binary_n0250_p05,4,2.0,1000.0,True,0.6198453608247422,0.6669615444658376,False,False,
+B,SVM clásico (control),binary,binary_n0250_p05,4,,100.0,False,0.6063779893400658,0.7901122383268764,,False,0.1
+B,QSVC (simulado),binary,binary_n0250_p10,0,0.25,10.0,False,0.8198983811887037,0.8602133464455348,False,False,
+B,SVM clásico (control),binary,binary_n0250_p10,0,,100.0,False,0.8037715101766348,0.864317440359168,,False,scale
+B,QSVC (simulado),binary,binary_n0250_p10,1,0.5,100.0,False,0.80227888053975,0.7741479114558887,False,False,
+B,SVM clásico (control),binary,binary_n0250_p10,1,,1000.0,True,0.8295893719806763,0.8441062409337876,,False,scale
+B,QSVC (simulado),binary,binary_n0250_p10,2,3.0,100.0,True,0.7789774507867074,0.6855411741240078,False,False,
+B,SVM clásico (control),binary,binary_n0250_p10,2,,100.0,True,0.777789414886189,0.6729724174405473,,False,100.0
+B,QSVC (simulado),binary,binary_n0250_p10,3,0.5,100.0,False,0.8370577626999482,0.7489987409256129,False,False,
+B,SVM clásico (control),binary,binary_n0250_p10,3,,1000.0,True,0.842451805144395,0.7461307197625859,,False,10.0
+B,QSVC (simulado),binary,binary_n0250_p10,4,0.5,100.0,False,0.8386117912330612,0.7933636532876724,False,False,
+B,SVM clásico (control),binary,binary_n0250_p10,4,,1000.0,True,0.8401792755881278,0.8059766924958742,,False,1.0
+B,QSVC (simulado),binary,binary_n0250_p20,0,0.5,10.0,False,0.9151467205435969,0.8558252487817412,False,False,
+B,SVM clásico (control),binary,binary_n0250_p20,0,,1000.0,True,0.8883261760003588,0.8628689762541528,,False,1.0
+B,QSVC (simulado),binary,binary_n0250_p20,1,0.25,10.0,False,0.9024772352028819,0.8361950303952435,False,False,
+B,SVM clásico (control),binary,binary_n0250_p20,1,,100.0,False,0.9248727332865684,0.8515385501248365,,False,1.0
+B,QSVC (simulado),binary,binary_n0250_p20,2,1.0,10.0,False,0.8860678129438458,0.8725888538971994,False,False,
+B,SVM clásico (control),binary,binary_n0250_p20,2,,1000.0,True,0.899109386285212,0.8505477685259482,,False,scale
+B,QSVC (simulado),binary,binary_n0250_p20,3,1.0,100.0,False,0.9147717304478651,0.8204055370245652,False,False,
+B,SVM clásico (control),binary,binary_n0250_p20,3,,100.0,False,0.9089133742214613,0.8171235755320564,,False,scale
+B,QSVC (simulado),binary,binary_n0250_p20,4,0.5,100.0,False,0.847296702257284,0.8926985225349439,False,False,
+B,SVM clásico (control),binary,binary_n0250_p20,4,,100.0,False,0.8358002636992795,0.8170096497221009,,False,10.0
+B,QSVC (simulado),binary,binary_n0250_p50,0,1.0,10.0,False,0.9079149347414598,0.8884240323330588,False,False,
+B,SVM clásico (control),binary,binary_n0250_p50,0,,100.0,False,0.9158540334578694,0.8961570835950174,,False,10.0
+B,QSVC (simulado),binary,binary_n0250_p50,1,0.5,10.0,False,0.8916954310861873,0.8511565906412281,False,False,
+B,SVM clásico (control),binary,binary_n0250_p50,1,,1000.0,True,0.9079407147474374,0.8573447593276069,,False,1.0
+B,QSVC (simulado),binary,binary_n0250_p50,2,0.5,1000.0,True,0.8878134758003956,0.8237904775526326,False,False,
+B,SVM clásico (control),binary,binary_n0250_p50,2,,100.0,False,0.8796744066433064,0.8533253466138321,,False,30.0
+B,QSVC (simulado),binary,binary_n0250_p50,3,0.5,10.0,False,0.9357803727551627,0.830297333698452,False,False,
+B,SVM clásico (control),binary,binary_n0250_p50,3,,100.0,False,0.9359358355947759,0.8229844578627024,,False,1.0
+B,QSVC (simulado),binary,binary_n0250_p50,4,0.5,100.0,False,0.8997499144179816,0.826732252714542,False,False,
+B,SVM clásico (control),binary,binary_n0250_p50,4,,100.0,False,0.8918571266322667,0.8284645108240825,,False,1.0
+B,QSVC (simulado),binary,binary_n0500_p05,0,3.0,10.0,True,0.7988035260708385,0.6541096050868763,False,False,
+B,SVM clásico (control),binary,binary_n0500_p05,0,,10.0,False,0.8003304329219467,0.6761054199910598,,False,30.0
+B,QSVC (simulado),binary,binary_n0500_p05,1,1.0,100.0,False,0.7259474080981259,0.7368251398818209,False,False,
+B,SVM clásico (control),binary,binary_n0500_p05,1,,100.0,False,0.7560173917490867,0.7720065893932578,,False,10.0
+B,QSVC (simulado),binary,binary_n0500_p05,2,2.0,1000.0,True,0.7656889348582997,0.6994059860905026,False,False,
+B,SVM clásico (control),binary,binary_n0500_p05,2,,1000.0,True,0.7548150568336658,0.710364167619869,,False,30.0
+B,QSVC (simulado),binary,binary_n0500_p05,3,1.5,100.0,False,0.8043495401047537,0.7366717021718145,False,False,
+B,SVM clásico (control),binary,binary_n0500_p05,3,,10.0,True,0.7910102360711319,0.6543187756625606,,False,100.0
+B,QSVC (simulado),binary,binary_n0500_p05,4,1.0,1000.0,True,0.7600130807176118,0.7624200709967004,False,False,
+B,SVM clásico (control),binary,binary_n0500_p05,4,,100.0,False,0.7889090773399466,0.7474209694764933,,False,10.0
+B,QSVC (simulado),binary,binary_n0500_p10,0,0.5,10.0,False,0.8523013482400618,0.8326010227153223,False,False,
+B,SVM clásico (control),binary,binary_n0500_p10,0,,100.0,True,0.8565266808490908,0.775559719991513,,False,100.0
+B,QSVC (simulado),binary,binary_n0500_p10,1,1.0,1000.0,True,0.867908838193053,0.8089057188996629,False,False,
+B,SVM clásico (control),binary,binary_n0500_p10,1,,1000.0,True,0.8674560124986197,0.8710267681978112,,False,1.0
+B,QSVC (simulado),binary,binary_n0500_p10,2,2.0,100.0,False,0.841517868867301,0.7857728063135366,False,False,
+B,SVM clásico (control),binary,binary_n0500_p10,2,,10.0,True,0.8384832032855176,0.7061611890029198,,False,100.0
+B,QSVC (simulado),binary,binary_n0500_p10,3,0.5,100.0,False,0.8586836076689737,0.8741988191462491,False,False,
+B,SVM clásico (control),binary,binary_n0500_p10,3,,1000.0,True,0.8274678601160262,0.8663649233780533,,False,1.0
+B,QSVC (simulado),binary,binary_n0500_p10,4,1.0,100.0,False,0.8360905775146762,0.8453655954072274,False,False,
+B,SVM clásico (control),binary,binary_n0500_p10,4,,100.0,False,0.8428391789414968,0.8596880413721226,,False,10.0
+B,QSVC (simulado),binary,binary_n0500_p20,0,0.5,10.0,False,0.8990325224674427,0.8823353222147743,False,False,
+B,SVM clásico (control),binary,binary_n0500_p20,0,,10.0,False,0.9074872652813157,0.8859940144110434,,False,10.0
+B,QSVC (simulado),binary,binary_n0500_p20,1,0.5,100.0,False,0.9248359163273443,0.8863933960628673,False,False,
+B,SVM clásico (control),binary,binary_n0500_p20,1,,1000.0,True,0.9192453349578951,0.9088926575718883,,False,10.0
+B,QSVC (simulado),binary,binary_n0500_p20,2,3.0,100.0,True,0.8802177086992753,0.8028222137373745,False,False,
+B,SVM clásico (control),binary,binary_n0500_p20,2,,100.0,False,0.8926696889120429,0.8653437278525868,,False,30.0
+B,QSVC (simulado),binary,binary_n0500_p20,3,1.0,100.0,False,0.9258229873215017,0.8926758983884348,False,False,
+B,SVM clásico (control),binary,binary_n0500_p20,3,,100.0,False,0.9169369201263902,0.9043951033961853,,False,10.0
+B,QSVC (simulado),binary,binary_n0500_p20,4,1.5,1000.0,True,0.893993516690488,0.8829621432692558,False,False,
+B,SVM clásico (control),binary,binary_n0500_p20,4,,1000.0,True,0.899710497085989,0.8741765088735649,,False,1.0
+B,QSVC (simulado),binary,binary_n0500_p50,0,0.5,10.0,False,0.9359499430874003,0.8914392970213201,False,False,
+B,SVM clásico (control),binary,binary_n0500_p50,0,,10.0,False,0.933962162087942,0.9077823895017018,,False,10.0
+B,QSVC (simulado),binary,binary_n0500_p50,1,2.0,100.0,False,0.9198805894321239,0.8435137944066515,False,False,
+B,SVM clásico (control),binary,binary_n0500_p50,1,,100.0,False,0.9079146794598311,0.8612380487834813,,False,30.0
+B,QSVC (simulado),binary,binary_n0500_p50,2,2.0,1000.0,True,0.9179945994599461,0.812454424418323,False,False,
+B,SVM clásico (control),binary,binary_n0500_p50,2,,1000.0,True,0.923961168252708,0.8742480343461443,,False,10.0
+B,QSVC (simulado),binary,binary_n0500_p50,3,0.5,1000.0,True,0.9239467283334635,0.8606331602768829,False,False,
+B,SVM clásico (control),binary,binary_n0500_p50,3,,100.0,False,0.9339889960184493,0.8778564872596957,,False,10.0
+B,QSVC (simulado),binary,binary_n0500_p50,4,1.0,1000.0,True,0.919967573696615,0.8819517630736564,False,False,
+B,SVM clásico (control),binary,binary_n0500_p50,4,,1000.0,True,0.9158928737849568,0.8788640983407023,,False,30.0
+B,QSVC (simulado),binary,binary_n1000_p05,0,1.5,1000.0,True,0.8845624692681513,0.8028533199696888,False,False,
+B,SVM clásico (control),binary,binary_n1000_p05,0,,100.0,False,0.8778776634109597,0.8126749355269809,,False,30.0
+B,QSVC (simulado),binary,binary_n1000_p05,1,3.0,100.0,True,0.8711059062564063,0.7428301576380676,False,False,
+B,SVM clásico (control),binary,binary_n1000_p05,1,,1000.0,True,0.8643903824590817,0.7576410371197853,,False,100.0
+B,QSVC (simulado),binary,binary_n1000_p05,2,1.0,1000.0,True,0.844589451348052,0.8550626468422176,False,False,
+B,SVM clásico (control),binary,binary_n1000_p05,2,,1000.0,True,0.8414545085374563,0.8745661213672131,,False,10.0
+B,QSVC (simulado),binary,binary_n1000_p05,3,1.5,100.0,False,0.7839407418375245,0.7796967491684791,False,False,
+B,SVM clásico (control),binary,binary_n1000_p05,3,,1000.0,True,0.7888894980576467,0.7597418640495968,,False,30.0
+B,QSVC (simulado),binary,binary_n1000_p05,4,1.0,100.0,False,0.780097085182643,0.8322743640827941,False,False,
+B,SVM clásico (control),binary,binary_n1000_p05,4,,1000.0,True,0.7826557860731362,0.8171798086280836,,False,30.0
+B,QSVC (simulado),binary,binary_n1000_p10,0,1.0,100.0,False,0.8837789142300345,0.9124463226767976,False,False,
+B,SVM clásico (control),binary,binary_n1000_p10,0,,100.0,False,0.8797565799170449,0.9131643983382088,,False,10.0
+B,QSVC (simulado),binary,binary_n1000_p10,1,0.5,1000.0,True,0.8696081735547864,0.8910627683636971,False,False,
+B,SVM clásico (control),binary,binary_n1000_p10,1,,100.0,True,0.8667885524129598,0.8383484299849217,,False,100.0
+B,QSVC (simulado),binary,binary_n1000_p10,2,2.0,10.0,False,0.8756655471336913,0.85765887425191,False,False,
+B,SVM clásico (control),binary,binary_n1000_p10,2,,1000.0,True,0.8843189542397208,0.8506541572492696,,False,30.0
+B,QSVC (simulado),binary,binary_n1000_p10,3,1.0,100.0,False,0.8767999840655978,0.8906335462183981,False,False,
+B,SVM clásico (control),binary,binary_n1000_p10,3,,100.0,False,0.884062917239319,0.9079423528664847,,False,10.0
+B,QSVC (simulado),binary,binary_n1000_p10,4,2.0,100.0,False,0.8803307177625961,0.8642364082354528,False,False,
+B,SVM clásico (control),binary,binary_n1000_p10,4,,100.0,False,0.8811359727827751,0.8732389705559923,,False,30.0
+B,QSVC (simulado),binary,binary_n1000_p20,0,1.5,1000.0,True,0.9246827042911769,0.9167524682553376,False,False,
+B,SVM clásico (control),binary,binary_n1000_p20,0,,1000.0,True,0.9321518705170057,0.9315210198304751,,False,30.0
+B,QSVC (simulado),binary,binary_n1000_p20,1,0.5,1000.0,True,0.9076946654492847,0.8985673446456668,False,False,
+B,SVM clásico (control),binary,binary_n1000_p20,1,,100.0,False,0.9063879056177898,0.9084679253968934,,False,10.0
+B,QSVC (simulado),binary,binary_n1000_p20,2,1.5,100.0,False,0.9010314866199934,0.9086280101434909,False,False,
+B,SVM clásico (control),binary,binary_n1000_p20,2,,100.0,False,0.905946300151286,0.9091480407216965,,False,30.0
+B,QSVC (simulado),binary,binary_n1000_p20,3,1.0,10.0,False,0.9168836233533808,0.9112078051230206,False,False,
+B,SVM clásico (control),binary,binary_n1000_p20,3,,1000.0,True,0.918568596428508,0.9319176405175773,,False,10.0
+B,QSVC (simulado),binary,binary_n1000_p20,4,1.5,100.0,False,0.9169107059200406,0.8911497589173838,False,False,
+B,SVM clásico (control),binary,binary_n1000_p20,4,,100.0,False,0.920028515902344,0.9068924011761852,,False,30.0
+B,QSVC (simulado),binary,binary_n1000_p50,0,1.5,100.0,False,0.920954441210162,0.8980766018255344,False,False,
+B,SVM clásico (control),binary,binary_n1000_p50,0,,1000.0,True,0.9309748627101844,0.9048972319332108,,False,10.0
+B,QSVC (simulado),binary,binary_n1000_p50,1,1.0,10.0,False,0.9269884196374228,0.8908353513823491,False,False,
+B,SVM clásico (control),binary,binary_n1000_p50,1,,1000.0,True,0.9319042608520995,0.893962175820585,,False,30.0
+B,QSVC (simulado),binary,binary_n1000_p50,2,3.0,10.0,True,0.9429412665827552,0.9050356057125831,False,False,
+B,SVM clásico (control),binary,binary_n1000_p50,2,,1000.0,True,0.9509730951626427,0.9082672794915042,,False,30.0
+B,QSVC (simulado),binary,binary_n1000_p50,3,1.5,1000.0,True,0.9379745384981211,0.892102787200801,False,False,
+B,SVM clásico (control),binary,binary_n1000_p50,3,,1000.0,True,0.939961704813524,0.9001021543437013,,False,30.0
+B,QSVC (simulado),binary,binary_n1000_p50,4,1.0,1000.0,True,0.9389819167136562,0.8957805495519622,False,False,
+B,SVM clásico (control),binary,binary_n1000_p50,4,,1000.0,True,0.9379707732766732,0.9099327837804013,,False,30.0
+B,QSVC (simulado),binary,binary_n2000_p05,0,0.5,1000.0,True,0.8745348623435995,0.8946624393639198,False,False,
+B,SVM clásico (control),binary,binary_n2000_p05,0,,100.0,False,0.8720932550292172,0.891746659479239,,False,10.0
+B,QSVC (simulado),binary,binary_n2000_p05,1,1.5,1000.0,True,0.8853876612751691,0.8003779204364856,False,False,
+B,SVM clásico (control),binary,binary_n2000_p05,1,,100.0,True,0.8948601484586984,0.8021965675565974,,False,100.0
+B,QSVC (simulado),binary,binary_n2000_p05,2,3.0,1000.0,True,0.8011840377517382,0.7810223810404084,False,False,
+B,SVM clásico (control),binary,binary_n2000_p05,2,,1000.0,True,0.816565505376804,0.8852070386407317,,False,10.0
+B,QSVC (simulado),binary,binary_n2000_p05,3,1.5,100.0,False,0.8392168184507902,0.8700220104237065,False,False,
+B,SVM clásico (control),binary,binary_n2000_p05,3,,1000.0,True,0.8403345675481095,0.8652435960809655,,False,10.0
+B,QSVC (simulado),binary,binary_n2000_p05,4,1.0,1000.0,True,0.8676279256920187,0.9039733565604838,False,False,
+B,SVM clásico (control),binary,binary_n2000_p05,4,,100.0,False,0.8850356158501617,0.8781408108181099,,False,30.0
+B,QSVC (simulado),binary,binary_n2000_p10,0,1.5,1000.0,True,0.9129676401438326,0.8937607098117503,False,False,
+B,SVM clásico (control),binary,binary_n2000_p10,0,,1000.0,True,0.9150473669203759,0.9059188342967245,,False,30.0
+B,QSVC (simulado),binary,binary_n2000_p10,1,1.0,1000.0,True,0.8960394044326725,0.9288881772756397,False,False,
+B,SVM clásico (control),binary,binary_n2000_p10,1,,1000.0,True,0.8984398153945401,0.9355997979791423,,False,10.0
+B,QSVC (simulado),binary,binary_n2000_p10,2,1.5,100.0,False,0.9066754339370661,0.9199595982557749,False,False,
+B,SVM clásico (control),binary,binary_n2000_p10,2,,1000.0,True,0.9118644449012565,0.9284760949616166,,False,10.0
+B,QSVC (simulado),binary,binary_n2000_p10,3,1.0,1000.0,True,0.9234396945473835,0.8861915680613579,False,False,
+B,SVM clásico (control),binary,binary_n2000_p10,3,,1000.0,True,0.9380789133294979,0.8839648477317185,,False,100.0
+B,QSVC (simulado),binary,binary_n2000_p10,4,2.0,1000.0,True,0.9187131071367208,0.9044386384330982,False,False,
+B,SVM clásico (control),binary,binary_n2000_p10,4,,1000.0,True,0.9264585247835422,0.9069882112920495,,False,30.0
+B,QSVC (simulado),binary,binary_n2000_p20,0,1.5,1000.0,True,0.9314696064964109,0.9250741233449028,False,False,
+B,SVM clásico (control),binary,binary_n2000_p20,0,,1000.0,True,0.9334848560026907,0.9241734794759746,,False,10.0
+B,QSVC (simulado),binary,binary_n2000_p20,1,1.5,100.0,False,0.9331104273973772,0.9199629892549039,False,False,
+B,SVM clásico (control),binary,binary_n2000_p20,1,,1000.0,True,0.9380384242377696,0.9357400519080611,,False,30.0
+B,QSVC (simulado),binary,binary_n2000_p20,2,0.5,1000.0,True,0.9272812496309364,0.9129760477951612,False,False,
+B,SVM clásico (control),binary,binary_n2000_p20,2,,1000.0,True,0.9336867675441981,0.9290739108410286,,False,30.0
+B,QSVC (simulado),binary,binary_n2000_p20,3,1.5,1000.0,True,0.9335602150602675,0.9141511987088894,False,False,
+B,SVM clásico (control),binary,binary_n2000_p20,3,,100.0,True,0.9358157913563266,0.9086958501941663,,False,100.0
+B,QSVC (simulado),binary,binary_n2000_p20,4,0.5,100.0,False,0.9360898409378763,0.9172834956567517,False,False,
+B,SVM clásico (control),binary,binary_n2000_p20,4,,100.0,False,0.9439068690478433,0.9343970829511543,,False,30.0
+B,QSVC (simulado),binary,binary_n2000_p50,0,3.0,10.0,True,0.938979072564235,0.928787812353647,False,False,
+B,SVM clásico (control),binary,binary_n2000_p50,0,,1000.0,True,0.9509901093090963,0.947164127999668,,False,10.0
+B,QSVC (simulado),binary,binary_n2000_p50,1,1.5,100.0,False,0.9504844463128418,0.9091019422344724,False,False,
+B,SVM clásico (control),binary,binary_n2000_p50,1,,100.0,False,0.9499951302461855,0.9265355220786516,,False,10.0
+B,QSVC (simulado),binary,binary_n2000_p50,2,1.5,1000.0,True,0.9429865443671825,0.9036000182378344,False,False,
+B,SVM clásico (control),binary,binary_n2000_p50,2,,1000.0,True,0.9494904362347473,0.9292320178908957,,False,10.0
+B,QSVC (simulado),binary,binary_n2000_p50,3,1.0,100.0,False,0.9429818438339993,0.9193144656778749,False,False,
+B,SVM clásico (control),binary,binary_n2000_p50,3,,1000.0,True,0.9459754862258517,0.9297306522331535,,False,10.0
+B,QSVC (simulado),binary,binary_n2000_p50,4,1.5,10.0,False,0.9354901035035816,0.9163110985400142,False,False,
+B,SVM clásico (control),binary,binary_n2000_p50,4,,1000.0,True,0.9484924550445571,0.9289023703636515,,False,10.0
+B,QSVC (simulado),binary,binary_n4000_p05,0,2.0,1000.0,True,0.8918798029915231,0.9036997749977826,False,False,
+B,SVM clásico (control),binary,binary_n4000_p05,0,,1000.0,True,0.9125753578821403,0.8734979502814615,,False,100.0
+B,QSVC (simulado),binary,binary_n4000_p05,1,2.0,1000.0,True,0.8886564395796125,0.8890344762229581,False,False,
+B,SVM clásico (control),binary,binary_n4000_p05,1,,1000.0,True,0.910650899425578,0.9183929817679231,,False,30.0
+B,QSVC (simulado),binary,binary_n4000_p05,2,2.0,1000.0,True,0.8908509392501053,0.8793028062876229,False,False,
+B,SVM clásico (control),binary,binary_n4000_p05,2,,1000.0,True,0.9160430160451769,0.8880774524851602,,False,100.0
+B,QSVC (simulado),binary,binary_n4000_p05,3,1.0,1000.0,True,0.876965360359422,0.9048977668202294,False,False,
+B,SVM clásico (control),binary,binary_n4000_p05,3,,1000.0,True,0.8963151072277086,0.894453193101994,,False,100.0
+B,QSVC (simulado),binary,binary_n4000_p05,4,3.0,1000.0,True,0.8681106515740813,0.8469087807767992,False,False,
+B,SVM clásico (control),binary,binary_n4000_p05,4,,1000.0,True,0.8852994460409281,0.8878446160028185,,False,100.0
+B,QSVC (simulado),binary,binary_n4000_p10,0,1.0,1000.0,True,0.9161954902581254,0.9112080277929775,False,False,
+B,SVM clásico (control),binary,binary_n4000_p10,0,,1000.0,True,0.9253592307598026,0.9319801058071311,,False,30.0
+B,QSVC (simulado),binary,binary_n4000_p10,1,2.0,1000.0,True,0.9397982836502912,0.9238140503666012,False,False,
+B,SVM clásico (control),binary,binary_n4000_p10,1,,1000.0,True,0.9454580518285987,0.9329985886843712,,False,100.0
+B,QSVC (simulado),binary,binary_n4000_p10,2,2.0,1000.0,True,0.9459229684213512,0.9341887972094115,False,False,
+B,SVM clásico (control),binary,binary_n4000_p10,2,,1000.0,True,0.9494437297804644,0.9352755450021546,,False,30.0
+B,QSVC (simulado),binary,binary_n4000_p10,3,2.0,1000.0,True,0.9309391923642872,0.9313386319397978,False,False,
+B,SVM clásico (control),binary,binary_n4000_p10,3,,1000.0,True,0.9388820970433045,0.9288282229543214,,False,100.0
+B,QSVC (simulado),binary,binary_n4000_p10,4,2.0,100.0,False,0.9111720156350536,0.9242289215286905,False,False,
+B,SVM clásico (control),binary,binary_n4000_p10,4,,1000.0,True,0.915861522018927,0.931073496262181,,False,10.0
+B,QSVC (simulado),binary,binary_n4000_p20,0,1.0,1000.0,True,0.9483228671112285,0.942849737960976,False,True,
+B,SVM clásico (control),binary,binary_n4000_p20,0,,1000.0,True,0.9545563521038327,0.9521871071973054,,False,30.0
+B,QSVC (simulado),binary,binary_n4000_p20,1,3.0,100.0,True,0.9368667379440719,0.93376342041873,False,False,
+B,SVM clásico (control),binary,binary_n4000_p20,1,,100.0,True,0.9426706783801357,0.9436587821941964,,False,100.0
+B,QSVC (simulado),binary,binary_n4000_p20,2,2.0,1000.0,True,0.9546982702948428,0.9454426761177357,False,False,
+B,SVM clásico (control),binary,binary_n4000_p20,2,,1000.0,True,0.9594927633694956,0.9586723974498628,,False,30.0
+B,QSVC (simulado),binary,binary_n4000_p20,3,2.0,100.0,False,0.9521972402761916,0.9464120763580917,False,False,
+B,SVM clásico (control),binary,binary_n4000_p20,3,,1000.0,True,0.9507675450474288,0.9524092348927875,,False,30.0
+B,QSVC (simulado),binary,binary_n4000_p20,4,2.0,100.0,False,0.9466871304014346,0.9389780333527915,False,False,
+B,SVM clásico (control),binary,binary_n4000_p20,4,,1000.0,True,0.9512819577066512,0.9477402334301853,,False,30.0
+B,QSVC (simulado),binary,binary_n4000_p50,0,1.0,1000.0,True,0.9592450770902813,0.9463421679463315,False,False,
+B,SVM clásico (control),binary,binary_n4000_p50,0,,1000.0,True,0.9652477165721507,0.9578647869389363,,False,30.0
+B,QSVC (simulado),binary,binary_n4000_p50,1,1.5,1000.0,True,0.9572463465427244,0.9317212191157535,False,False,
+B,SVM clásico (control),binary,binary_n4000_p50,1,,1000.0,True,0.9619950403452291,0.9425406056384336,,False,10.0
+B,QSVC (simulado),binary,binary_n4000_p50,2,1.5,1000.0,True,0.9549883615786975,0.9280549503208531,False,False,
+B,SVM clásico (control),binary,binary_n4000_p50,2,,1000.0,True,0.9572327084600456,0.9371992196568024,,False,30.0
+B,QSVC (simulado),binary,binary_n4000_p50,3,1.0,1000.0,True,0.9584981873767473,0.9293886424531496,False,False,
+B,SVM clásico (control),binary,binary_n4000_p50,3,,100.0,False,0.961995530334536,0.9441809878224632,,False,30.0
+B,QSVC (simulado),binary,binary_n4000_p50,4,2.0,1000.0,True,0.9464921362013257,0.9416379314537504,False,False,
+B,SVM clásico (control),binary,binary_n4000_p50,4,,1000.0,True,0.9537457735279611,0.9514941589526644,,False,30.0
+B,QSVC (simulado),multiclass,multiclass_n0250_p50,0,0.5,10.0,False,0.8506904803879592,0.7206277120875814,False,False,
+B,SVM clásico (control),multiclass,multiclass_n0250_p50,0,,100.0,False,0.8762445945788263,0.7194897856898196,,False,1.0
+B,QSVC (simulado),multiclass,multiclass_n0250_p50,1,0.5,100.0,False,0.8751139310202936,0.740092689769369,False,False,
+B,SVM clásico (control),multiclass,multiclass_n0250_p50,1,,1000.0,True,0.8760101327244184,0.6993937006380346,,False,1.0
+B,QSVC (simulado),multiclass,multiclass_n0250_p50,2,2.0,100.0,False,0.8376531549980504,0.7200493201769566,False,False,
+B,SVM clásico (control),multiclass,multiclass_n0250_p50,2,,10.0,False,0.8459944649188346,0.6894571737094967,,False,30.0
+B,QSVC (simulado),multiclass,multiclass_n0250_p50,3,1.5,10.0,False,0.8562409019551875,0.6823187218491589,False,False,
+B,SVM clásico (control),multiclass,multiclass_n0250_p50,3,,100.0,False,0.8640362442235192,0.7156344483751498,,False,1.0
+B,QSVC (simulado),multiclass,multiclass_n0250_p50,4,0.5,100.0,False,0.8673815686780874,0.7332088549556335,False,False,
+B,SVM clásico (control),multiclass,multiclass_n0250_p50,4,,1000.0,True,0.8781428526650389,0.6587743855315171,,False,0.1
+B,QSVC (simulado),multiclass,multiclass_n0500_p50,0,0.5,100.0,False,0.9270309972047922,0.7404798639904985,False,False,
+B,SVM clásico (control),multiclass,multiclass_n0500_p50,0,,1000.0,True,0.9327676907779618,0.7361051949133968,,False,1.0
+B,QSVC (simulado),multiclass,multiclass_n0500_p50,1,3.0,10.0,True,0.8900886474357055,0.77590994600898,False,False,
+B,SVM clásico (control),multiclass,multiclass_n0500_p50,1,,100.0,False,0.899422857088067,0.7599309600619492,,False,30.0
+B,QSVC (simulado),multiclass,multiclass_n0500_p50,2,0.5,1000.0,True,0.9216229999760721,0.7408963398618452,False,False,
+B,SVM clásico (control),multiclass,multiclass_n0500_p50,2,,10.0,False,0.9173915952447743,0.7347653688218397,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n0500_p50,3,0.5,100.0,False,0.9160448176927124,0.8202740874883094,False,False,
+B,SVM clásico (control),multiclass,multiclass_n0500_p50,3,,100.0,False,0.9167885899455033,0.8083602338286358,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n0500_p50,4,0.5,10.0,False,0.891282921519805,0.7066684893220757,False,False,
+B,SVM clásico (control),multiclass,multiclass_n0500_p50,4,,1000.0,True,0.8967593544543748,0.7755545437613157,,False,scale
+B,QSVC (simulado),multiclass,multiclass_n1000_p50,0,0.5,100.0,False,0.9095088165496786,0.7484451980537015,False,False,
+B,SVM clásico (control),multiclass,multiclass_n1000_p50,0,,1000.0,True,0.9085077350012517,0.7932317726175064,,False,30.0
+B,QSVC (simulado),multiclass,multiclass_n1000_p50,1,0.5,1000.0,True,0.9180927767208729,0.8177277241396798,False,False,
+B,SVM clásico (control),multiclass,multiclass_n1000_p50,1,,1000.0,True,0.9267447733500195,0.7896910882872127,,False,1.0
+B,QSVC (simulado),multiclass,multiclass_n1000_p50,2,1.0,100.0,False,0.9276618165486358,0.8016457798495166,False,False,
+B,SVM clásico (control),multiclass,multiclass_n1000_p50,2,,100.0,False,0.9296740252309116,0.8318645016455966,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n1000_p50,3,1.5,1000.0,True,0.9287477730052782,0.7977354629742104,False,False,
+B,SVM clásico (control),multiclass,multiclass_n1000_p50,3,,1000.0,True,0.9256257444513931,0.8113969976250199,,False,30.0
+B,QSVC (simulado),multiclass,multiclass_n1000_p50,4,2.0,100.0,False,0.9310434758325323,0.7406361800021714,False,False,
+B,SVM clásico (control),multiclass,multiclass_n1000_p50,4,,1000.0,True,0.9263090060751663,0.7641857823120743,,False,30.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p05,0,1.5,1000.0,True,0.7147304927994084,0.807583647266604,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p05,0,,1000.0,True,0.7365121958795294,0.8114563128680418,,False,30.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p05,1,1.5,1000.0,True,0.7918316597003201,0.8125784399549894,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p05,1,,1000.0,True,0.7664597165796893,0.7604728245675504,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p05,2,0.5,1000.0,True,0.8480577671823619,0.8034392611052964,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p05,2,,1000.0,True,0.8401515907848142,0.8167990009329004,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p05,3,1.0,1000.0,True,0.8079494381952784,0.8060466393525046,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p05,3,,1000.0,True,0.8090097164847745,0.8078184952031118,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p05,4,1.0,100.0,False,0.8160711610945578,0.7856991400789928,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p05,4,,100.0,False,0.81959311881566,0.7871841343878722,,False,30.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p10,0,1.0,1000.0,True,0.8620484422586948,0.872620374630349,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p10,0,,1000.0,True,0.8570864088505236,0.8647474133845533,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p10,1,1.0,1000.0,True,0.8270137785706304,0.8693914611380485,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p10,1,,1000.0,True,0.8231355477833515,0.8723090860513703,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p10,2,1.0,1000.0,True,0.8353543735656196,0.8542653138715381,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p10,2,,1000.0,True,0.8419466159157013,0.8414643261275183,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p10,3,1.0,100.0,False,0.8458436233758609,0.8187163479426077,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p10,3,,100.0,False,0.8348819564298706,0.8153502284172537,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p10,4,1.0,1000.0,True,0.8428467936030171,0.843717282395804,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p10,4,,1000.0,True,0.8493340623267576,0.8609519988485221,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p20,0,0.5,100.0,False,0.9097388946187955,0.8437898420305646,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p20,0,,100.0,False,0.9206668143609754,0.8472443851449167,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p20,1,0.5,1000.0,True,0.9019070482164381,0.8684928430095564,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p20,1,,1000.0,True,0.9006133899525117,0.8749569385003991,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p20,2,0.5,1000.0,True,0.9040471248291005,0.8694595209036944,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p20,2,,1000.0,True,0.9081943364909811,0.8784004161817868,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p20,3,1.0,1000.0,True,0.8924899073407022,0.8719264676702677,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p20,3,,1000.0,True,0.8983667481669416,0.8699024501015548,,False,30.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p20,4,2.0,1000.0,True,0.9173305598814061,0.8711823762652208,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p20,4,,1000.0,True,0.928690780275098,0.8819480718947462,,False,30.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p50,0,0.5,1000.0,True,0.9380880977925379,0.8521689722863046,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p50,0,,1000.0,True,0.9420557503374581,0.8650644767061584,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p50,1,1.5,1000.0,True,0.9409954740852925,0.7978192823128811,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p50,1,,1000.0,True,0.9450076931179089,0.8136047457162104,,False,30.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p50,2,0.5,1000.0,True,0.9300208649749816,0.8391181147291116,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p50,2,,1000.0,True,0.9347992548068413,0.8346582279612542,,False,30.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p50,3,0.5,1000.0,True,0.935496292010314,0.8238077026451158,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p50,3,,100.0,False,0.9330867656683826,0.8369484796472857,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n2000_p50,4,2.0,100.0,False,0.9426217224514557,0.8272761905529904,False,False,
+B,SVM clásico (control),multiclass,multiclass_n2000_p50,4,,1000.0,True,0.945726098838222,0.8632651627750637,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n4000_p50,0,1.5,1000.0,True,0.9462954430424226,0.8830264482938356,False,False,
+B,SVM clásico (control),multiclass,multiclass_n4000_p50,0,,1000.0,True,0.9475524236599057,0.8799078204004137,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n4000_p50,1,0.5,1000.0,True,0.9502664964217351,0.8513564085686145,False,False,
+B,SVM clásico (control),multiclass,multiclass_n4000_p50,1,,1000.0,True,0.9535615981702146,0.857448432808958,,False,30.0
+B,QSVC (simulado),multiclass,multiclass_n4000_p50,2,0.5,1000.0,True,0.9477130507459723,0.8741472204142616,False,False,
+B,SVM clásico (control),multiclass,multiclass_n4000_p50,2,,1000.0,True,0.9483687989686365,0.8791534144791815,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n4000_p50,3,1.5,1000.0,True,0.9494156773666317,0.8663835036569035,False,False,
+B,SVM clásico (control),multiclass,multiclass_n4000_p50,3,,1000.0,True,0.9500259844138019,0.8868893679236445,,False,10.0
+B,QSVC (simulado),multiclass,multiclass_n4000_p50,4,1.5,1000.0,True,0.9387054462167794,0.8388735899015024,False,False,
+B,SVM clásico (control),multiclass,multiclass_n4000_p50,4,,1000.0,True,0.9429752978506384,0.8409692872096278,,False,10.0

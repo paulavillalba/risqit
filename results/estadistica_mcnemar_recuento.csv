@@ -1,0 +1,85 @@
+tarea,condicion,modelo_a,modelo_b,par,repeticiones,significativas,significativas_a_favor_de_a
+binary,binary_n0250_p05,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+binary,binary_n0250_p05,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,2
+binary,binary_n0250_p05,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,5,1
+binary,binary_n0250_p10,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+binary,binary_n0250_p10,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,0
+binary,binary_n0250_p10,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,1,0
+binary,binary_n0250_p20,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+binary,binary_n0250_p20,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,1
+binary,binary_n0250_p20,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,3,2
+binary,binary_n0250_p50,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,3,0
+binary,binary_n0250_p50,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,4,2
+binary,binary_n0250_p50,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,1,0
+binary,binary_n0500_p05,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+binary,binary_n0500_p05,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,0
+binary,binary_n0500_p05,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,4,1
+binary,binary_n0500_p10,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+binary,binary_n0500_p10,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,0
+binary,binary_n0500_p10,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,4,2
+binary,binary_n0500_p20,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+binary,binary_n0500_p20,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,0
+binary,binary_n0500_p20,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,3,0
+binary,binary_n0500_p50,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+binary,binary_n0500_p50,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,0
+binary,binary_n0500_p50,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,4,0
+binary,binary_n1000_p05,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+binary,binary_n1000_p05,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,0
+binary,binary_n1000_p05,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,3,0
+binary,binary_n1000_p10,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+binary,binary_n1000_p10,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,4,0
+binary,binary_n1000_p10,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,3,1
+binary,binary_n1000_p20,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+binary,binary_n1000_p20,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,0
+binary,binary_n1000_p20,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,4,0
+binary,binary_n1000_p50,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+binary,binary_n1000_p50,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,4,0
+binary,binary_n1000_p50,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,2,0
+binary,binary_n2000_p05,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+binary,binary_n2000_p05,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,0
+binary,binary_n2000_p05,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,2,1
+binary,binary_n2000_p10,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+binary,binary_n2000_p10,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,0
+binary,binary_n2000_p10,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,3,0
+binary,binary_n2000_p20,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+binary,binary_n2000_p20,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,0
+binary,binary_n2000_p20,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,3,0
+binary,binary_n2000_p50,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+binary,binary_n2000_p50,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,4,0
+binary,binary_n2000_p50,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,5,0
+binary,binary_n4000_p05,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+binary,binary_n4000_p05,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,0
+binary,binary_n4000_p05,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,4,1
+binary,binary_n4000_p10,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+binary,binary_n4000_p10,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,0
+binary,binary_n4000_p10,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,2,0
+binary,binary_n4000_p20,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+binary,binary_n4000_p20,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,0
+binary,binary_n4000_p20,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,5,0
+binary,binary_n4000_p50,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+binary,binary_n4000_p50,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,0
+binary,binary_n4000_p50,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,5,0
+multiclass,multiclass_n0250_p50,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,4,0
+multiclass,multiclass_n0250_p50,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,4,1
+multiclass,multiclass_n0250_p50,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,4,3
+multiclass,multiclass_n0500_p50,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+multiclass,multiclass_n0500_p50,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,4,0
+multiclass,multiclass_n0500_p50,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,1,0
+multiclass,multiclass_n1000_p50,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+multiclass,multiclass_n1000_p50,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,4,0
+multiclass,multiclass_n1000_p50,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,5,1
+multiclass,multiclass_n2000_p05,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+multiclass,multiclass_n2000_p05,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,0
+multiclass,multiclass_n2000_p05,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,2,1
+multiclass,multiclass_n2000_p10,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,4,0
+multiclass,multiclass_n2000_p10,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,4,0
+multiclass,multiclass_n2000_p10,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,1,0
+multiclass,multiclass_n2000_p20,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+multiclass,multiclass_n2000_p20,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,0
+multiclass,multiclass_n2000_p20,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,2,0
+multiclass,multiclass_n2000_p50,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+multiclass,multiclass_n2000_p50,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,0
+multiclass,multiclass_n2000_p50,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,3,0
+multiclass,multiclass_n4000_p50,QSVC (simulado),Random Forest,QSVC (simulado) − Random Forest,5,5,0
+multiclass,multiclass_n4000_p50,QSVC (simulado),XGBoost,QSVC (simulado) − XGBoost,5,5,0
+multiclass,multiclass_n4000_p50,QSVC (simulado),SVM clásico (control),QSVC (simulado) − SVM clásico (control),5,2,0

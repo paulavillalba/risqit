@@ -1,0 +1,13 @@
+tarea,modelo,fuente,condicion,f1_macro
+binary,Random Forest,"Referencia (pool completo, 68 atributos)",pool completo,0.9927930705004135
+binary,XGBoost,"Referencia (pool completo, 68 atributos)",pool completo,0.993119483640406
+multiclass,Random Forest,"Referencia (pool completo, 68 atributos)",pool completo,0.9625654286001019
+multiclass,XGBoost,"Referencia (pool completo, 68 atributos)",pool completo,0.9621437032714178
+binary,QSVC (simulado),Mejor condición de la grilla (media),binary_n4000_p20,0.941489188841665
+binary,Random Forest,Mejor condición de la grilla (media),binary_n4000_p20,0.9704111758655267
+binary,SVM clásico (control),Mejor condición de la grilla (media),binary_n4000_p20,0.9509335510328676
+binary,XGBoost,Mejor condición de la grilla (media),binary_n4000_p20,0.9687437767878692
+multiclass,QSVC (simulado),Mejor condición de la grilla (media),multiclass_n2000_p20,0.8649702099758608
+multiclass,Random Forest,Mejor condición de la grilla (media),multiclass_n2000_p20,0.9152249310996737
+multiclass,SVM clásico (control),Mejor condición de la grilla (media),multiclass_n2000_p20,0.8704904523646807
+multiclass,XGBoost,Mejor condición de la grilla (media),multiclass_n2000_p20,0.8994791889394183
