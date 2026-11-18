@@ -5,7 +5,7 @@ COMPOSE := docker compose
 
 .DEFAULT_GOAL := help
 .PHONY: help up down logs certs test test-exp test-backend test-frontend prepare splits clipping pilot grid-smoke \
-        grid grid-detached grid-status grid-summary archive-original-kernel kernel-stages \
+        grid grid-detached grid-status grid-summary archive-original-kernel kernel-stages kernel-step \
         kernel-check imbalance-status reference stats report fmt lint lock env-check
 
 help: ## Muestra esta ayuda
@@ -85,6 +85,13 @@ kernel-stages: ## Grilla extendida: etapa A, regla, etapa B y desbalance (separa
 		echo "Ya hay una corrida en curso (pid $$(cat logs/grid.pid))."; exit 1; fi
 	setsid nohup scripts/kernel_stages.sh > logs/kernel_stages.log 2>&1 < /dev/null &
 	@sleep 1; echo "Cadena lanzada (pid $$(cat logs/grid.pid)). Log: logs/kernel_stages.log"
+
+kernel-step: ## Un paso suelto de la grilla extendida, separado de la sesión (STEP=B o imbalance)
+	@mkdir -p logs
+	@if [ -f logs/grid.pid ] && kill -0 $$(cat logs/grid.pid) 2>/dev/null; then \
+		echo "Ya hay una corrida en curso (pid $$(cat logs/grid.pid))."; exit 1; fi
+	setsid nohup scripts/kernel_step.sh $(STEP) > logs/kernel_step_$(STEP).log 2>&1 < /dev/null &
+	@sleep 1; echo "Paso $(STEP) lanzado (pid $$(cat logs/grid.pid)). Log: logs/kernel_step_$(STEP).log"
 
 kernel-check: ## Regla de frenado de la grilla extendida (STAGE=A o B)
 	$(EXP) kernel-check --stage $(or $(STAGE),A)
