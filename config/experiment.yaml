@@ -104,7 +104,7 @@ execution:
 
 # Task 2.9 — reference run, reported separately and outside the comparison: RF and XGBoost
 # on the full pool with all 68 features (no PCA, no subsample, no CV selection). Fixed
-# hyperparameters (PROPOSAL, pending approval). Multithreaded: its time is not compared.
+# hyperparameters (approved 17/11). Multithreaded: its time is not compared.
 reference:
   n_jobs: 7
   rf: {n_estimators: 100, max_depth: null, min_samples_leaf: 1}
