@@ -53,22 +53,29 @@ def grid_running(root: Path) -> int | None:
     return pid if pid and Path(f"/proc/{pid}").exists() else None
 
 
-def grid_status(cfg: Config) -> dict:
+def grid_status(
+    cfg: Config,
+    conditions=None,
+    repetitions: int | None = None,
+    keys=ALL_MODELS,
+    need_baselines: bool = True,
+) -> dict:
     index_path = cfg.path("processed_dir") / "splits" / "index.json"
     index = json.loads(index_path.read_text())["units"] if index_path.exists() else {}
     pilot = _pilot_per_condition(cfg)
     n_jobs = int(cfg["execution"]["n_jobs"])
     done, failed, pending, inviable, pairs = [], [], [], [], []
-    for cond in expand_grid(cfg):
-        for r in range(n_repetitions(cfg)):
+    conditions = expand_grid(cfg) if conditions is None else conditions
+    repetitions = n_repetitions(cfg) if repetitions is None else repetitions
+    for cond in conditions:
+        for r in range(repetitions):
             uid, udir = unit_id(cond, r), unit_dir(cfg, cond, r)
             if index.get(uid, {}).get("status") == "inviable":
                 inviable.append(uid)
                 continue
             est = estimated_seconds(pilot, cond.task, cond.size)
-            complete = (
-                all(model_complete(cfg, cond, r, k) for k in ALL_MODELS)
-                and (udir / BASELINES).exists()
+            complete = all(model_complete(cfg, cond, r, k) for k in keys) and (
+                not need_baselines or (udir / BASELINES).exists()
             )
             errors = sorted(p.stem for p in (udir / "errors").glob("*.json"))
             if complete:
@@ -124,4 +131,19 @@ def format_status(s: dict, now: datetime | None = None) -> str:
 
 def status_main(cfg: Config) -> int:
     print(format_status(grid_status(cfg)))
+    return 0
+
+
+def imbalance_status_main(cfg: Config) -> int:
+    from risqit_exp.kernel_ext import imbalance_conditions, imbalance_config
+
+    sub = imbalance_config(cfg)
+    s = grid_status(
+        sub,
+        imbalance_conditions(cfg),
+        int(cfg["imbalance_analysis"]["repetitions"]),
+        need_baselines=False,
+    )
+    print("Análisis complementario de desbalance (runs_balanceado/)")
+    print(format_status(s))
     return 0

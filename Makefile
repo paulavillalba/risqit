@@ -5,7 +5,8 @@ COMPOSE := docker compose
 
 .DEFAULT_GOAL := help
 .PHONY: help up down logs certs test test-exp test-backend test-frontend prepare splits clipping pilot grid-smoke \
-        grid grid-detached grid-status grid-summary reference stats report fmt lint lock env-check
+        grid grid-detached grid-status grid-summary archive-original-kernel kernel-stages \
+        kernel-check imbalance-status reference stats report fmt lint lock env-check
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS=":.*## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -74,6 +75,22 @@ grid-detached: ## Lanza la grilla separada de la sesión (sobrevive al cierre de
 
 grid-status: ## Unidades completas / con fallas / pendientes y ETA de la grilla
 	@$(EXP) grid-status
+
+archive-original-kernel: ## Archiva QSVC y SVM de la grilla original (P25)
+	$(EXP) archive-original-kernel
+
+kernel-stages: ## Grilla extendida: etapa A, regla, etapa B y desbalance (separado de la sesión)
+	@mkdir -p logs
+	@if [ -f logs/grid.pid ] && kill -0 $$(cat logs/grid.pid) 2>/dev/null; then \
+		echo "Ya hay una corrida en curso (pid $$(cat logs/grid.pid))."; exit 1; fi
+	setsid nohup scripts/kernel_stages.sh > logs/kernel_stages.log 2>&1 < /dev/null &
+	@sleep 1; echo "Cadena lanzada (pid $$(cat logs/grid.pid)). Log: logs/kernel_stages.log"
+
+kernel-check: ## Regla de frenado de la grilla extendida (STAGE=A o B)
+	$(EXP) kernel-check --stage $(or $(STAGE),A)
+
+imbalance-status: ## Avance del análisis complementario de desbalance
+	@$(EXP) imbalance-status
 
 grid-summary: ## Resumen descriptivo de la grilla (F1 de prueba y tiempos, media ± desvío entre repeticiones)
 	$(EXP) grid-summary

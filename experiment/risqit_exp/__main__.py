@@ -65,13 +65,56 @@ def _pilot_estimate(cfg) -> int:
 def _grid(cfg, smoke: bool) -> int:
     from risqit_exp.config import expand_grid, smoke_conditions
     from risqit_exp.harness import run_grid
+    from risqit_exp.run import ALL_MODELS
 
     if smoke:
         conds, reps = smoke_conditions(cfg), int(cfg["smoke"]["repetitions"])
     else:
         conds, reps = expand_grid(cfg), int(cfg["execution"]["repetitions"])
-    summary = run_grid(cfg, conds, reps)
+    if _ARGS is not None and _ARGS.grid_reps:
+        reps = int(_ARGS.grid_reps)
+    keys = tuple(_ARGS.grid_models) if _ARGS is not None and _ARGS.grid_models else ALL_MODELS
+    summary = run_grid(cfg, conds, reps, keys=keys)
     return 1 if summary["failed"] else 0
+
+
+def _archive_kernel(cfg) -> int:
+    from risqit_exp.kernel_ext import archive_original_kernel
+
+    print(json.dumps(archive_original_kernel(cfg), indent=2, ensure_ascii=False))
+    return 0
+
+
+def _kernel_check(cfg) -> int:
+    from risqit_exp.export import write_json_atomic
+    from risqit_exp.kernel_ext import kernel_check
+
+    stage = (_ARGS.stage if _ARGS is not None and _ARGS.stage else "A").upper()
+    reps = [0] if stage == "A" else list(range(int(cfg["execution"]["repetitions"])))
+    out = kernel_check(cfg, reps, stage)
+    write_json_atomic(cfg.path("runs_dir") / f"kernel_check_{stage}.json", out)
+    print(json.dumps(out, indent=2, ensure_ascii=False))
+    return 0 if out["pasa"] else 3
+
+
+def _imbalance(cfg) -> int:
+    from risqit_exp.harness import run_grid
+    from risqit_exp.kernel_ext import imbalance_conditions, imbalance_config
+
+    sub = imbalance_config(cfg)
+    summary = run_grid(
+        sub,
+        imbalance_conditions(cfg),
+        int(cfg["imbalance_analysis"]["repetitions"]),
+        baselines=False,
+    )
+    return 1 if summary["failed"] else 0
+
+
+def _imbalance_status(cfg) -> int:
+    from risqit_exp.status import imbalance_status_main
+
+    return imbalance_status_main(cfg)
 
 
 def _grid_status(cfg) -> int:
@@ -99,6 +142,10 @@ def _grid_summary(cfg) -> int:
 _ARGS = None
 
 COMMANDS = {
+    "archive-original-kernel": _archive_kernel,
+    "kernel-check": _kernel_check,
+    "imbalance": _imbalance,
+    "imbalance-status": _imbalance_status,
     "grid-summary": _grid_summary,
     "reference": _reference,
     "grid-status": _grid_status,
@@ -130,6 +177,20 @@ def main(argv: list[str] | None = None) -> int:
         choices=["rf", "xgb"],
         help="reference: solo este modelo (repetible)",
     )
+    parser.add_argument(
+        "--models",
+        dest="grid_models",
+        nargs="+",
+        choices=["rf", "xgb", "qsvc", "svm"],
+        help="grid: solo estos modelos",
+    )
+    parser.add_argument(
+        "--repetitions",
+        dest="grid_reps",
+        type=int,
+        help="grid: repeticiones 0..N-1 (las ya hechas se saltean)",
+    )
+    parser.add_argument("--stage", choices=["A", "B", "a", "b"], help="kernel-check: etapa")
     args = parser.parse_args(argv)
     global _ARGS
     _ARGS = args
