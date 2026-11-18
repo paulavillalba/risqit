@@ -879,13 +879,14 @@ def fig_imbalance_weighted(res: Path, out: Path) -> list[str]:
             [c.replace("binary_", "binaria ").replace("multiclass_", "multiclase ") for c in conds],
             fontsize=7,
         )
-        ax.invert_yaxis()
         ax.set_xlabel(f"Ponderado − sin ponderar: {label}")
         _style(ax, "x")
         _comma(ax, "x")
-    axes[0].set_title("Pesos balanceados por clase (5 % de ataque)", fontsize=8.5)
-    axes[1].legend(loc="lower right", fontsize=6.5)
-    fig.tight_layout()
+    axes[0].invert_yaxis()  # shared y: invert once, first condition on top
+    fig.suptitle("Pesos balanceados por clase (5 % de ataque)", fontsize=8.5)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=4, fontsize=7)
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
     return [_save(fig, out / "fig_desbalance_ponderado.png")]
 
 

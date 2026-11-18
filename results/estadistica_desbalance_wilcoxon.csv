@@ -1,0 +1,9 @@
+modelo,metrica,N,ponderado_mejor_en,sin_ponderar_mejor_en,mediana_diferencia,p_exacto,rango_biserial,nota,p_holm
+Random Forest,f1_macro,6,5,1,0.008925450471636209,0.3125,0.5238095238095238,poca potencia (p mínimo 2/2^6),0.625
+Random Forest,recall_ataque,6,6,0,0.05996740901683869,0.03125,1.0,poca potencia (p mínimo 2/2^6),0.125
+XGBoost,f1_macro,6,2,4,-0.004376963536973899,1.0,-0.047619047619047616,poca potencia (p mínimo 2/2^6),1.0
+XGBoost,recall_ataque,6,6,0,0.05062466051059208,0.03125,1.0,poca potencia (p mínimo 2/2^6),0.125
+QSVC (simulado),f1_macro,6,1,5,-0.03720246811836331,0.0625,-0.9047619047619048,poca potencia (p mínimo 2/2^6),0.25
+QSVC (simulado),recall_ataque,6,2,4,-0.03601303639326454,0.5625,-0.3333333333333333,poca potencia (p mínimo 2/2^6),1.0
+SVM clásico (control),f1_macro,6,1,5,-0.023759149923667032,0.0625,-0.9047619047619048,poca potencia (p mínimo 2/2^6),0.25
+SVM clásico (control),recall_ataque,6,3,3,0.00021727322107549258,1.0,-0.047619047619047616,poca potencia (p mínimo 2/2^6),1.0

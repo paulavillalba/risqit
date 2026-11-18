@@ -1,6 +1,6 @@
 # Resultados del incremento 3 — Comparación principal (grilla extendida de kernel)
 
-**Fecha:** 18/11/2026 · **Estado:** comparación principal completa (140/140 unidades, 0 fallas). Análisis complementario de desbalance: **pendiente** (se agrega en la sección 9 después de este push).
+**Fecha:** 18/11/2026 · **Estado:** comparación principal completa (140/140 unidades, 0 fallas). Análisis complementario de desbalance: **completo** (30/30 unidades, 0 fallas; sección 9).
 
 Todas las cifras salen de `runs/` y de los CSV de `results/` generados por `make grid-summary`, `make stats` y `make report`. Las tablas de este documento se generaron por código a partir de esos CSV (no se transcribieron a mano). Solo métricas de **prueba**; la CV no entra en ninguna inferencia.
 
@@ -15,6 +15,7 @@ Todas las cifras salen de `runs/` y de los CSV de `results/` generados por `make
 - **¿Es por ser cuántico?** No parece. Comparamos también contra un "primo" clásico del método cuántico (una SVM clásica, que trabaja de la misma manera pero sin la parte cuántica). El cuántico quedó **prácticamente empatado** con ese primo: en la tarea de 2 clases la SVM clásica fue apenas mejor (menos de 1 punto sobre 100), y en la tarea de 7 clases no hubo diferencia demostrable. Es decir: lo que pierde el cuántico frente a los árboles de decisión lo pierde por ser un "método de kernel", no por ser cuántico.
 - **¿Y el costo?** Enorme. Entrenar el clasificador cuántico simulado se llevó el **97 %** del tiempo de cómputo de todo el experimento, y clasificar un solo flujo de red le cuesta unos **14 milisegundos**, contra **0,002 a 0,025 ms** de los otros tres modelos: más de mil veces más lento que Random Forest y XGBoost.
 - **Cuándo se nota más la desventaja:** en la tarea de 2 clases, cuando hay **pocos ataques** en los datos de entrenamiento (5 % de ataques); con mitad y mitad, la brecha se achica bastante. En la tarea de 7 clases pasa lo contrario, pero con muy pocos puntos para afirmarlo.
+- **¿Y si se le avisa al modelo que los ataques son pocos?** Se probó dando más peso a los ataques al entrenar. A Random Forest y XGBoost eso los ayudó a encontrar más ataques; al clasificador cuántico y a su primo clásico, en general, los empeoró. La conclusión no cambia (sección 9).
 - **Con todos los datos disponibles** (2,2 millones de flujos), los métodos clásicos llegan a 0,99 sobre 1 en la tarea de 2 clases; el experimento usa como mucho 4.000 flujos porque el método cuántico simulado no puede con más.
 - **Honestidad del procedimiento:** antes de comparar se revisó que la búsqueda de ajustes de los métodos cuánticos y de su primo clásico fuera justa, y se amplió. Aun ampliada, uno de los ajustes (C) quedó muchas veces en el valor máximo permitido; se decidió de antemano no seguir ampliando y se declara como limitación (sección 2).
 
@@ -29,7 +30,7 @@ Todas las cifras salen de `runs/` y de los CSV de `results/` generados por `make
 
 - **0 fallas**, 0 inviables. Estado final de `make grid-status`: 140/140.
 - **Decisión sobre la etapa A (18/11):** opción 1, seguir con C ≤ 1000 e informar el borde de C como limitación. La cadena original (`kernel_stages.sh`) habría vuelto a frenar en la regla de A, así que la etapa B se lanzó con un paso suelto nuevo (`make kernel-step STEP=B`, `scripts/kernel_step.sh`). El análisis de desbalance se lanza aparte, después de este push (pedido del 18/11).
-- **Suite completa:** 148 pruebas del módulo experimental, 5 del servicio y 1 del frontend, todas verdes. Incluye 10 pruebas nuevas de estadística con resultado conocido sobre datos **sintéticos** y una prueba de punta a punta de `stats` + `report` sobre la grilla sintética.
+- **Suite completa:** 148 pruebas del módulo experimental, 5 del servicio y 1 del frontend, todas verdes. Incluye 11 pruebas nuevas de estadística con resultado conocido sobre datos **sintéticos** y una prueba de punta a punta de `stats` + `report` sobre la grilla sintética.
 
 ## 2. Regla de frenado después de la etapa B (limitación)
 
@@ -473,7 +474,7 @@ Figura: `fig_grilla_extendida.png`. La extensión ayuda a los dos modelos de ker
 
 ## 8. Archivos
 
-- **Estadística (`make stats`):** `results/estadistica_{friedman, nemenyi, wilcoxon, bayes, tost, mcnemar, mcnemar_recuento, bootstrap_f1, bootstrap_f1_recuento, interaccion_anova, interaccion_correlaciones}.csv`.
+- **Estadística (`make stats`):** `results/estadistica_{friedman, nemenyi, wilcoxon, bayes, tost, mcnemar, mcnemar_recuento, bootstrap_f1, bootstrap_f1_recuento, interaccion_anova, interaccion_correlaciones, desbalance_pares, desbalance_wilcoxon}.csv`.
 - **Informe (`make report`):** `results/tabla_7_2_desempeno.csv`, `inviables.csv` (vacío: 0 inviables) y cada figura `fig_*.png` con su `fig_*.csv` del mismo nombre. 300 dpi, etiquetas en español, coma decimal en las figuras (los CSV conservan el punto, como el resto de `results/`).
 - **Presentación:** `results/figuras_presentacion/p1_desempeno_general.png`, `p2_volumen.png`, `p3_desbalance.png`, `p4_costo.png`, `p5_equivalencia.png` (16:9, letra grande).
 - **Resumen descriptivo:** `results/resumen_grilla_f1.csv` y `results/resumen_grilla_tiempos.csv` (regenerados con la grilla extendida).
@@ -481,9 +482,78 @@ Figura: `fig_grilla_extendida.png`. La extensión ayuda a los dos modelos de ker
 
 ## 9. Análisis complementario de desbalance
 
-**Pendiente.** Se lanza después de este push (`make kernel-step STEP=imbalance`, estimación ≈ 1,0–1,2 h). Esta sección se completa cuando termine.
+**Qué corrió:** `make kernel-step STEP=imbalance`, 18/11 11:11 → 12:23 (**1 h 12 min**, 7 procesos), 30/30 unidades (6 condiciones × 5 repeticiones, cada unidad con los 4 modelos), **0 fallas**, 0 inviables. Resultados en `runs_balanceado/` (no versionado, sin artefactos ni líneas de base). La estimación del plan era ≈ 1,0–1,3 h con la grilla original y ≈ 1,8–2 h con la extendida; tardó menos.
+
+**Diseño (punto 7 de `3-plan.md`):** `class_weight="balanced"` en Random Forest, SVM clásico (control) y el SVC del QSVC (simulado); `sample_weight` balanceado en XGBoost, también en el early stopping. Mismas submuestras, pliegues y grilla de hiperparámetros (extendida para QSVC y SVM) que la comparación principal; los hiperparámetros se vuelven a elegir por CV con los pesos. La comparación es **pareada** (misma condición y repetición) contra la grilla principal sin ponderar. Condiciones: las cinco binarias con 5 % de ataque y la multiclase n = 2000 con 5 %.
+
+**Suite después de este análisis:** 149 pruebas del módulo experimental en verde (se agregó la prueba sintética del Wilcoxon de desbalance).
+
+**Aviso de scikit-learn:** el log trae el `UserWarning` de Random Forest sobre `class_weight="balanced"` con `warm_start`. No afecta los resultados: `warm_start` solo se usa para medir la convergencia, agregando árboles sobre el **mismo** pliegue (`rf.py`, línea 85), así que los pesos calculados para ese pliegue no cambian. El ajuste final (línea 117) no usa `warm_start`.
+
+### 9.1 Ponderado vs. sin ponderar, por condición (media ± desvío entre las 5 repeticiones)
+
+Diferencia = ponderado − sin ponderar (positiva: los pesos ayudan). En la multiclase, "recall de ataque" es el promedio del recall de las 6 familias de ataque.
+
+| Tarea | Condición | Modelo | F1 macro sin ponderar | F1 macro ponderado | Diferencia (media ± desvío) | Recall de ataque sin ponderar | Recall de ataque ponderado | Diferencia (media ± desvío) |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| Binaria | binary_n0250_p05 | Random Forest | 0,8457 | 0,8490 | +0,0033 ± 0,0102 | 0,5992 | 0,6515 | +0,0523 ± 0,0109 |
+| Binaria | binary_n0250_p05 | XGBoost | 0,7403 | 0,8145 | +0,0742 ± 0,1151 | 0,4130 | 0,6506 | +0,2376 ± 0,2920 |
+| Binaria | binary_n0250_p05 | QSVC (simulado) | 0,6822 | 0,6514 | −0,0308 ± 0,0668 | 0,3056 | 0,2760 | −0,0295 ± 0,1123 |
+| Binaria | binary_n0250_p05 | SVM clásico (control) | 0,8015 | 0,7333 | −0,0682 ± 0,1301 | 0,5231 | 0,4837 | −0,0394 ± 0,2698 |
+| Binaria | binary_n0500_p05 | Random Forest | 0,8362 | 0,8590 | +0,0228 ± 0,0465 | 0,5891 | 0,6909 | +0,1018 ± 0,1100 |
+| Binaria | binary_n0500_p05 | XGBoost | 0,8199 | 0,8439 | +0,0240 ± 0,0849 | 0,5649 | 0,7537 | +0,1888 ± 0,1433 |
+| Binaria | binary_n0500_p05 | QSVC (simulado) | 0,7179 | 0,6743 | −0,0436 ± 0,0400 | 0,3761 | 0,3336 | −0,0425 ± 0,0543 |
+| Binaria | binary_n0500_p05 | SVM clásico (control) | 0,7120 | 0,6868 | −0,0252 ± 0,0589 | 0,3614 | 0,3660 | +0,0046 ± 0,1065 |
+| Binaria | binary_n1000_p05 | Random Forest | 0,9025 | 0,9200 | +0,0176 ± 0,0131 | 0,7368 | 0,8045 | +0,0677 ± 0,0366 |
+| Binaria | binary_n1000_p05 | XGBoost | 0,9009 | 0,8966 | −0,0044 ± 0,0193 | 0,7392 | 0,7978 | +0,0587 ± 0,0190 |
+| Binaria | binary_n1000_p05 | QSVC (simulado) | 0,8025 | 0,7728 | −0,0297 ± 0,0391 | 0,5315 | 0,4835 | −0,0479 ± 0,0875 |
+| Binaria | binary_n1000_p05 | SVM clásico (control) | 0,8044 | 0,7913 | −0,0130 ± 0,0540 | 0,5288 | 0,5247 | −0,0041 ± 0,1236 |
+| Binaria | binary_n2000_p05 | Random Forest | 0,9327 | 0,9424 | +0,0097 ± 0,0097 | 0,8121 | 0,8626 | +0,0505 ± 0,0234 |
+| Binaria | binary_n2000_p05 | XGBoost | 0,9378 | 0,9239 | −0,0139 ± 0,0063 | 0,8303 | 0,8729 | +0,0426 ± 0,0185 |
+| Binaria | binary_n2000_p05 | QSVC (simulado) | 0,8500 | 0,8062 | −0,0438 ± 0,0427 | 0,6369 | 0,5714 | −0,0655 ± 0,0905 |
+| Binaria | binary_n2000_p05 | SVM clásico (control) | 0,8645 | 0,8401 | −0,0244 ± 0,0429 | 0,6578 | 0,6393 | −0,0185 ± 0,0941 |
+| Binaria | binary_n4000_p05 | Random Forest | 0,9470 | 0,9552 | +0,0082 ± 0,0075 | 0,8518 | 0,8883 | +0,0365 ± 0,0194 |
+| Binaria | binary_n4000_p05 | XGBoost | 0,9516 | 0,9472 | −0,0044 ± 0,0045 | 0,8669 | 0,9051 | +0,0381 ± 0,0155 |
+| Binaria | binary_n4000_p05 | QSVC (simulado) | 0,8848 | 0,9022 | +0,0174 ± 0,0282 | 0,7127 | 0,7911 | +0,0784 ± 0,0629 |
+| Binaria | binary_n4000_p05 | SVM clásico (control) | 0,8925 | 0,8936 | +0,0012 ± 0,0314 | 0,7221 | 0,7510 | +0,0289 ± 0,0816 |
+| Multiclase | multiclass_n2000_p05 | Random Forest | 0,8366 | 0,8168 | −0,0197 ± 0,0104 | 0,7560 | 0,8237 | +0,0677 ± 0,0417 |
+| Multiclase | multiclass_n2000_p05 | XGBoost | 0,8206 | 0,7797 | −0,0408 ± 0,0304 | 0,7325 | 0,7744 | +0,0419 ± 0,0254 |
+| Multiclase | multiclass_n2000_p05 | QSVC (simulado) | 0,8031 | 0,7575 | −0,0456 ± 0,0237 | 0,7590 | 0,7772 | +0,0182 ± 0,0255 |
+| Multiclase | multiclass_n2000_p05 | SVM clásico (control) | 0,7967 | 0,7736 | −0,0231 ± 0,0398 | 0,7491 | 0,7662 | +0,0171 ± 0,0751 |
+
+### 9.2 Wilcoxon exacto por modelo (N = 6 condiciones, poca potencia)
+
+Cada condición entra con la media de sus 5 repeticiones; se juntan las 6 condiciones de las dos tareas, como fijaba el plan. **Con N = 6, el p exacto mínimo posible es 2/2⁶ ≈ 0,031**, y con Holm sobre los 4 modelos (por métrica) el mínimo sube a 0,125. Ninguna prueba puede salir significativa después de Holm, así que esta tabla se lee como **dirección y consistencia**, no como confirmación.
+
+| Modelo | Métrica | N | Ponderado mejor en | Sin ponderar mejor en | Mediana de la diferencia | p exacto | p Holm | Rango-biserial |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Random Forest | F1 macro | 6 | 5 | 1 | 0,0089 | 0,3125 | 0,6250 | 0,524 |
+| Random Forest | Recall de ataque | 6 | 6 | 0 | 0,0600 | 0,0312 | 0,1250 | 1,000 |
+| XGBoost | F1 macro | 6 | 2 | 4 | −0,0044 | 1,0000 | 1,0000 | −0,048 |
+| XGBoost | Recall de ataque | 6 | 6 | 0 | 0,0506 | 0,0312 | 0,1250 | 1,000 |
+| QSVC (simulado) | F1 macro | 6 | 1 | 5 | −0,0372 | 0,0625 | 0,2500 | −0,905 |
+| QSVC (simulado) | Recall de ataque | 6 | 2 | 4 | −0,0360 | 0,5625 | 1,0000 | −0,333 |
+| SVM clásico (control) | F1 macro | 6 | 1 | 5 | −0,0238 | 0,0625 | 0,2500 | −0,905 |
+| SVM clásico (control) | Recall de ataque | 6 | 3 | 3 | 0,0002 | 1,0000 | 1,0000 | −0,048 |
+
+### 9.3 Recall por familia en la binaria (diferencia media ponderado − sin ponderar, 5 condiciones × 5 repeticiones)
+
+| Modelo | DoS | DDoS | PortScan | FuerzaBruta | Web | Botnet |
+|---|---:|---:|---:|---:|---:|---:|
+| Random Forest | +0,031 | +0,087 | +0,124 | +0,065 | +0,093 | +0,089 |
+| XGBoost | +0,105 | +0,121 | +0,157 | +0,092 | +0,142 | +0,082 |
+| QSVC (simulado) | −0,092 | +0,016 | −0,008 | +0,089 | +0,181 | +0,050 |
+| SVM clásico (control) | −0,076 | +0,003 | +0,044 | +0,097 | +0,308 | +0,091 |
+
+### 9.4 Lectura
+
+- **Random Forest y XGBoost:** los pesos suben el recall de ataque en **las 6 condiciones** (mediana +0,06 y +0,05; p exacto 0,031, el mínimo posible; Holm 0,125) y en las 6 familias. El F1 macro casi no cambia: Random Forest sube un poco (mediana +0,009), XGBoost queda mixto (2 a favor, 4 en contra). Es lo esperado: los pesos cambian precisión por recall.
+- **QSVC (simulado) y SVM clásico (control):** los pesos **empeoran** el F1 macro en 5 de 6 condiciones (medianas −0,037 y −0,024; p 0,0625) y no mejoran el recall de ataque de forma consistente. La excepción es n = 4000, donde el QSVC mejora (+0,017 en F1, +0,078 en recall). En la binaria, los dos métodos de kernel pierden recall en DoS (−0,09 y −0,08) y ganan en Web (+0,18 y +0,31): los pesos redistribuyen entre familias en vez de subir el recall en todas.
+- **Hipótesis, no verificada:** con `class_weight="balanced"`, el SVC multiplica C por el peso de la clase (≈ 10 para el ataque al 5 %). Como C ya queda muchas veces en 1000 (sección 2), la clase minoritaria queda cerca de margen duro, lo que puede sobreajustar. Comprobarlo requeriría mirar los hiperparámetros elegidos con pesos; no se hizo.
+- **Multiclase (n = 2000, 5 %):** los pesos bajan el F1 macro de los 4 modelos (entre −0,020 y −0,046) y suben el recall medio de ataque (entre +0,017 y +0,068).
+- **¿Cambia la conclusión principal?** No. Con pesos, el QSVC sigue por debajo de Random Forest y de XGBoost en **las 6 condiciones** (F1 macro ponderado de la tabla 9.1), y como los pesos ayudan a los árboles y perjudican a los métodos de kernel, la brecha a 5 % de ataque **se agranda en 5 de 6 condiciones** (todas menos binaria n = 4000), tanto frente a Random Forest como frente a XGBoost. La desventaja del QSVC con pocos ataques (sección 5) no se explica por no haber ponderado las clases.
+- **Figura:** `results/fig_desbalance_ponderado.png` (+ `.csv`). Pruebas: `results/estadistica_desbalance_pares.csv` (120 pares unidad × modelo) y `results/estadistica_desbalance_wilcoxon.csv`.
 
 ## 10. Pendiente para cerrar el incremento 3
 
-- Completar la sección 9.
 - Punto de control de cierre `docs/checkpoints/3-cierre-incremento.md` y confirmación para pasar al incremento 4.

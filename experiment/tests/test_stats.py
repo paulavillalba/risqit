@@ -110,3 +110,26 @@ def test_spearman_exact_small_n():
     assert rho == -1.0 and p == pytest.approx(2 / 24)
     rho, p = st.spearman_exact(np.arange(20), np.arange(20) ** 2)
     assert rho == 1.0 and p < 1e-6
+
+
+def test_imbalance_wilcoxon_pools_the_six_conditions_per_model():
+    rows = []
+    for i, cond in enumerate(["b1", "b2", "b3", "b4", "b5", "m1"]):
+        for key in st.MODELS:
+            for r in range(2):
+                gain = 0.01 * (i + 1) if key == "rf" else 0.0
+                rows.append(
+                    {
+                        "clave": key,
+                        "condicion": cond,
+                        "repeticion": r,
+                        "dif_f1_macro": gain,
+                        "dif_recall_ataque": gain,
+                    }
+                )
+    out = st.imbalance_wilcoxon(pd.DataFrame(rows))
+    rf = out[(out["modelo"] == "Random Forest") & (out["metrica"] == "f1_macro")].iloc[0]
+    assert rf["N"] == 6 and rf["p_exacto"] == pytest.approx(2 / 2**6)
+    assert rf["ponderado_mejor_en"] == 6
+    xgb = out[(out["modelo"] == "XGBoost") & (out["metrica"] == "f1_macro")].iloc[0]
+    assert xgb["p_exacto"] == 1.0

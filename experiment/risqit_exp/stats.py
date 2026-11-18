@@ -646,26 +646,31 @@ def imbalance_tests(cfg: Config, main: pd.DataFrame) -> pd.DataFrame | None:
 
 
 def imbalance_wilcoxon(merged: pd.DataFrame) -> pd.DataFrame:
+    """Exact Wilcoxon per model over the 6 conditions of the imbalance analysis (both
+    tasks pooled, as fixed in the plan: minimum p = 2/2^6), on the condition means of the
+    weighted - unweighted difference. Holm across the 4 models, per metric. In the
+    multiclass condition, "recall_ataque" is the mean recall of the 6 attack families."""
     rows = []
-    for (task, key), g in merged.groupby(["tarea", "clave"], sort=False):
+    for key, g in merged.groupby("clave", sort=False):
         for m in ("f1_macro", "recall_ataque"):
             d = g.groupby("condicion")[f"dif_{m}"].mean().to_numpy()
             w = wilcoxon_exact(d)
             rows.append(
                 {
-                    "tarea": task,
                     "modelo": DISPLAY[key],
                     "metrica": m,
                     "N": len(d),
+                    "ponderado_mejor_en": int((d > 0).sum()),
+                    "sin_ponderar_mejor_en": int((d < 0).sum()),
                     "mediana_diferencia": float(np.median(d)),
                     "p_exacto": w["p"],
                     "rango_biserial": rank_biserial(d),
-                    "nota": "poca potencia (p mínimo 2/2^N)",
+                    "nota": f"poca potencia (p mínimo 2/2^{len(d)})",
                 }
             )
     out = pd.DataFrame(rows)
     if len(out):
-        out["p_holm"] = out.groupby(["tarea", "metrica"])["p_exacto"].transform(holm)
+        out["p_holm"] = out.groupby("metrica")["p_exacto"].transform(holm)
     return out
 
 
