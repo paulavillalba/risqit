@@ -66,7 +66,7 @@ Salieron de revisar los 8 CSV de `data/raw/` y la especificación. **Todas aprob
 | 1.7 Pipeline común (`StandardScaler → PCA(8) → MinMaxScaler(0, π)`, con recorte P17 y `make clipping`) | Test sin filtración: ajustado solo con el train del pliegue (estadísticos ≠ los de train+val; rango [0, π] en train) |
 | **Cierre** | Suite verde; `make prepare` real ejecutado; muestro `depuracion.csv` y los conteos por familia (cifras **de los datos**, no de modelos) |
 
-## Incremento 2 — Modelos y arnés (RF-EXP-02, RF-EXP-03) ◐ (2.1–2.8 hechas hasta `grid-smoke`; faltan `make grid` aprobado, 2.9 y 2.10)
+## Incremento 2 — Modelos y arnés (RF-EXP-02, RF-EXP-03) ◐ (2.1–2.10 hechas; grilla completa 140/140 el 17/11; cierre pendiente de aprobación: `docs/checkpoints/2-cierre-incremento.md`)
 
 Dos puntos de control con pausa: **piloto de escala** (después de 2.3) y **resultados de `grid-smoke`** (2.8). `make grid` no se lanza sin aprobación.
 
@@ -83,7 +83,7 @@ Dos puntos de control con pausa: **piloto de escala** (después de 2.3) y **resu
 | 2.6 Export: `artifacts/<version_id>/{model.joblib, manifest.json, test_predictions.parquet}` con huellas, versiones y **% recortado por pliegue de validación y prueba (P17)** | Tests: manifiesto completo (todas las claves); la huella cambia si se altera el joblib |
 | 2.7 Importancia por permutación (RF y XGB, atributos originales a través del pipeline) | Test sintético: media y desvío por atributo en el manifiesto |
 | 2.8 `make grid-smoke` (250/0,50, ambas tareas, **2 repeticiones**) y `make grid` (28 condiciones × 5 repeticiones) | `grid-smoke` real en pocos minutos. **Pausa:** por tarea y modelo (incluidos el control y las líneas de base): métricas de CV (media ± desvío), métricas de prueba (F1 macro, accuracy, recall por clase y por familia en la binaria), hiperparámetros elegidos, tiempos, convergencia, flags y % recortado. **`make grid` solo con aprobación** |
-| 2.9 Script de referencia (RF + XGB, pool completo, todos los atributos), informado aparte — **código listo; se corre al terminar la grilla** | Corre sobre los datos reales; su salida queda separada de la comparación |
+| 2.9 Script de referencia (RF + XGB, pool completo, todos los atributos), informado aparte — **corrida el 17/11** (`results/referencia_pool_completo.csv`) | Corre sobre los datos reales; su salida queda separada de la comparación |
 | 2.10 `experiment/colab_runner.ipynb` (instala versiones fijadas e importa el paquete) — **listo** | El notebook no duplica código; instrucciones en el README |
 
 ## Incremento 3 — Estadística y exportación (capítulo 7)
