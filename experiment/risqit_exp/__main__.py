@@ -81,9 +81,10 @@ def _grid_status(cfg) -> int:
 
 
 def _reference(cfg) -> int:
-    from risqit_exp.reference import run_reference
+    from risqit_exp.reference import MODELS, TASKS, run_reference
 
-    print(run_reference(cfg).to_string(index=False))
+    tasks, models = _ARGS.ref_task or TASKS, _ARGS.ref_model or MODELS
+    print(run_reference(cfg, tasks=tuple(tasks), models=tuple(models)).to_string(index=False))
     return 0
 
 
@@ -94,6 +95,8 @@ def _grid_summary(cfg) -> int:
     print(f"{len(f1)} filas de F1 y {len(times)} filas de tiempos en {cfg.path('results_dir')}")
     return 0
 
+
+_ARGS = None
 
 COMMANDS = {
     "grid-summary": _grid_summary,
@@ -113,7 +116,23 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="risqit_exp", description="Módulo experimental de RisQit")
     parser.add_argument("command", choices=sorted([*COMMANDS, *PENDING]))
     parser.add_argument("--config", default="config/experiment.yaml")
+    parser.add_argument(
+        "--task",
+        dest="ref_task",
+        action="append",
+        choices=["binary", "multiclass"],
+        help="reference: solo esta tarea (repetible)",
+    )
+    parser.add_argument(
+        "--model",
+        dest="ref_model",
+        action="append",
+        choices=["rf", "xgb"],
+        help="reference: solo este modelo (repetible)",
+    )
     args = parser.parse_args(argv)
+    global _ARGS
+    _ARGS = args
     if args.command in PENDING:
         print(
             f"'{args.command}' todavía no está implementado (incremento {PENDING[args.command]}).",
@@ -122,7 +141,15 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     from risqit_exp.runtime import limit_threads
 
-    limit_threads(int(load_config(args.config)["execution"]["threads_per_model"]))
+    raw = load_config(args.config)
+    # The grid trains every model single-threaded (P10). The reference is multithreaded by
+    # design: XGBoost uses OpenMP, which the single-thread cap would silently override.
+    threads = (
+        raw["reference"]["n_jobs"]
+        if args.command == "reference"
+        else raw["execution"]["threads_per_model"]
+    )
+    limit_threads(int(threads))
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     cfg = load_config(args.config)
     return COMMANDS[args.command](cfg)
