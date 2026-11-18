@@ -184,3 +184,37 @@ def test_binary_margin_is_oriented_towards_attack():
     score, attack = margin_scores(decision, ["Ataque", "Benigno"], ["Benigno", "Ataque"])
     np.testing.assert_array_equal(score, [2.0, 1.5])
     np.testing.assert_array_equal(attack, [-2.0, 1.5])
+
+
+def test_qsvc_search_computes_each_kernel_once_per_fold_and_bandwidth(monkeypatch):
+    """The kernel is computed once per (fold, bandwidth) and the SAME matrix serves every C;
+    each matrix is bit-identical to one computed independently."""
+    cfg = small_config(pca_components=2, qsvc={"bandwidth": [0.5, 1.0], "C": [1, 10, 100]})
+    folds, _, _ = synthetic_folds(cfg, n_per_class=10)
+    calls, fits = [], []
+    real_kernel, real_fit = qsvc.kernel_matrix, qsvc.fit_svc
+
+    def counting_kernel(kernel, x, y=None):
+        calls.append(1)
+        return real_kernel(kernel, x, y)
+
+    def recording_fit(k, y, max_iter, **params):
+        fits.append((k, params["C"]))
+        return real_fit(k, y, max_iter, **params)
+
+    monkeypatch.setattr(qsvc, "kernel_matrix", counting_kernel)
+    monkeypatch.setattr(qsvc, "fit_svc", recording_fit)
+    qsvc.search(folds, ["Benigno", "Ataque"], cfg)
+
+    n_bw, n_c = 2, 3
+    assert len(calls) == 2 * n_bw * len(folds)  # train + validation kernel, never per C
+    assert len(fits) == n_bw * len(folds) * n_c
+    kernel, _ = qsvc.make_kernel(qsvc.feature_map_config(2, cfg))
+    for g in range(n_bw * len(folds)):
+        group = fits[g * n_c : (g + 1) * n_c]
+        assert [c for _, c in group] == [1.0, 10.0, 100.0]
+        assert all(k is group[0][0] for k, _ in group)  # same object reused for every C
+        bw = [0.5, 1.0][g // len(folds)]
+        fold = folds[g % len(folds)]
+        fresh, _ = real_kernel(kernel, fold.z_train * bw)
+        assert np.array_equal(group[0][0], fresh)  # bit-identical
