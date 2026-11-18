@@ -213,3 +213,26 @@ def test_grid_definition_does_not_change_version_ids(grid):
     assert config_sha256(cfg) == config_sha256(base)
     cfg.raw["models"]["qsvc"]["C"] = [1, 100]  # this one does change training
     assert config_sha256(cfg) != config_sha256(base)
+
+
+def test_grid_summary_aggregates_repetitions_and_names_every_row(grid):
+    import copy
+
+    from risqit_exp.config import config_from_dict
+    from risqit_exp.summary import grid_summary
+
+    base, _ = grid
+    cfg = config_from_dict(copy.deepcopy(base.raw), base.root)
+    cfg.raw["tasks"]["binary"] |= {"sizes": [60], "attack_proportions": [0.5]}
+    cfg.raw["tasks"]["multiclass"]["volume_axis"] |= {"sizes": [120]}
+    cfg.raw["tasks"]["multiclass"]["imbalance_axis"] |= {"size": 120, "attack_proportions": [0.5]}
+    cfg.raw["execution"]["repetitions"] = REPS
+    f1, times = grid_summary(cfg)
+    assert len(f1) == 2 * 6 and len(times) == 2 * 4  # 4 models + 2 dummies; dummies untimed
+    assert f1["modelo"].notna().all() and (f1["repeticiones"] == REPS).all()
+    assert {"SVM clásico (control)", "Dummy (stratified)"} <= set(f1["modelo"])
+    rf = _record(cfg, CONDS[0], 0, "rf")["test"]["metrics"]["f1_macro"]
+    rf1 = _record(cfg, CONDS[0], 1, "rf")["test"]["metrics"]["f1_macro"]
+    row = f1[(f1["condicion"] == CONDS[0].id) & (f1["modelo"] == "Random Forest")].iloc[0]
+    assert row["f1_macro_mean"] == pytest.approx((rf + rf1) / 2)
+    assert (cfg.path("results_dir") / "resumen_grilla_f1.csv").exists()

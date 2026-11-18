@@ -87,7 +87,16 @@ def _reference(cfg) -> int:
     return 0
 
 
+def _grid_summary(cfg) -> int:
+    from risqit_exp.summary import grid_summary
+
+    f1, times = grid_summary(cfg)
+    print(f"{len(f1)} filas de F1 y {len(times)} filas de tiempos en {cfg.path('results_dir')}")
+    return 0
+
+
 COMMANDS = {
+    "grid-summary": _grid_summary,
     "reference": _reference,
     "grid-status": _grid_status,
     "grid-smoke": lambda cfg: _grid(cfg, smoke=True),

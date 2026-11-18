@@ -5,7 +5,7 @@ COMPOSE := docker compose
 
 .DEFAULT_GOAL := help
 .PHONY: help up down logs certs test test-exp test-backend test-frontend prepare splits clipping pilot grid-smoke \
-        grid grid-detached grid-status reference stats report fmt lint lock env-check
+        grid grid-detached grid-status grid-summary reference stats report fmt lint lock env-check
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS=":.*## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -74,6 +74,9 @@ grid-detached: ## Lanza la grilla separada de la sesión (sobrevive al cierre de
 
 grid-status: ## Unidades completas / con fallas / pendientes y ETA de la grilla
 	@$(EXP) grid-status
+
+grid-summary: ## Resumen descriptivo de la grilla (F1 de prueba y tiempos, media ± desvío entre repeticiones)
+	$(EXP) grid-summary
 
 reference: ## Referencia: RF y XGB con el pool completo y todos los atributos (fuera de la comparación)
 	$(EXP) reference
