@@ -236,3 +236,33 @@ def test_grid_summary_aggregates_repetitions_and_names_every_row(grid):
     row = f1[(f1["condicion"] == CONDS[0].id) & (f1["modelo"] == "Random Forest")].iloc[0]
     assert row["f1_macro_mean"] == pytest.approx((rf + rf1) / 2)
     assert (cfg.path("results_dir") / "resumen_grilla_f1.csv").exists()
+
+
+def test_stats_and_report_run_end_to_end_on_the_synthetic_grid(grid):
+    """Smoke test of `stats` and `report` over the harness output (synthetic numbers)."""
+    import copy
+
+    from risqit_exp.config import config_from_dict
+    from risqit_exp.report import run_report
+    from risqit_exp.stats import run_stats
+
+    base, _ = grid
+    cfg = config_from_dict(copy.deepcopy(base.raw), base.root)
+    cfg.raw["tasks"]["binary"] |= {"sizes": [60], "attack_proportions": [0.5]}
+    cfg.raw["tasks"]["multiclass"]["volume_axis"] |= {"sizes": [120]}
+    cfg.raw["tasks"]["multiclass"]["imbalance_axis"] |= {"size": 120, "attack_proportions": [0.5]}
+    cfg.raw["execution"]["repetitions"] = REPS
+    out = run_stats(cfg, bootstrap_b=99, n_jobs=1)
+    res = cfg.path("results_dir")
+    boot = pd.read_csv(res / "estadistica_bootstrap_f1.csv")
+    assert len(boot) == 2 * REPS * 3 and boot["modelo_a"].eq("QSVC (simulado)").all()
+    assert boot["modelo_b"].notna().all() and boot["p_holm"].between(0, 1).all()
+    wil = pd.read_csv(res / "estadistica_wilcoxon.csv")
+    assert set(wil["modelo_b"]) == {"Random Forest", "XGBoost", "SVM clásico (control)"}
+    assert "estadistica_mcnemar_recuento.csv" in out["tablas"]
+    rep = run_report(cfg)
+    for name in rep["resultados"]:
+        assert (res / name).stat().st_size > 0
+    assert (res / "figuras_presentacion" / "p1_desempeno_general.png").exists()
+    perf = pd.read_csv(res / "tabla_7_2_desempeno.csv")
+    assert perf["modelo"].notna().all() and "Dummy (stratified)" in set(perf["modelo"])

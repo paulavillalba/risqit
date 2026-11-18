@@ -1,6 +1,6 @@
-from risqit_exp.__main__ import main
+from risqit_exp.__main__ import COMMANDS, PENDING
 
 
-def test_unimplemented_command_reports_increment(capsys):
-    assert main(["stats"]) == 2
-    assert "incremento 3" in capsys.readouterr().err
+def test_every_command_of_the_spec_is_implemented():
+    assert not PENDING
+    assert {"stats", "report", "grid", "prepare", "grid-smoke"} <= set(COMMANDS)

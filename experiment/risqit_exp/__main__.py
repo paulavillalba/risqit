@@ -8,10 +8,7 @@ import sys
 from risqit_exp.config import load_config
 
 # Commands not implemented yet -> increment in which they arrive (docs/PLAN.md).
-PENDING = {
-    "stats": 3,
-    "report": 3,
-}
+PENDING: dict[str, int] = {}
 
 
 def _prepare(cfg) -> int:
@@ -139,9 +136,25 @@ def _grid_summary(cfg) -> int:
     return 0
 
 
+def _stats(cfg) -> int:
+    from risqit_exp.stats import run_stats
+
+    print(json.dumps(run_stats(cfg), indent=2, ensure_ascii=False))
+    return 0
+
+
+def _report(cfg) -> int:
+    from risqit_exp.report import run_report
+
+    print(json.dumps(run_report(cfg), indent=2, ensure_ascii=False))
+    return 0
+
+
 _ARGS = None
 
 COMMANDS = {
+    "stats": _stats,
+    "report": _report,
     "archive-original-kernel": _archive_kernel,
     "kernel-check": _kernel_check,
     "imbalance": _imbalance,
