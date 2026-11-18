@@ -1,13 +1,13 @@
 # Punto de control — cierre del incremento 2 (grilla completa y referencia)
 
-**Fecha:** 17/11/2026 · **Estado:** pendiente de aprobación.
+**Fecha:** 17/11/2026 · **Estado:** aprobado el 17/11/2026, con un cambio: el tope de rondas de XGBoost en la referencia pasa de 500 a 1.000 (ver «Actualización posterior a la aprobación»).
 
 ## Qué se corrió
 
 - **Grilla:** 28 condiciones (20 binarias, 8 multiclase) × 5 repeticiones = **140 unidades**, cada una con RF, XGBoost, QSVC (simulado), SVM clásico (control) y las dos líneas de base `DummyClassifier`.
 - **Ejecución:** `make grid-detached`, `n_jobs = 7` procesos, 1 hilo por modelo. Del 17/11 16:19 al 17/11 20:58 (**≈ 4 h 39 min** de reloj), **0 fallas, 0 inviables**. La calibración final contra el piloto fue 1,36 (las unidades tardaron un 36 % más que lo estimado con 4 procesos).
 - **Verificado:** 560 resultados de modelo + 140 de líneas de base en `runs/`; 112 artefactos en `artifacts/` (solo r = 0: 28 condiciones × 4 modelos), los 112 SHA-256 verifican; ningún archivo de error; los 560 registros dicen `n_jobs = 7`. Ningún resultado tiene `flag_no_convergio` ni `flag_kernel_concentrado` en verdadero.
-- **Referencia (2.9):** `make reference` con los hiperparámetros propuestos y aprobados el 17/11; 21 min de reloj.
+- **Referencia (2.9):** `make reference` con los hiperparámetros propuestos y aprobados el 17/11 (tope de XGBoost llevado a 1.000 rondas después de la aprobación); RF ≈ 2,6–2,8 min por tarea y XGBoost 1,2 min (binaria) y 5,2 min (multiclase) con 7 hilos.
 - **Suite completa después de todo:** experimental 123 ✓, servicio 5 ✓, interfaz 1 ✓.
 
 ## Cómo leer las tablas
@@ -199,26 +199,26 @@
 
 Random Forest y XGBoost entrenados con todo el pool (2.222.257 flujos con etiqueta de tarea: el pool de 2.222.304 menos Infiltración y Heartbleed), los 68 atributos, **sin PCA, sin submuestra, sin búsqueda de hiperparámetros**, con 7 hilos. **No es comparable** con la grilla (otro volumen, otros atributos, multihilo): sirve como techo de lo que alcanzan los modelos clásicos con todos los datos.
 
-Hiperparámetros: RF 100 árboles, `max_depth=None`, `min_samples_leaf=1`. XGBoost `max_depth=6`, `learning_rate=0.1`, hasta 500 rondas, early stopping de 20 rondas sobre un 10 % estratificado del pool (nunca la prueba); XGBoost entrena con el 90 % restante.
+Hiperparámetros: RF 100 árboles, `max_depth=None`, `min_samples_leaf=1`. XGBoost `max_depth=6`, `learning_rate=0.1`, hasta **1.000** rondas, early stopping de 20 rondas sobre un 10 % estratificado del pool (nunca la prueba); XGBoost entrena con el 90 % restante.
 
 | Tarea | Modelo | n entrenamiento | Atributos | F1 macro prueba | Accuracy prueba | Entrenamiento (s) | n_jobs |
 |---|---|---:|---:|---:|---:|---:|---:|
 | Binaria | Random Forest | 2.222.257 | 68 | 0,9928 | 0,9957 | 157 | 7 |
-| Binaria | XGBoost | 2.222.257 | 68 | 0,9930 | 0,9958 | 143 | 7 |
+| Binaria | XGBoost | 2.222.257 | 68 | 0,9931 | 0,9959 | 73 | 7 |
 | Multiclase | Random Forest | 2.222.257 | 68 | 0,9626 | 0,9953 | 169 | 7 |
-| Multiclase | XGBoost | 2.222.257 | 68 | 0,9621 | 0,9955 | 787 | 7 |
+| Multiclase | XGBoost | 2.222.257 | 68 | 0,9621 | 0,9955 | 311 | 7 |
 
 | Tarea | Modelo | Ronda óptima (`best_iteration`) |
 |---|---|---:|
-| Binaria | XGBoost | 485 de 500 |
-| Multiclase | XGBoost | 390 de 500 |
+| Binaria | XGBoost | 675 de 1.000 (el early stopping cortó) |
+| Multiclase | XGBoost | 390 de 1.000 (el early stopping cortó; igual que con tope 500) |
 
 Recall de ataque por familia en la binaria (prueba; Benigno = especificidad):
 
 | Modelo | Benigno | DoS | DDoS | PortScan | FuerzaBruta | Web | Botnet |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Random Forest | 0,9994 | 0,9988 | 1,0000 | 0,9900 | 1,0000 | 0,9600 | 0,6800 |
-| XGBoost | 0,9999 | 0,9988 | 1,0000 | 1,0000 | 1,0000 | 0,9700 | 0,6300 |
+| XGBoost | 0,9999 | 0,9988 | 1,0000 | 1,0000 | 1,0000 | 0,9600 | 0,6500 |
 
 ## Tiempos por modelo
 
@@ -362,8 +362,8 @@ Suma ≈ 32,5 horas-núcleo, coherente con 4 h 39 min × 7 procesos. El QSVC (si
 ## Observaciones (descriptivas, sin pruebas estadísticas)
 
 - **En todas las condiciones, la media de cada modelo supera a la de las dos líneas de base** (diferencia mínima: 0,24 de F1 macro). Las pruebas formales son del incremento 3.
-- **XGBoost de referencia en la binaria llegó al tope de rondas:** `best_iteration = 485` con tope 500 y paciencia 20, así que el early stopping no llegó a cortar. Solo afecta a la referencia (fuera de la comparación). **Propuesta:** dejarlo así y declararlo en el informe; la alternativa es subir el tope a 1.000 y volver a correr solo esa referencia (≈ 5 min).
-- **Botnet es la familia más difícil incluso con todo el pool** (recall 0,68 RF y 0,63 XGBoost en la referencia binaria).
+- **XGBoost de referencia en la binaria (resuelto):** con tope 500 había llegado al tope (`best_iteration = 485`). Con tope 1.000, el early stopping corta en la ronda 675. Ver «Actualización posterior a la aprobación».
+- **Botnet es la familia más difícil incluso con todo el pool** (recall 0,68 RF y 0,65 XGBoost en la referencia binaria).
 - La importancia por permutación (RF y XGBoost) suma ≈ 0,6 h-núcleo y no está en las tablas por condición.
 
 ## Cambios desde el punto de control 2.8
@@ -373,11 +373,36 @@ Suma ≈ 32,5 horas-núcleo, coherente con 4 h 39 min × 7 procesos. El QSVC (si
 - Referencia (2.9) corrida; cuaderno de contingencia de Colab (2.10) escrito (no hizo falta usarlo).
 - Nuevo comando `make grid-summary` (resumen descriptivo de la grilla, con prueba sobre datos sintéticos).
 
+## Actualización posterior a la aprobación (17/11)
+
+**1. Tope de rondas de XGBoost en la referencia: 500 → 1.000** (`config/experiment.yaml`, `reference.xgb.max_rounds`), como se pidió al aprobar. Se volvió a correr solo XGBoost; RF no se tocó.
+
+| Tarea | Modelo | Tope | `best_iteration` | ¿Cortó el early stopping? | F1 macro prueba | Accuracy prueba |
+|---|---|---:|---:|---|---:|---:|
+| Binaria | XGBoost | 500 | 485 | No (llegó al tope) | 0,9930 | 0,9958 |
+| Binaria | XGBoost | 1.000 | 675 | Sí | 0,9931 | 0,9959 |
+| Multiclase | XGBoost | 500 | 390 | Sí | 0,9621 | 0,9955 |
+| Multiclase | XGBoost | 1.000 | 390 | Sí | 0,9621 | 0,9955 |
+
+En la binaria, la mejora por subir el tope es mínima (F1 +0,0002). En la multiclase, el resultado es idéntico, como se esperaba: el early stopping ya cortaba antes de 500. El registro ahora guarda `early_stopping_fired`.
+
+**2. Error encontrado y corregido: XGBoost de referencia corría con 1 hilo.** La CLI limita OpenMP/BLAS a 1 hilo al arrancar (P10, correcto para la grilla), y eso también aplicaba a `reference`. RF paraleliza con joblib y sí usó 7 hilos; XGBoost usa OpenMP y quedó en 1, mientras el registro decía `n_jobs = 7`. Ahora `reference` fija el límite de hilos en `reference.n_jobs`, con una prueba que lo cubre. Se volvió a correr XGBoost en **las dos tareas** (también la multiclase, para que su registro no declare 7 hilos falsos). **Las métricas no cambiaron** (`hist` es determinista con varios hilos); solo cambian los tiempos:
+
+| Tarea | Modelo | Entrenamiento con 1 hilo (s) | Entrenamiento con 7 hilos (s) |
+|---|---|---:|---:|
+| Binaria | XGBoost | 197 (tope 1.000) | 73 |
+| Multiclase | XGBoost | 787 (tope 500) | 311 |
+
+La grilla principal no se ve afectada: ahí cada modelo debe entrenar con 1 hilo, y así fue.
+
+**3.** La CLI acepta `--task` y `--model` para la referencia, y solo reemplaza las filas correspondientes de `results/referencia_pool_completo.csv`.
+
 ## Comandos para probarlo
 
 ```bash
 make grid-status      # 140/140, sin fallas
 make grid-summary     # regenera results/resumen_grilla_f1.csv y resumen_grilla_tiempos.csv
-make reference        # ≈ 21 min, 7 hilos; regenera results/referencia_pool_completo.csv
+make reference        # ≈ 12 min, 7 hilos; regenera results/referencia_pool_completo.csv
+uv run --project experiment python -m risqit_exp reference --task binary --model xgb   # solo un par
 make test             # suite completa
 ```
