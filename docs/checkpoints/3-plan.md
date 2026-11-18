@@ -51,19 +51,44 @@ Para XGBoost, el registro guarda la media y el desvío de `best_iteration` entre
 
 ### Propuesta: análisis de sensibilidad con la grilla extendida
 
-- **QSVC (simulado):** bandwidth {0,1; 0,25; 0,5; 1,0; **1,5; 2,0; 3,0**}, C {1; 10; **100; 1000**}.
-- **SVM clásico (control):** gamma {scale; 0,1; 1; 10; **30; 100**}, C {1; 10; **100; 1000**}. Comparte la grilla de C con el QSVC, como ya está decidido.
-- **Grilla nueva como superconjunto de la anterior:** la CV puede volver a elegir el valor original.
+- **QSVC (simulado):** bandwidth {0,1; 0,25; 0,5; 1,0; **1,5; 2,0; 3,0**}, C {1; 10; **100; 1000**}, con la poda de abajo.
+- **SVM clásico (control):** gamma {scale; 0,1; 1; 10; **30; 100**}, C {1; 10; **100; 1000**}, **sin poda** (cuesta ≈ 0,07 horas-núcleo en toda la grilla). Comparte la grilla de C con el QSVC, como ya está decidido.
 - **Concentración del kernel:** con bandwidth > 1 los ángulos superan π. Si las fidelidades fuera de la diagonal se concentran, `flag_kernel_concentrado` lo detecta y se registra; el criterio de selección no cambia.
 - **Separado de la grilla principal:** se guarda en `runs_sensibilidad_bw/`, sin artefactos para la aplicación. Usa las mismas semillas, así que tiene las mismas submuestras y pliegues: la comparación con la grilla original es pareada.
-- **Costo:** estimado a partir de los tiempos reales de la grilla (ya incluyen la contención de 7 procesos). El costo del QSVC es casi todo matrices de kernel: crece con la cantidad de bandwidths (4 → 7), mientras que ampliar C casi no cuesta porque reutiliza la misma matriz.
 
-  | Etapa | Unidades | Horas-núcleo | Reloj con 7 procesos |
-  |---|---:|---:|---:|
-  | A: solo r = 0 (28 condiciones) | 28 | ≈ 9,9 | **≈ 1,5 h** |
-  | B: las 5 repeticiones | 140 | ≈ 49,4 | **≈ 7,1 h** |
+#### Optimizaciones previas (agregado 17/11; ninguna cambia resultados)
 
-- **Propuesta en dos etapas:** primero A. Si en A los valores elegidos quedan en el interior de la grilla nueva, se corre B para que la sensibilidad tenga la misma potencia que el análisis principal. Si en A vuelven a quedar en el nuevo borde (3,0 o 1000), freno y aviso antes de extender más.
+1. **El kernel ya se calcula una sola vez por (pliegue, bandwidth)** y la misma matriz sirve para todos los valores de C (`models/qsvc.py`, `search`). No hizo falta cambiar código. Se agregó una prueba que cuenta las llamadas (2 por pliegue y bandwidth: entrenamiento y validación, nunca por C), verifica que los distintos C reciben **el mismo objeto** y que la matriz es **bit a bit idéntica** a una calculada aparte.
+2. **SVM clásico (control): no aplica.** scikit-learn calcula el kernel RBF dentro de libsvm. Precalcularlo afuera (`kernel="precomputed"`) no sería bit a bit idéntico al cálculo interno, y el SVM cuesta casi nada, así que no se toca.
+3. **Medido y no aplicado:** el `FidelityStatevectorKernel` de Qiskit borra su caché de vectores de estado en cada `evaluate`, así que en cada pliegue simula dos veces los vectores de entrenamiento (para K(entrenamiento, entrenamiento) y para K(validación, entrenamiento)). Con la caché activa, las matrices son bit a bit idénticas (verificado) y el ahorro medido es **≈ 15 %** del tiempo de kernel (1.600 × 400 flujos). El costo lo domina el doble bucle de productos internos de Qiskit, no la simulación. **No lo apliqué** porque cambiaría la forma de medir el costo del QSVC respecto de la grilla principal (capítulo 7.5). Queda como opción si se prefiere ganar ≈ 15 % en A y B a cambio de declarar esa diferencia.
+
+#### Regla de poda del bandwidth (fijada antes de correr la etapa A)
+
+Elecciones de la grilla original (140 unidades): 0,1: 3 (2,1 %) · 0,25: 5 (3,6 %) · 0,5: 20 (14,3 %) · 1,0: 112 (80,0 %).
+
+- **Regla:** un valor original de bandwidth elegido en **menos del 5 % de las unidades** de la grilla original no se vuelve a calcular. Caen **0,1 y 0,25**; quedan 0,5 y 1,0. El rango superior extendido (1,5; 2,0; 3,0) se calcula completo.
+- **La grilla extendida sigue siendo un superconjunto de la original.** Los candidatos podados de la grilla original ((0,1 | 0,25) × C ∈ {1, 10}) entran igual en la selección, con su **F1 de validación guardado** en `runs/` para la misma unidad: son los mismos pliegues (mismas semillas) y el cálculo es determinista. Solo quedan sin evaluar (0,1 | 0,25) × C ∈ {100, 1000}, combinaciones con C alto en bandwidths que casi nunca ganaron.
+- **Control de reproducibilidad incluido:** los candidatos (0,5 | 1,0) × C ∈ {1, 10} se recalculan (la matriz ya está, así que es gratis) y su F1 por pliegue tiene que **coincidir exactamente** con el guardado en `runs/`. Si alguno no coincide, la unidad se marca y **freno la etapa** antes de seguir: reutilizar puntajes guardados solo vale si el cálculo se reproduce.
+- **Matrices de kernel por pliegue: 5 bandwidths en vez de 7** (0,5; 1,0; 1,5; 2,0; 3,0).
+
+#### Alcance de cada etapa
+
+- **Etapa A:** r = 0 de las 28 condiciones, **solo QSVC (simulado) y SVM clásico (control)**.
+- **Etapa B:** **solo r = 1..4** (r = 0 ya queda hecha en A), **solo QSVC (simulado) y SVM clásico (control)**. RF, XGBoost y las líneas de base no se vuelven a correr, porque no forman parte de la sensibilidad.
+- **Criterio para pasar de A a B:** si en A los valores elegidos quedan en el interior de la grilla nueva, se corre B, para que la sensibilidad tenga la misma potencia que el análisis principal. Si en A vuelven a quedar en el nuevo borde (3,0 o 1000), freno y aviso antes de extender más.
+
+#### Costo estimado (a partir de los tiempos reales de cada unidad, con la poda)
+
+Por unidad: kernel de CV × 5/4 (bandwidths calculados) + ajustes de SVC × 20/8 (candidatos con matriz nueva) + entrenamiento final e inferencia sin cambios. SVM: búsqueda × 3. Los tiempos medidos ya incluyen la contención de 7 procesos. Reparto con el mayor primero (LPT) en 7 procesos.
+
+| Corrida | Unidades | Modelos | Horas-núcleo | Reloj con 7 procesos | Unidad más larga |
+|---|---:|---|---:|---:|---:|
+| Etapa A (r = 0) | 28 | QSVC (simulado), SVM clásico (control) | ≈ 7,4 | **≈ 1,1 h** | ≈ 0,9 h |
+| Etapa B (r = 1..4) | 112 | QSVC (simulado), SVM clásico (control) | ≈ 29,9 | **≈ 4,3 h** | ≈ 0,9 h |
+| Desbalance complementario (6 condiciones × 5 rep.) | 30 | RF, XGBoost, QSVC (simulado), SVM clásico (control) | ≈ 6,9 | **≈ 1,0 h** | ≈ 0,7 h |
+| **Total A + B + desbalance** | 170 | — | **≈ 44,2** | **≈ 6,4 h** | — |
+
+Antes, sin poda y con B sobre las 5 repeticiones: ≈ 1,5 h (A) + ≈ 5,7 h (B, r = 1..4) + ≈ 1,0–1,3 h ≈ **8,2–8,5 h**. Correr B y el desbalance en una sola tanda no acorta el total (≈ 5,3 h juntos frente a 4,3 + 1,0), porque el límite son las horas-núcleo. **Incertidumbre:** con C = 100 o 1000, el SVC puede necesitar más iteraciones. En esta escala, ajustar el SVC es una parte chica frente al kernel, pero el tiempo real puede pasarse algunos puntos porcentuales; `grid-status` lo recalibra en vivo. Si la regla del punto anterior lleva a adoptar la grilla extendida también para el desbalance, ese análisis sube a ≈ 1,2 h.
 - **Reporte:** se informa **sea cual sea el resultado**, en una tabla y una figura del capítulo 7: elección por unidad, F1 de prueba original vs. extendida, y diferencia pareada.
 
 ### Decisión que necesito antes de seguir (una regla fijada antes de ver los resultados)
@@ -96,7 +121,7 @@ En cualquier caso, RF y XGBoost no se tocan y el SVM clásico (control) se extie
 
 | Tarea | Criterio de terminado |
 |---|---|
-| 3.0 **Sensibilidad de bandwidth/gamma/C** (punto 0): grilla extendida en config (`sensitivity.kernel_grid`), arnés con `runs_dir` alternativo y sin exportar artefactos; etapa A (r = 0), y etapa B si se aprueba | Corre sobre los datos reales; reportado con cualquier resultado; los resultados de la grilla principal no se tocan |
+| 3.0 **Sensibilidad de bandwidth/gamma/C** (punto 0): grilla extendida en config (`sensitivity.kernel_grid`), arnés con `runs_dir` alternativo, solo modelos de kernel y sin exportar artefactos; poda del bandwidth con reutilización de los puntajes de CV guardados; etapa A (r = 0) y etapa B (r = 1..4) si se cumple el criterio | Prueba: la selección con candidatos reutilizados da lo mismo que recalcularlos (datos sintéticos); el control de reproducibilidad frena si un puntaje recalculado no coincide; reportado con cualquier resultado; la grilla principal no se toca |
 | 3.1 **Análisis complementario de desbalance:** pesos balanceados en los 4 modelos, 6 condiciones × 5 repeticiones, `runs_balanceado/` | Pruebas sintéticas: los pesos llegan al estimador (y al early stopping de XGBoost); no exporta artefactos |
 | 3.2 **`make stats`**, sobre lo guardado: Friedman + Iman–Davenport, Nemenyi, Wilcoxon exacto + Holm + efectos (rango-biserial, mediana, Hodges–Lehmann con IC), signed-rank bayesiano + ROPE y sensibilidad, TOST de robustez, McNemar exacto + Holm por repetición, aleatorización de F1 + Holm, interacción (ANOVA + Spearman/Kendall) | Pruebas con predicciones y resultados **sintéticos de resultado conocido** (por ejemplo, un modelo idéntico a otro → equivalencia; uno dominante → Friedman significativo); semillas fijas; salida en `results/estadistica_*.csv` |
 | 3.3 **`make report`**: CSV + PNG a 300 dpi con etiquetas en español y coma decimal (lista abajo) | Las figuras existen y se abren; cada figura sale de un CSV en `results/`; corre sobre `grid-smoke` y sobre la grilla real |
@@ -121,7 +146,7 @@ En cualquier caso, RF y XGBoost no se tocan y el SVM clásico (control) se extie
 ## 3. Orden de ejecución
 
 1. **Ya hecho:** chequeo de búsqueda (punto 0).
-2. **Cuando apruebes la regla del punto 0:** código de 3.0 y 3.1 → etapa A de sensibilidad (≈ 1,5 h) → informe corto de A → etapa B (≈ 7,1 h) si corresponde → desbalance complementario (≈ 1,0–2 h). Mientras corren, solo escribo código, sin nada pesado de CPU.
+2. **Cuando apruebes la regla del punto 0:** código de 3.0 y 3.1 → etapa A de sensibilidad (≈ 1,1 h) → informe corto de A → etapa B (≈ 4,3 h) si corresponde → desbalance complementario (≈ 1,0–1,2 h). Total ≈ 6,4 h. Mientras corren, solo escribo código, sin nada pesado de CPU.
 3. Después: `stats` y `report` sobre todo lo anterior, y cierre.
 
 ## Referencias
