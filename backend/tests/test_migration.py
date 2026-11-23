@@ -1,0 +1,203 @@
+"""Initial migration: round trip, ORM/migration parity, naming convention and seeds (P29)."""
+
+import re
+import uuid
+
+import pytest
+from alembic import command
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.exc import DBAPIError
+
+from app.db.base import Base
+from app.db.enums import PG_ENUM_NAMES, Permission, SettingKey
+from tests.conftest import alembic_config, create_database, drop_database, make_user
+
+TABLES = {
+    "perfil",
+    "permiso",
+    "perfilPermiso",
+    "usuario",
+    "sesion",
+    "modelo",
+    "metricaModelo",
+    "solicitud",
+    "clasificacion",
+    "registroEvento",
+    "configuracion",
+}
+
+
+@pytest.fixture
+def empty_db():
+    name = f"risqit_m_{uuid.uuid4().hex[:10]}"
+    url = create_database(name)
+    yield url
+    drop_database(name)
+
+
+def test_upgrade_downgrade_round_trip(empty_db):
+    cfg = alembic_config(empty_db)
+    command.upgrade(cfg, "head")
+    command.downgrade(cfg, "base")
+    engine = create_engine(empty_db)
+    with engine.connect() as conn:
+        assert set(inspect(conn).get_table_names()) == {"alembic_version"}
+        types = conn.execute(text("SELECT typname FROM pg_type WHERE typtype = 'e'")).scalars()
+        assert list(types) == []
+        funcs = conn.execute(
+            text(
+                "SELECT proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
+                "WHERE n.nspname = 'public'"
+            )
+        ).scalars()
+        assert list(funcs) == []
+    engine.dispose()
+    command.upgrade(cfg, "head")  # and up again from scratch
+
+
+def test_orm_models_match_migration(db_url):
+    engine = create_engine(db_url)
+    with engine.connect() as conn:
+        diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
+    engine.dispose()
+    assert diff == []
+
+
+def test_tables_and_naming_convention(db_url):
+    engine = create_engine(db_url)
+    insp = inspect(engine)
+    assert set(insp.get_table_names()) - {"alembic_version"} == TABLES
+    for table in TABLES:
+        assert re.fullmatch(r"[a-z][A-Za-z]*", table)
+        suffix = table[0].upper() + table[1:]
+        pk = insp.get_pk_constraint(table)["constrained_columns"]
+        assert pk == [f"id{suffix}"], table
+        fk_cols = set()
+        for fk in insp.get_foreign_keys(table):
+            (col,), (ref,) = fk["constrained_columns"], fk["referred_columns"]
+            assert col == ref, f"{table}.{col} must be named like {ref}"
+            fk_cols.add(col)
+        for col in insp.get_columns(table):
+            name = col["name"]
+            if name in fk_cols:
+                continue
+            assert name.endswith(suffix), f"{table}.{name} must end with {suffix}"
+            if "TIMESTAMP" in str(col["type"]).upper():
+                assert name.startswith("fecha"), f"{table}.{name} must start with 'fecha'"
+    engine.dispose()
+
+
+def test_enum_types_match_python(db):
+    for enum_cls, pg_name in PG_ENUM_NAMES.items():
+        values = (
+            db.execute(
+                text(
+                    "SELECT e.enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid "
+                    "WHERE t.typname = :n ORDER BY e.enumsortorder"
+                ),
+                {"n": pg_name},
+            )
+            .scalars()
+            .all()
+        )
+        assert values == [m.value for m in enum_cls], pg_name
+
+
+def test_seeds_match_p29(db):
+    codes = db.execute(text('SELECT "codigoPermiso" FROM permiso')).scalars().all()
+    assert sorted(codes) == sorted(p.value for p in Permission)
+    rows = db.execute(
+        text(
+            'SELECT pe."nombrePerfil", pm."codigoPermiso" FROM perfil pe '
+            'JOIN "perfilPermiso" pp USING ("idPerfil") JOIN permiso pm USING ("idPermiso")'
+        )
+    ).all()
+    by_profile: dict[str, set[str]] = {}
+    for profile, code in rows:
+        by_profile.setdefault(profile, set()).add(code)
+    assert by_profile == {
+        "Administrador": {p.value for p in Permission},
+        "Analista": {"ver_panel", "clasificar_flujos", "ver_historial"},
+        "Auditor": {"ver_panel", "ver_historial", "ver_auditoria"},
+    }
+    settings = dict(
+        db.execute(
+            text('SELECT "claveConfiguracion"::text, "valorConfiguracion" FROM configuracion')
+        ).all()
+    )
+    assert settings == {SettingKey.BATCH_MAX_MB.value: 5, SettingKey.BATCH_MAX_QSVC_ROWS.value: 100}
+
+
+def test_queue_index_is_partial(db):
+    indexdef = db.execute(
+        text("SELECT indexdef FROM pg_indexes WHERE indexname = 'ix_clasificacion_cola'")
+    ).scalar_one()
+    assert "WHERE" in indexdef and "pendiente" in indexdef and "en_proceso" in indexdef
+
+
+def test_audit_log_is_append_only(db):
+    db.execute(
+        text('INSERT INTO "registroEvento" ("tipoRegistroEvento") VALUES (\'cierre_sesion\')')
+    )
+    db.commit()
+    for stmt in (
+        'UPDATE "registroEvento" SET "ipRegistroEvento" = \'10.0.0.1\'',
+        'DELETE FROM "registroEvento"',
+        'TRUNCATE "registroEvento"',
+    ):
+        with pytest.raises(DBAPIError) as exc:
+            db.execute(text(stmt))
+        assert exc.value.orig.sqlstate == "RQ002"
+        db.rollback()
+
+
+def test_only_one_active_model_per_type_and_task(db):
+    manifest = "'{\"synthetic\": true}'"
+    for i in (1, 2):
+        db.execute(
+            text(
+                'INSERT INTO modelo ("versionModelo", "tipoModelo", "tareaModelo", "tamanoModelo", '
+                '"proporcionAtaqueModelo", "rutaModelo", "hashModelo", "hashPrediccionesModelo", '
+                f"\"manifiestoModelo\") VALUES ('synthetic-{i}', 'rf', 'binaria', 250, 0.5, "
+                f"'synthetic-{i}', repeat('a', 64), repeat('b', 64), {manifest})"
+            )
+        )
+    db.execute(
+        text('UPDATE modelo SET "activoModelo" = true WHERE "versionModelo" = \'synthetic-1\'')
+    )
+    db.commit()
+    with pytest.raises(DBAPIError):
+        db.execute(
+            text('UPDATE modelo SET "activoModelo" = true WHERE "versionModelo" = \'synthetic-2\'')
+        )
+        db.flush()
+    db.rollback()
+
+
+def test_request_origin_checks(db):
+    user = make_user(db, "synthetic-origin")
+    cols = '"idUsuario", "origenSolicitud", "tareaSolicitud"'
+    db.execute(
+        text(
+            f'INSERT INTO solicitud ({cols}, "codigoPruebaSolicitud", "etiquetaRealSolicitud") '
+            f"VALUES ({user.id}, 'prueba', 'binaria', 1, 'Ataque')"
+        )
+    )
+    db.commit()
+    bad = [
+        # a test request must not carry attributes
+        f'INSERT INTO solicitud ({cols}, "codigoPruebaSolicitud", "etiquetaRealSolicitud", '
+        f"\"atributosSolicitud\") VALUES ({user.id}, 'prueba', 'binaria', 1, 'Ataque', '{{}}')",
+        # a family label is not a binary class
+        f'INSERT INTO solicitud ({cols}, "codigoPruebaSolicitud", "etiquetaRealSolicitud") '
+        f"VALUES ({user.id}, 'prueba', 'binaria', 1, 'DoS')",
+        # a manual request needs its attributes
+        f"INSERT INTO solicitud ({cols}) VALUES ({user.id}, 'manual', 'binaria')",
+    ]
+    for stmt in bad:
+        with pytest.raises(DBAPIError) as exc:
+            db.execute(text(stmt))
+        assert exc.value.orig.sqlstate == "23514"  # check_violation
+        db.rollback()

@@ -60,3 +60,7 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.ruff.lint.isort]
 known-first-party = ["app"]
 known-third-party = ["alembic"]
+
+[tool.ruff.lint.per-file-ignores]
+# Generated DDL (long CHECK/SQL strings) in migrations.
+"alembic/versions/*" = ["E501"]

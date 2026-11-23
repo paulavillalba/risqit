@@ -1,0 +1,430 @@
+"""ORM models for the approved schema (docs/db-schema.md).
+
+Classes and attributes are English (CLAUDE.md rule 5); the first argument of every
+`mapped_column` is the Spanish database name. The initial migration creates exactly this schema
+(a test compares both).
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from decimal import Decimal
+from enum import StrEnum
+from typing import Any
+
+from sqlalchemy import (
+    CHAR,
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Double,
+    ForeignKey,
+    Identity,
+    Index,
+    Integer,
+    Numeric,
+    SmallInteger,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy import Enum as SAEnum
+from sqlalchemy.dialects.postgresql import INET, JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base
+from app.db.enums import (
+    PG_ENUM_NAMES,
+    EventType,
+    FlowOrigin,
+    JobState,
+    MetricName,
+    MetricScope,
+    ModelType,
+    SettingKey,
+    Task,
+    TrafficClass,
+)
+
+
+def pg_enum(enum_cls: type[StrEnum]) -> SAEnum:
+    """Native PostgreSQL ENUM storing the member *values*; created by the migration."""
+    return SAEnum(
+        enum_cls,
+        name=PG_ENUM_NAMES[enum_cls],
+        values_callable=lambda e: [m.value for m in e],
+        create_type=False,
+        validate_strings=True,
+    )
+
+
+def pk(name: str) -> Mapped[int]:
+    return mapped_column(name, BigInteger, Identity(always=True), primary_key=True)
+
+
+TS = DateTime(timezone=True)
+SHA256_CHECK = "~ '^[0-9a-f]{64}$'"
+
+
+class Profile(Base):
+    __tablename__ = "perfil"
+    __table_args__ = (
+        CheckConstraint(
+            'char_length("nombrePerfil") BETWEEN 1 AND 50'
+            ' AND "nombrePerfil" = btrim("nombrePerfil")',
+            name="nombre",
+        ),
+        CheckConstraint(
+            '"descripcionPerfil" IS NULL OR char_length("descripcionPerfil") <= 200',
+            name="descripcion",
+        ),
+        Index("uq_perfil_nombrePerfil_lower", text('lower("nombrePerfil")'), unique=True),
+    )
+
+    id: Mapped[int] = pk("idPerfil")
+    name: Mapped[str] = mapped_column("nombrePerfil", Text, nullable=False)
+    description: Mapped[str | None] = mapped_column("descripcionPerfil", Text)
+    active: Mapped[bool] = mapped_column(
+        "activoPerfil", Boolean, nullable=False, server_default=text("true")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        "fechaCreacionPerfil", TS, nullable=False, server_default=func.now()
+    )
+
+    permission_links: Mapped[list[ProfilePermission]] = relationship(
+        back_populates="profile", cascade="all, delete-orphan"
+    )
+
+
+class PermissionRow(Base):
+    __tablename__ = "permiso"
+    __table_args__ = (CheckConstraint("\"codigoPermiso\" ~ '^[a-z_]+$'", name="codigo"),)
+
+    id: Mapped[int] = pk("idPermiso")
+    code: Mapped[str] = mapped_column("codigoPermiso", Text, nullable=False, unique=True)
+    name: Mapped[str] = mapped_column("nombrePermiso", Text, nullable=False, unique=True)
+    description: Mapped[str] = mapped_column("descripcionPermiso", Text, nullable=False)
+
+
+class ProfilePermission(Base):
+    __tablename__ = "perfilPermiso"
+    __table_args__ = (UniqueConstraint("idPerfil", "idPermiso"),)
+
+    id: Mapped[int] = pk("idPerfilPermiso")
+    profile_id: Mapped[int] = mapped_column(
+        "idPerfil", ForeignKey("perfil.idPerfil", ondelete="CASCADE"), nullable=False
+    )
+    permission_id: Mapped[int] = mapped_column(
+        "idPermiso",
+        ForeignKey("permiso.idPermiso", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+
+    profile: Mapped[Profile] = relationship(back_populates="permission_links")
+    permission: Mapped[PermissionRow] = relationship(lazy="joined", innerjoin=True)
+
+
+class User(Base):
+    __tablename__ = "usuario"
+    __table_args__ = (
+        CheckConstraint("\"nombreUsuario\" ~ '^[a-z0-9._-]{3,50}$'", name="nombre"),
+        CheckConstraint('"intentosFallidosUsuario" >= 0', name="intentos"),
+    )
+
+    id: Mapped[int] = pk("idUsuario")
+    profile_id: Mapped[int] = mapped_column(
+        "idPerfil", ForeignKey("perfil.idPerfil", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    username: Mapped[str] = mapped_column("nombreUsuario", Text, nullable=False, unique=True)
+    password_hash: Mapped[str] = mapped_column("hashContrasenaUsuario", Text, nullable=False)
+    active: Mapped[bool] = mapped_column(
+        "activoUsuario", Boolean, nullable=False, server_default=text("true")
+    )
+    failed_attempts: Mapped[int] = mapped_column(
+        "intentosFallidosUsuario", SmallInteger, nullable=False, server_default=text("0")
+    )
+    locked_until: Mapped[datetime | None] = mapped_column("fechaFinBloqueoUsuario", TS)
+    created_at: Mapped[datetime] = mapped_column(
+        "fechaAltaUsuario", TS, nullable=False, server_default=func.now()
+    )
+
+    profile: Mapped[Profile] = relationship(lazy="joined", innerjoin=True)
+
+
+class UserSession(Base):
+    __tablename__ = "sesion"
+    __table_args__ = (
+        CheckConstraint(f'"hashTokenSesion" {SHA256_CHECK}', name="hash"),
+        CheckConstraint('"fechaUltimaActividadSesion" >= "fechaInicioSesion"', name="actividad"),
+        Index(
+            "ix_sesion_idUsuario_vigente",
+            "idUsuario",
+            postgresql_where=text('"fechaRevocacionSesion" IS NULL'),
+        ),
+    )
+
+    id: Mapped[int] = pk("idSesion")
+    user_id: Mapped[int] = mapped_column(
+        "idUsuario", ForeignKey("usuario.idUsuario", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(
+        "hashTokenSesion", CHAR(64), nullable=False, unique=True
+    )
+    started_at: Mapped[datetime] = mapped_column(
+        "fechaInicioSesion", TS, nullable=False, server_default=func.now()
+    )
+    last_activity_at: Mapped[datetime] = mapped_column(
+        "fechaUltimaActividadSesion", TS, nullable=False, server_default=func.now()
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column("fechaRevocacionSesion", TS)
+
+    user: Mapped[User] = relationship(lazy="joined", innerjoin=True)
+
+
+class Model(Base):
+    __tablename__ = "modelo"
+    __table_args__ = (
+        CheckConstraint('"tamanoModelo" > 0', name="tamano"),
+        CheckConstraint(
+            '"proporcionAtaqueModelo" > 0 AND "proporcionAtaqueModelo" < 1', name="proporcion"
+        ),
+        CheckConstraint(f'"hashModelo" {SHA256_CHECK}', name="hash"),
+        CheckConstraint(f'"hashPrediccionesModelo" {SHA256_CHECK}', name="hash_predicciones"),
+        CheckConstraint("jsonb_typeof(\"manifiestoModelo\") = 'object'", name="manifiesto"),
+        Index(
+            "uq_modelo_activo",
+            "tipoModelo",
+            "tareaModelo",
+            unique=True,
+            postgresql_where=text('"activoModelo"'),
+        ),
+        Index("ix_modelo_condicion", "tareaModelo", "tamanoModelo", "proporcionAtaqueModelo"),
+    )
+
+    id: Mapped[int] = pk("idModelo")
+    version: Mapped[str] = mapped_column("versionModelo", Text, nullable=False, unique=True)
+    model_type: Mapped[ModelType] = mapped_column("tipoModelo", pg_enum(ModelType), nullable=False)
+    task: Mapped[Task] = mapped_column("tareaModelo", pg_enum(Task), nullable=False)
+    size: Mapped[int] = mapped_column("tamanoModelo", Integer, nullable=False)
+    attack_proportion: Mapped[Decimal] = mapped_column(
+        "proporcionAtaqueModelo", Numeric(3, 2), nullable=False
+    )
+    path: Mapped[str] = mapped_column("rutaModelo", Text, nullable=False, unique=True)
+    sha256: Mapped[str] = mapped_column("hashModelo", CHAR(64), nullable=False)
+    predictions_sha256: Mapped[str] = mapped_column(
+        "hashPrediccionesModelo", CHAR(64), nullable=False
+    )
+    manifest: Mapped[dict[str, Any]] = mapped_column("manifiestoModelo", JSONB, nullable=False)
+    active: Mapped[bool] = mapped_column(
+        "activoModelo", Boolean, nullable=False, server_default=text("false")
+    )
+    registered_at: Mapped[datetime] = mapped_column(
+        "fechaRegistroModelo", TS, nullable=False, server_default=func.now()
+    )
+
+
+_PER_CLASS = "'precision', 'recall', 'f1', 'soporte'"
+
+
+class ModelMetric(Base):
+    __tablename__ = "metricaModelo"
+    __table_args__ = (
+        UniqueConstraint(
+            "idModelo",
+            "alcanceMetricaModelo",
+            "nombreMetricaModelo",
+            "claseMetricaModelo",
+            name="uq_metricaModelo_clave",
+            postgresql_nulls_not_distinct=True,
+        ),
+        CheckConstraint(
+            f'("nombreMetricaModelo" IN ({_PER_CLASS})) = ("claseMetricaModelo" IS NOT NULL)',
+            name="por_clase",
+        ),
+        CheckConstraint(
+            '"desvioMetricaModelo" IS NULL OR "desvioMetricaModelo" >= 0', name="desvio"
+        ),
+        CheckConstraint(
+            '"cantidadMetricaModelo" IS NULL OR "cantidadMetricaModelo" > 0', name="cantidad"
+        ),
+    )
+
+    id: Mapped[int] = pk("idMetricaModelo")
+    model_id: Mapped[int] = mapped_column(
+        "idModelo", ForeignKey("modelo.idModelo", ondelete="CASCADE"), nullable=False
+    )
+    scope: Mapped[MetricScope] = mapped_column(
+        "alcanceMetricaModelo", pg_enum(MetricScope), nullable=False
+    )
+    name: Mapped[MetricName] = mapped_column(
+        "nombreMetricaModelo", pg_enum(MetricName), nullable=False
+    )
+    traffic_class: Mapped[TrafficClass | None] = mapped_column(
+        "claseMetricaModelo", pg_enum(TrafficClass)
+    )
+    value: Mapped[float] = mapped_column("valorMetricaModelo", Double, nullable=False)
+    std: Mapped[float | None] = mapped_column("desvioMetricaModelo", Double)
+    count: Mapped[int | None] = mapped_column("cantidadMetricaModelo", SmallInteger)
+
+
+class ClassificationRequest(Base):
+    __tablename__ = "solicitud"
+    __table_args__ = (
+        CheckConstraint(
+            """("origenSolicitud" = 'prueba'
+                 AND "codigoPruebaSolicitud" IS NOT NULL AND "etiquetaRealSolicitud" IS NOT NULL
+                 AND "atributosSolicitud" IS NULL AND "loteSolicitud" IS NULL)
+            OR ("origenSolicitud" = 'manual'
+                 AND "codigoPruebaSolicitud" IS NULL AND "etiquetaRealSolicitud" IS NULL
+                 AND "atributosSolicitud" IS NOT NULL AND "loteSolicitud" IS NULL)
+            OR ("origenSolicitud" = 'lote'
+                 AND "codigoPruebaSolicitud" IS NULL AND "etiquetaRealSolicitud" IS NULL
+                 AND "atributosSolicitud" IS NOT NULL AND "loteSolicitud" IS NOT NULL)""",
+            name="origen",
+        ),
+        CheckConstraint(
+            """"etiquetaRealSolicitud" IS NULL
+            OR ("tareaSolicitud" = 'binaria' AND "etiquetaRealSolicitud" IN ('Benigno', 'Ataque'))
+            OR ("tareaSolicitud" = 'multiclase' AND "etiquetaRealSolicitud" <> 'Ataque')""",
+            name="etiqueta_tarea",
+        ),
+        CheckConstraint(
+            '"atributosSolicitud" IS NULL OR jsonb_typeof("atributosSolicitud") = \'object\'',
+            name="atributos",
+        ),
+        Index("ix_solicitud_fechaSolicitud", text('"fechaSolicitud" DESC')),
+        Index("ix_solicitud_origen_fecha", "origenSolicitud", text('"fechaSolicitud" DESC')),
+        Index(
+            "ix_solicitud_loteSolicitud",
+            "loteSolicitud",
+            postgresql_where=text('"loteSolicitud" IS NOT NULL'),
+        ),
+    )
+
+    id: Mapped[int] = pk("idSolicitud")
+    user_id: Mapped[int] = mapped_column(
+        "idUsuario",
+        ForeignKey("usuario.idUsuario", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    origin: Mapped[FlowOrigin] = mapped_column(
+        "origenSolicitud", pg_enum(FlowOrigin), nullable=False
+    )
+    task: Mapped[Task] = mapped_column("tareaSolicitud", pg_enum(Task), nullable=False)
+    requested_at: Mapped[datetime] = mapped_column(
+        "fechaSolicitud", TS, nullable=False, server_default=func.now()
+    )
+    test_flow_id: Mapped[int | None] = mapped_column("codigoPruebaSolicitud", BigInteger)
+    true_label: Mapped[TrafficClass | None] = mapped_column(
+        "etiquetaRealSolicitud", pg_enum(TrafficClass)
+    )
+    features: Mapped[dict[str, Any] | None] = mapped_column("atributosSolicitud", JSONB)
+    batch_id: Mapped[uuid.UUID | None] = mapped_column("loteSolicitud", UUID(as_uuid=True))
+
+    classifications: Mapped[list[Classification]] = relationship(
+        back_populates="request", cascade="all, delete-orphan"
+    )
+
+
+class Classification(Base):
+    __tablename__ = "clasificacion"
+    __table_args__ = (
+        UniqueConstraint("idSolicitud", "idModelo"),
+        CheckConstraint(
+            '"tiempoMsClasificacion" IS NULL OR "tiempoMsClasificacion" >= 0', name="tiempo"
+        ),
+        CheckConstraint('"intentosClasificacion" BETWEEN 0 AND 3', name="intentos"),
+        CheckConstraint(
+            """("estadoClasificacion" <> 'completado'
+                 OR ("claseClasificacion" IS NOT NULL AND "puntajeClasificacion" IS NOT NULL
+                     AND "tiempoMsClasificacion" IS NOT NULL
+                     AND "fechaFinClasificacion" IS NOT NULL))
+            AND ("estadoClasificacion" <> 'fallido'
+                 OR ("errorClasificacion" IS NOT NULL AND "fechaFinClasificacion" IS NOT NULL))
+            AND ("estadoClasificacion" <> 'en_proceso' OR "fechaInicioClasificacion" IS NOT NULL)
+            AND ("estadoClasificacion" <> 'pendiente'
+                 OR ("claseClasificacion" IS NULL AND "puntajeClasificacion" IS NULL))""",
+            name="estado",
+        ),
+        Index(
+            "ix_clasificacion_cola",
+            "estadoClasificacion",
+            "idClasificacion",
+            postgresql_where=text("\"estadoClasificacion\" IN ('pendiente', 'en_proceso')"),
+        ),
+        Index("ix_clasificacion_modelo_clase", "idModelo", "claseClasificacion"),
+    )
+
+    id: Mapped[int] = pk("idClasificacion")
+    request_id: Mapped[int] = mapped_column(
+        "idSolicitud", ForeignKey("solicitud.idSolicitud", ondelete="CASCADE"), nullable=False
+    )
+    model_id: Mapped[int] = mapped_column(
+        "idModelo", ForeignKey("modelo.idModelo", ondelete="RESTRICT"), nullable=False
+    )
+    state: Mapped[JobState] = mapped_column(
+        "estadoClasificacion",
+        pg_enum(JobState),
+        nullable=False,
+        server_default=text("'pendiente'"),
+    )
+    predicted_class: Mapped[TrafficClass | None] = mapped_column(
+        "claseClasificacion", pg_enum(TrafficClass)
+    )
+    score: Mapped[float | None] = mapped_column("puntajeClasificacion", Double)
+    time_ms: Mapped[float | None] = mapped_column("tiempoMsClasificacion", Double)
+    attempts: Mapped[int] = mapped_column(
+        "intentosClasificacion", SmallInteger, nullable=False, server_default=text("0")
+    )
+    error: Mapped[str | None] = mapped_column("errorClasificacion", Text)
+    created_at: Mapped[datetime] = mapped_column(
+        "fechaCreacionClasificacion", TS, nullable=False, server_default=func.now()
+    )
+    started_at: Mapped[datetime | None] = mapped_column("fechaInicioClasificacion", TS)
+    finished_at: Mapped[datetime | None] = mapped_column("fechaFinClasificacion", TS)
+
+    request: Mapped[ClassificationRequest] = relationship(back_populates="classifications")
+    model: Mapped[Model] = relationship()
+
+
+class AuditEvent(Base):
+    __tablename__ = "registroEvento"
+    __table_args__ = (
+        CheckConstraint("jsonb_typeof(\"detalleRegistroEvento\") = 'object'", name="detalle"),
+        Index("ix_registroEvento_fecha", text('"fechaRegistroEvento" DESC')),
+        Index("ix_registroEvento_idUsuario_fecha", "idUsuario", text('"fechaRegistroEvento" DESC')),
+        Index(
+            "ix_registroEvento_tipo_fecha", "tipoRegistroEvento", text('"fechaRegistroEvento" DESC')
+        ),
+    )
+
+    id: Mapped[int] = pk("idRegistroEvento")
+    user_id: Mapped[int | None] = mapped_column(
+        "idUsuario", ForeignKey("usuario.idUsuario", ondelete="RESTRICT")
+    )
+    event_type: Mapped[EventType] = mapped_column(
+        "tipoRegistroEvento", pg_enum(EventType), nullable=False
+    )
+    occurred_at: Mapped[datetime] = mapped_column(
+        "fechaRegistroEvento", TS, nullable=False, server_default=func.now()
+    )
+    ip: Mapped[str | None] = mapped_column("ipRegistroEvento", INET)
+    detail: Mapped[dict[str, Any]] = mapped_column(
+        "detalleRegistroEvento", JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+
+
+class Setting(Base):
+    __tablename__ = "configuracion"
+
+    id: Mapped[int] = pk("idConfiguracion")
+    key: Mapped[SettingKey] = mapped_column(
+        "claveConfiguracion", pg_enum(SettingKey), nullable=False, unique=True
+    )
+    value: Mapped[Any] = mapped_column("valorConfiguracion", JSONB, nullable=False)
+    description: Mapped[str] = mapped_column("descripcionConfiguracion", Text, nullable=False)
