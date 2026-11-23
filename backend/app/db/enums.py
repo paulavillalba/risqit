@@ -34,6 +34,7 @@ class FlowOrigin(StrEnum):
     TEST = "prueba"
     MANUAL = "manual"
     BATCH = "lote"
+    SIMULATION = "simulacion"
 
 
 class JobState(StrEnum):
@@ -90,11 +91,32 @@ class EventType(StrEnum):
     SETTING_CHANGED = "cambio_configuracion"
     BATCH_CLASSIFIED = "clasificacion_lote"
     ACCESS_DENIED = "acceso_denegado"
+    DATASET_UPLOADED = "carga_conjunto"
+    DATASET_DELETED = "eliminacion_conjunto"
+    TRAINING_CREATED = "alta_entrenamiento"
+    TRAINING_FINISHED = "fin_entrenamiento"
+    DATASET_CLASSIFICATION_CREATED = "alta_clasificacion_conjunto"
+    ALERT_STATE_CHANGED = "cambio_estado_alerta"
+    ALERT_ASSIGNED = "asignacion_alerta"
+    ALERT_COMMENTED = "comentario_alerta"
+    FEEDBACK = "retroalimentacion"
+    SIMULATION_STARTED = "inicio_simulacion"
+    SIMULATION_STOPPED = "fin_simulacion"
+    EXPORT = "exportacion"
 
 
 class SettingKey(StrEnum):
     BATCH_MAX_MB = "lote_tamano_maximo_mb"
     BATCH_MAX_QSVC_ROWS = "lote_filas_maximas_qsvc"
+    DATASET_MAX_MB = "conjunto_tamano_maximo_mb"
+    DATASET_MIN_ATTRIBUTES = "conjunto_atributos_minimos"
+    DATASET_MAX_CLASSES = "conjunto_clases_maximas"
+    DATASET_MIN_ROWS_PER_CLASS = "conjunto_filas_minimas_clase"
+    DATASET_MAX_TRAIN_ROWS = "conjunto_filas_maximas_entrenamiento"
+    DATASET_MAX_CLASSIFY_ROWS = "conjunto_filas_maximas_clasificacion"
+    DATASET_RETENTION_DAYS = "conjunto_retencion_dias"
+    TRAINING_MAX_MINUTES = "entrenamiento_tiempo_maximo_min"
+    SIMULATION_MAX_RATE = "simulacion_tasa_maxima"
 
 
 class Permission(StrEnum):
@@ -107,6 +129,52 @@ class Permission(StrEnum):
     MANAGE_PROFILES = "gestionar_perfiles"
     VIEW_AUDIT = "ver_auditoria"
     EDIT_SETTINGS = "modificar_configuracion"
+    VIEW_ALERTS = "ver_alertas"
+    MANAGE_ALERTS = "gestionar_alertas"
+    RECORD_FEEDBACK = "registrar_retroalimentacion"
+    RUN_SIMULATION = "ejecutar_simulacion"
+    VIEW_LAB = "ver_laboratorio"
+    MANAGE_DATASETS = "gestionar_conjuntos_datos"
+    TRAIN_MODELS = "entrenar_modelos"
+    VIEW_SYSTEM_STATUS = "ver_estado_sistema"
+
+
+class DatasetPurpose(StrEnum):
+    TRAINING = "entrenamiento"
+    CLASSIFICATION = "clasificacion"
+
+
+class DeletionReason(StrEnum):
+    RETENTION = "retencion"
+    REQUEST = "pedido"
+
+
+class AlertState(StrEnum):
+    NEW = "nueva"
+    IN_REVIEW = "en_revision"
+    CONFIRMED = "confirmada"
+    FALSE_POSITIVE = "falso_positivo"
+
+
+CLOSED_ALERT_STATES = (AlertState.CONFIRMED, AlertState.FALSE_POSITIVE)
+
+
+class FeedbackOrigin(StrEnum):
+    ALERT = "alerta"
+    HISTORY = "historial"
+
+
+class WorkerType(StrEnum):
+    QUANTUM = "cuantico"
+    TRAINING = "entrenamiento"
+
+
+class Severity(StrEnum):
+    """API only: computed from the completed classifications, never stored."""
+
+    HIGH = "alta"
+    MEDIUM = "media"
+    LOW = "baja"
 
 
 # PostgreSQL ENUM type name for each Python enum.
@@ -115,9 +183,14 @@ PG_ENUM_NAMES: dict[type[StrEnum], str] = {
     ModelType: "enumTipoModelo",
     TrafficClass: "enumClase",
     FlowOrigin: "enumOrigenFlujo",
-    JobState: "enumEstadoClasificacion",
+    JobState: "enumEstadoTrabajo",
     MetricScope: "enumAlcanceMetrica",
     MetricName: "enumMetrica",
     EventType: "enumTipoEvento",
     SettingKey: "enumClaveConfiguracion",
+    DatasetPurpose: "enumPropositoConjunto",
+    DeletionReason: "enumMotivoEliminacion",
+    AlertState: "enumEstadoAlerta",
+    FeedbackOrigin: "enumOrigenRetroalimentacion",
+    WorkerType: "enumTipoTrabajador",
 }

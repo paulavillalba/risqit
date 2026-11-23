@@ -38,7 +38,11 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 from app.db.enums import (
     PG_ENUM_NAMES,
+    AlertState,
+    DatasetPurpose,
+    DeletionReason,
     EventType,
+    FeedbackOrigin,
     FlowOrigin,
     JobState,
     MetricName,
@@ -47,6 +51,7 @@ from app.db.enums import (
     SettingKey,
     Task,
     TrafficClass,
+    WorkerType,
 )
 
 
@@ -275,7 +280,7 @@ class ClassificationRequest(Base):
     __tablename__ = "solicitud"
     __table_args__ = (
         CheckConstraint(
-            """("origenSolicitud" = 'prueba'
+            """("origenSolicitud" IN ('prueba', 'simulacion')
                  AND "codigoPruebaSolicitud" IS NOT NULL AND "etiquetaRealSolicitud" IS NOT NULL
                  AND "atributosSolicitud" IS NULL AND "loteSolicitud" IS NULL)
             OR ("origenSolicitud" = 'manual'
@@ -428,3 +433,340 @@ class Setting(Base):
     )
     value: Mapped[Any] = mapped_column("valorConfiguracion", JSONB, nullable=False)
     description: Mapped[str] = mapped_column("descripcionConfiguracion", Text, nullable=False)
+
+
+def _hash_check(column: str, name: str, nullable: bool = False) -> CheckConstraint:
+    expr = f'"{column}" {SHA256_CHECK}'
+    if nullable:
+        expr = f'"{column}" IS NULL OR {expr}'
+    return CheckConstraint(expr, name=name)
+
+
+def _queue_checks(table: str) -> tuple[CheckConstraint, ...]:
+    state, start, end, error = (
+        f"{p}{table}" for p in ("estado", "fechaInicio", "fechaFin", "error")
+    )
+    return (
+        CheckConstraint(
+            f"""("{state}" <> 'en_proceso' OR "{start}" IS NOT NULL)
+            AND ("{state}" NOT IN ('completado', 'fallido') OR "{end}" IS NOT NULL)
+            AND ("{state}" <> 'fallido' OR "{error}" IS NOT NULL)""",
+            name="estado",
+        ),
+    )
+
+
+def _queue_index(table: str) -> Index:
+    return Index(
+        f"ix_{table}_cola",
+        f"estado{table[0].upper()}{table[1:]}",
+        f"id{table[0].upper()}{table[1:]}",
+        postgresql_where=text(
+            f"\"estado{table[0].upper()}{table[1:]}\" IN ('pendiente', 'en_proceso')"
+        ),
+    )
+
+
+class Dataset(Base):
+    __tablename__ = "conjuntoDatos"
+    __table_args__ = (
+        CheckConstraint('char_length("nombreConjuntoDatos") BETWEEN 1 AND 100', name="nombre"),
+        CheckConstraint(
+            """("rutaConjuntoDatos" IS NULL) = ("fechaEliminacionConjuntoDatos" IS NOT NULL)
+            AND ("fechaEliminacionConjuntoDatos" IS NULL)
+                = ("motivoEliminacionConjuntoDatos" IS NULL)""",
+            name="eliminacion",
+        ),
+        CheckConstraint(
+            """"propositoConjuntoDatos" <> 'entrenamiento'
+            OR "columnaEtiquetaConjuntoDatos" IS NOT NULL""",
+            name="etiqueta",
+        ),
+        CheckConstraint(
+            '"filasOrigenConjuntoDatos" > 0 AND "columnasOrigenConjuntoDatos" > 0'
+            ' AND "filasConjuntoDatos" > 0 AND "columnasConjuntoDatos" >= 2',
+            name="tamanos",
+        ),
+        CheckConstraint("jsonb_typeof(\"informeConjuntoDatos\") = 'object'", name="informe"),
+        _hash_check("hashOrigenConjuntoDatos", "hash_origen"),
+        _hash_check("hashConjuntoDatos", "hash"),
+        Index(
+            "ix_conjuntoDatos_vencimiento",
+            "fechaVencimientoConjuntoDatos",
+            postgresql_where=text('"fechaEliminacionConjuntoDatos" IS NULL'),
+        ),
+    )
+
+    id: Mapped[int] = pk("idConjuntoDatos")
+    user_id: Mapped[int] = mapped_column(
+        "idUsuario",
+        ForeignKey("usuario.idUsuario", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    name: Mapped[str] = mapped_column("nombreConjuntoDatos", Text, nullable=False)
+    purpose: Mapped[DatasetPurpose] = mapped_column(
+        "propositoConjuntoDatos", pg_enum(DatasetPurpose), nullable=False
+    )
+    label_column: Mapped[str | None] = mapped_column("columnaEtiquetaConjuntoDatos", Text)
+    raw_sha256: Mapped[str] = mapped_column("hashOrigenConjuntoDatos", CHAR(64), nullable=False)
+    sha256: Mapped[str] = mapped_column("hashConjuntoDatos", CHAR(64), nullable=False)
+    path: Mapped[str | None] = mapped_column("rutaConjuntoDatos", Text)
+    raw_rows: Mapped[int] = mapped_column("filasOrigenConjuntoDatos", Integer, nullable=False)
+    raw_columns: Mapped[int] = mapped_column("columnasOrigenConjuntoDatos", Integer, nullable=False)
+    rows: Mapped[int] = mapped_column("filasConjuntoDatos", Integer, nullable=False)
+    columns: Mapped[int] = mapped_column("columnasConjuntoDatos", Integer, nullable=False)
+    report: Mapped[dict[str, Any]] = mapped_column("informeConjuntoDatos", JSONB, nullable=False)
+    uploaded_at: Mapped[datetime] = mapped_column(
+        "fechaCargaConjuntoDatos", TS, nullable=False, server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(
+        "fechaVencimientoConjuntoDatos", TS, nullable=False
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column("fechaEliminacionConjuntoDatos", TS)
+    deletion_reason: Mapped[DeletionReason | None] = mapped_column(
+        "motivoEliminacionConjuntoDatos", pg_enum(DeletionReason)
+    )
+
+    classes: Mapped[list[DatasetClass]] = relationship(
+        back_populates="dataset", order_by="DatasetClass.id"
+    )
+    user: Mapped[User] = relationship(lazy="joined", innerjoin=True)
+
+
+class DatasetClass(Base):
+    __tablename__ = "claseConjunto"
+    __table_args__ = (
+        UniqueConstraint("idConjuntoDatos", "nombreClaseConjunto"),
+        CheckConstraint('char_length("nombreClaseConjunto") BETWEEN 1 AND 100', name="nombre"),
+        CheckConstraint('"cantidadClaseConjunto" >= 1', name="cantidad"),
+    )
+
+    id: Mapped[int] = pk("idClaseConjunto")
+    dataset_id: Mapped[int] = mapped_column(
+        "idConjuntoDatos",
+        ForeignKey("conjuntoDatos.idConjuntoDatos", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    name: Mapped[str] = mapped_column("nombreClaseConjunto", Text, nullable=False)
+    count: Mapped[int] = mapped_column("cantidadClaseConjunto", Integer, nullable=False)
+
+    dataset: Mapped[Dataset] = relationship(back_populates="classes")
+
+
+class Training(Base):
+    __tablename__ = "entrenamiento"
+    __table_args__ = (
+        *_queue_checks("Entrenamiento"),
+        CheckConstraint('"intentosEntrenamiento" BETWEEN 0 AND 2', name="intentos"),
+        _queue_index("entrenamiento"),
+    )
+
+    id: Mapped[int] = pk("idEntrenamiento")
+    dataset_id: Mapped[int] = mapped_column(
+        "idConjuntoDatos",
+        ForeignKey("conjuntoDatos.idConjuntoDatos", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        "idUsuario", ForeignKey("usuario.idUsuario", ondelete="RESTRICT"), nullable=False
+    )
+    state: Mapped[JobState] = mapped_column(
+        "estadoEntrenamiento",
+        pg_enum(JobState),
+        nullable=False,
+        server_default=text("'pendiente'"),
+    )
+    attempts: Mapped[int] = mapped_column(
+        "intentosEntrenamiento", SmallInteger, nullable=False, server_default=text("0")
+    )
+    error: Mapped[str | None] = mapped_column("errorEntrenamiento", Text)
+    created_at: Mapped[datetime] = mapped_column(
+        "fechaCreacionEntrenamiento", TS, nullable=False, server_default=func.now()
+    )
+    started_at: Mapped[datetime | None] = mapped_column("fechaInicioEntrenamiento", TS)
+    finished_at: Mapped[datetime | None] = mapped_column("fechaFinEntrenamiento", TS)
+
+    dataset: Mapped[Dataset] = relationship(lazy="joined", innerjoin=True)
+    user: Mapped[User] = relationship(lazy="joined", innerjoin=True)
+    models: Mapped[list[TrainedModel]] = relationship(
+        back_populates="training", order_by="TrainedModel.id"
+    )
+
+
+class TrainedModel(Base):
+    __tablename__ = "modeloEntrenado"
+    __table_args__ = (
+        UniqueConstraint("idEntrenamiento", "tipoModeloEntrenado"),
+        CheckConstraint(
+            '("rutaModeloEntrenado" IS NULL) = ("fechaEliminacionModeloEntrenado" IS NOT NULL)',
+            name="eliminacion",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(\"manifiestoModeloEntrenado\") = 'object'", name="manifiesto"
+        ),
+        _hash_check("hashModeloEntrenado", "hash"),
+    )
+
+    id: Mapped[int] = pk("idModeloEntrenado")
+    training_id: Mapped[int] = mapped_column(
+        "idEntrenamiento",
+        ForeignKey("entrenamiento.idEntrenamiento", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    model_type: Mapped[ModelType] = mapped_column(
+        "tipoModeloEntrenado", pg_enum(ModelType), nullable=False
+    )
+    path: Mapped[str | None] = mapped_column("rutaModeloEntrenado", Text)
+    sha256: Mapped[str] = mapped_column("hashModeloEntrenado", CHAR(64), nullable=False)
+    manifest: Mapped[dict[str, Any]] = mapped_column(
+        "manifiestoModeloEntrenado", JSONB, nullable=False
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column("fechaEliminacionModeloEntrenado", TS)
+
+    training: Mapped[Training] = relationship(back_populates="models")
+
+
+class DatasetClassification(Base):
+    __tablename__ = "clasificacionConjunto"
+    __table_args__ = (
+        *_queue_checks("ClasificacionConjunto"),
+        CheckConstraint('"intentosClasificacionConjunto" BETWEEN 0 AND 3', name="intentos"),
+        CheckConstraint(
+            """("estadoClasificacionConjunto" <> 'completado'
+                 OR "hashClasificacionConjunto" IS NOT NULL)
+            AND (("rutaClasificacionConjunto" IS NOT NULL)
+                 = ("estadoClasificacionConjunto" = 'completado'
+                    AND "fechaEliminacionClasificacionConjunto" IS NULL))""",
+            name="resultado",
+        ),
+        _hash_check("hashClasificacionConjunto", "hash", nullable=True),
+        _queue_index("clasificacionConjunto"),
+    )
+
+    id: Mapped[int] = pk("idClasificacionConjunto")
+    training_id: Mapped[int] = mapped_column(
+        "idEntrenamiento",
+        ForeignKey("entrenamiento.idEntrenamiento", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    dataset_id: Mapped[int] = mapped_column(
+        "idConjuntoDatos",
+        ForeignKey("conjuntoDatos.idConjuntoDatos", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        "idUsuario", ForeignKey("usuario.idUsuario", ondelete="RESTRICT"), nullable=False
+    )
+    state: Mapped[JobState] = mapped_column(
+        "estadoClasificacionConjunto",
+        pg_enum(JobState),
+        nullable=False,
+        server_default=text("'pendiente'"),
+    )
+    attempts: Mapped[int] = mapped_column(
+        "intentosClasificacionConjunto", SmallInteger, nullable=False, server_default=text("0")
+    )
+    error: Mapped[str | None] = mapped_column("errorClasificacionConjunto", Text)
+    path: Mapped[str | None] = mapped_column("rutaClasificacionConjunto", Text)
+    sha256: Mapped[str | None] = mapped_column("hashClasificacionConjunto", CHAR(64))
+    created_at: Mapped[datetime] = mapped_column(
+        "fechaCreacionClasificacionConjunto", TS, nullable=False, server_default=func.now()
+    )
+    started_at: Mapped[datetime | None] = mapped_column("fechaInicioClasificacionConjunto", TS)
+    finished_at: Mapped[datetime | None] = mapped_column("fechaFinClasificacionConjunto", TS)
+    deleted_at: Mapped[datetime | None] = mapped_column("fechaEliminacionClasificacionConjunto", TS)
+
+    training: Mapped[Training] = relationship(lazy="joined", innerjoin=True)
+    dataset: Mapped[Dataset] = relationship(lazy="joined", innerjoin=True)
+    user: Mapped[User] = relationship(lazy="joined", innerjoin=True)
+
+
+class Alert(Base):
+    __tablename__ = "alerta"
+    __table_args__ = (
+        CheckConstraint(
+            """("fechaCierreAlerta" IS NOT NULL)
+            = ("estadoAlerta" IN ('confirmada', 'falso_positivo'))""",
+            name="cierre",
+        ),
+        Index("ix_alerta_estado_fecha", "estadoAlerta", text('"fechaCreacionAlerta" DESC')),
+        Index("ix_alerta_idUsuario", "idUsuario", postgresql_where=text('"idUsuario" IS NOT NULL')),
+    )
+
+    id: Mapped[int] = pk("idAlerta")
+    request_id: Mapped[int] = mapped_column(
+        "idSolicitud",
+        ForeignKey("solicitud.idSolicitud", ondelete="RESTRICT"),
+        nullable=False,
+        unique=True,
+    )
+    assignee_id: Mapped[int | None] = mapped_column(
+        "idUsuario", ForeignKey("usuario.idUsuario", ondelete="RESTRICT")
+    )
+    state: Mapped[AlertState] = mapped_column(
+        "estadoAlerta", pg_enum(AlertState), nullable=False, server_default=text("'nueva'")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        "fechaCreacionAlerta", TS, nullable=False, server_default=func.now()
+    )
+    closed_at: Mapped[datetime | None] = mapped_column("fechaCierreAlerta", TS)
+
+
+class AlertComment(Base):
+    __tablename__ = "comentarioAlerta"
+    __table_args__ = (
+        CheckConstraint('char_length("textoComentarioAlerta") BETWEEN 1 AND 2000', name="texto"),
+        Index("ix_comentarioAlerta_idAlerta_fecha", "idAlerta", "fechaComentarioAlerta"),
+    )
+
+    id: Mapped[int] = pk("idComentarioAlerta")
+    alert_id: Mapped[int] = mapped_column(
+        "idAlerta", ForeignKey("alerta.idAlerta", ondelete="RESTRICT"), nullable=False
+    )
+    user_id: Mapped[int] = mapped_column(
+        "idUsuario", ForeignKey("usuario.idUsuario", ondelete="RESTRICT"), nullable=False
+    )
+    text: Mapped[str] = mapped_column("textoComentarioAlerta", Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        "fechaComentarioAlerta", TS, nullable=False, server_default=func.now()
+    )
+
+
+class Feedback(Base):
+    __tablename__ = "retroalimentacion"
+
+    id: Mapped[int] = pk("idRetroalimentacion")
+    request_id: Mapped[int] = mapped_column(
+        "idSolicitud",
+        ForeignKey("solicitud.idSolicitud", ondelete="RESTRICT"),
+        nullable=False,
+        unique=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        "idUsuario", ForeignKey("usuario.idUsuario", ondelete="RESTRICT"), nullable=False
+    )
+    true_class: Mapped[TrafficClass] = mapped_column(
+        "claseRetroalimentacion", pg_enum(TrafficClass), nullable=False
+    )
+    origin: Mapped[FeedbackOrigin] = mapped_column(
+        "origenRetroalimentacion", pg_enum(FeedbackOrigin), nullable=False
+    )
+    recorded_at: Mapped[datetime] = mapped_column(
+        "fechaRetroalimentacion", TS, nullable=False, server_default=func.now()
+    )
+
+
+class Worker(Base):
+    __tablename__ = "trabajador"
+
+    id: Mapped[int] = pk("idTrabajador")
+    name: Mapped[str] = mapped_column("nombreTrabajador", Text, nullable=False, unique=True)
+    worker_type: Mapped[WorkerType] = mapped_column(
+        "tipoTrabajador", pg_enum(WorkerType), nullable=False
+    )
+    started_at: Mapped[datetime] = mapped_column("fechaInicioTrabajador", TS, nullable=False)
+    heartbeat_at: Mapped[datetime] = mapped_column("fechaLatidoTrabajador", TS, nullable=False)

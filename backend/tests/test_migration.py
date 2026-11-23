@@ -26,6 +26,16 @@ TABLES = {
     "clasificacion",
     "registroEvento",
     "configuracion",
+    # increment 6B (docs/db-schema.md, part II)
+    "conjuntoDatos",
+    "claseConjunto",
+    "entrenamiento",
+    "modeloEntrenado",
+    "clasificacionConjunto",
+    "alerta",
+    "comentarioAlerta",
+    "retroalimentacion",
+    "trabajador",
 }
 
 
@@ -119,15 +129,46 @@ def test_seeds_match_p29(db):
         by_profile.setdefault(profile, set()).add(code)
     assert by_profile == {
         "Administrador": {p.value for p in Permission},
-        "Analista": {"ver_panel", "clasificar_flujos", "ver_historial"},
-        "Auditor": {"ver_panel", "ver_historial", "ver_auditoria"},
+        # P29 + increment 6B (docs/db-schema.md, section 13)
+        "Analista": {
+            "ver_panel",
+            "clasificar_flujos",
+            "ver_historial",
+            "ver_alertas",
+            "gestionar_alertas",
+            "registrar_retroalimentacion",
+            "ejecutar_simulacion",
+            "ver_laboratorio",
+            "gestionar_conjuntos_datos",
+            "entrenar_modelos",
+        },
+        "Auditor": {
+            "ver_panel",
+            "ver_historial",
+            "ver_auditoria",
+            "ver_alertas",
+            "ver_laboratorio",
+            "ver_estado_sistema",
+        },
     }
     settings = dict(
         db.execute(
             text('SELECT "claveConfiguracion"::text, "valorConfiguracion" FROM configuracion')
         ).all()
     )
-    assert settings == {SettingKey.BATCH_MAX_MB.value: 5, SettingKey.BATCH_MAX_QSVC_ROWS.value: 100}
+    assert settings == {
+        SettingKey.BATCH_MAX_MB.value: 5,
+        SettingKey.BATCH_MAX_QSVC_ROWS.value: 100,
+        SettingKey.DATASET_MAX_MB.value: 50,
+        SettingKey.DATASET_MIN_ATTRIBUTES.value: 2,
+        SettingKey.DATASET_MAX_CLASSES.value: 10,
+        SettingKey.DATASET_MIN_ROWS_PER_CLASS.value: 10,
+        SettingKey.DATASET_MAX_TRAIN_ROWS.value: 2000,
+        SettingKey.DATASET_MAX_CLASSIFY_ROWS.value: 10000,
+        SettingKey.DATASET_RETENTION_DAYS.value: 30,
+        SettingKey.TRAINING_MAX_MINUTES.value: 120,
+        SettingKey.SIMULATION_MAX_RATE.value: 20,
+    }
 
 
 def test_queue_index_is_partial(db):
@@ -201,3 +242,41 @@ def test_request_origin_checks(db):
             db.execute(text(stmt))
         assert exc.value.orig.sqlstate == "23514"  # check_violation
         db.rollback()
+
+
+def test_0002_downgrade_keeps_0001_data(empty_db):
+    """Upgrading to 0002 and back to 0001 keeps the data written under 0001."""
+    cfg = alembic_config(empty_db)
+    command.upgrade(cfg, "0001")
+    engine = create_engine(empty_db)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                'INSERT INTO "registroEvento" ("tipoRegistroEvento", "detalleRegistroEvento") '
+                "VALUES ('cierre_sesion', '{\"synthetic\": true}')"
+            )
+        )
+    command.upgrade(cfg, "head")
+    command.downgrade(cfg, "0001")
+    with engine.connect() as conn:
+        assert conn.execute(text('SELECT count(*) FROM "registroEvento"')).scalar_one() == 1
+        assert (
+            conn.execute(
+                text("SELECT count(*) FROM pg_type WHERE typname = 'enumEstadoClasificacion'")
+            ).scalar_one()
+            == 1
+        )
+    engine.dispose()
+
+
+def test_0002_downgrade_refuses_when_new_values_are_used(empty_db):
+    cfg = alembic_config(empty_db)
+    command.upgrade(cfg, "head")
+    engine = create_engine(empty_db)
+    with engine.begin() as conn:
+        conn.execute(
+            text('INSERT INTO "registroEvento" ("tipoRegistroEvento") VALUES (\'exportacion\')')
+        )
+    with pytest.raises(Exception, match="ya usa valores nuevos"):
+        command.downgrade(cfg, "0001")
+    engine.dispose()
