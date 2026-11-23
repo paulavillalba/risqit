@@ -72,6 +72,15 @@ def test_manifest_is_complete_and_hash_verifies(grid):
         assert verify_artifact(adir)
 
 
+def test_artifacts_are_readable_by_the_service_user(grid):
+    """The api/worker containers read /artifacts as another user (mkdtemp would leave 0700)."""
+    cfg, _ = grid
+    for adir in (p for p in cfg.path("artifacts_dir").iterdir() if not p.name.startswith(".")):
+        assert adir.stat().st_mode & 0o777 == 0o755, adir.name
+        for f in adir.iterdir():
+            assert f.stat().st_mode & 0o004, f.name
+
+
 def test_tampered_joblib_fails_verification(grid, tmp_path):
     cfg, _ = grid
     src = cfg.path("artifacts_dir") / version_id("rf", CONDS[0], cfg)

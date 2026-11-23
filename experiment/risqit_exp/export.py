@@ -61,6 +61,10 @@ def _atomic_dir(final: Path, fill) -> None:
     tmp = Path(tempfile.mkdtemp(prefix=f".{final.name}.", dir=final.parent))
     try:
         fill(tmp)
+        # mkdtemp creates 0700; the service containers read artifacts as another user (RNF-05).
+        os.chmod(tmp, 0o755)
+        for child in tmp.iterdir():
+            os.chmod(child, 0o644)
         if final.exists():
             shutil.rmtree(final)
         os.replace(tmp, final)
