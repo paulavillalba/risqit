@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import DB, require_permission
-from app.api.errors import guarded_commit
+from app.api.errors import errors, guarded_commit
 from app.db.enums import EventType, Permission
 from app.db.models import Profile, User
 from app.security import passwords
@@ -80,7 +80,7 @@ def list_users(ctx: CanManageUsers, db: DB) -> list[UserOut]:
     return [_out(u) for u in db.execute(select(User).order_by(User.username)).scalars()]
 
 
-@router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED, responses=errors(409))
 def create_user(body: UserCreate, request: Request, ctx: CanManageUsers, db: DB) -> UserOut:
     """Alta de usuario con un perfil activo."""
     username = auth.normalize_username(body.username)
@@ -128,7 +128,7 @@ def create_user(body: UserCreate, request: Request, ctx: CanManageUsers, db: DB)
 @router.patch(
     "/{user_id}",
     response_model=UserOut,
-    responses={409: {"description": guard.LAST_MANAGER_MESSAGE}},
+    responses=errors(404, 409),
 )
 def update_user(
     user_id: int, body: UserUpdate, request: Request, ctx: CanManageUsers, db: DB

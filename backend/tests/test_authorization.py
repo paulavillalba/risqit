@@ -45,6 +45,8 @@ def test_every_route_declares_a_guard_unless_public():
 
 
 def test_permission_routes_map_to_the_approved_codes():
+    panel, classify, hist = {"ver_panel"}, {"clasificar_flujos"}, {"ver_historial"}
+    configure = {"modificar_configuracion"}
     expected = {
         ("GET", "/api/users"): {"gestionar_usuarios"},
         ("POST", "/api/users"): {"gestionar_usuarios"},
@@ -54,6 +56,19 @@ def test_permission_routes_map_to_the_approved_codes():
         ("POST", "/api/profiles"): {"gestionar_perfiles"},
         ("PATCH", "/api/profiles/{profile_id}"): {"gestionar_perfiles"},
         ("GET", "/api/audit"): {"ver_auditoria"},
+        ("GET", "/api/models"): panel,
+        ("GET", "/api/models/{version}"): panel,
+        ("POST", "/api/models/scan"): configure,
+        ("GET", "/api/config/active"): panel,
+        ("PUT", "/api/config/active"): configure,
+        ("GET", "/api/config/settings"): panel | classify | configure,
+        ("PUT", "/api/config/settings"): configure,
+        ("GET", "/api/metrics/conditions"): panel,
+        ("GET", "/api/metrics/summary"): panel,
+        ("GET", "/api/metrics/grid"): panel,
+        ("GET", "/api/metrics/curves"): panel,
+        ("GET", "/api/metrics/{version}"): panel,
+        ("GET", "/api/metrics/{version}/importance"): panel,
     }
     found = {}
     for method, path, route in _api_routes():

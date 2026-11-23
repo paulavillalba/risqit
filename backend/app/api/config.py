@@ -1,0 +1,158 @@
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
+
+from app.api.deps import DB, require_permission
+from app.api.errors import errors
+from app.db.enums import EventType, ModelType, Permission, SettingKey, Task
+from app.db.models import Model, Setting
+from app.registry.loader import ArtifactIntegrityError
+from app.registry.store import CLASSIFYING_TYPES, ActiveModels, get_store
+from app.services import audit
+from app.services import models as model_service
+from app.services.auth import AuthContext
+
+router = APIRouter(prefix="/config", tags=["config"])
+CanView = Annotated[AuthContext, Depends(require_permission(Permission.VIEW_DASHBOARD))]
+CanReadSettings = Annotated[
+    AuthContext,
+    Depends(
+        require_permission(Permission.VIEW_DASHBOARD, Permission.CLASSIFY, Permission.EDIT_SETTINGS)
+    ),
+]
+CanConfigure = Annotated[AuthContext, Depends(require_permission(Permission.EDIT_SETTINGS))]
+Store = Annotated[ActiveModels, Depends(get_store)]
+
+# Bounds for each setting (validated as a whole before writing; docs/db-schema.md 3.12).
+SETTING_BOUNDS = {
+    SettingKey.BATCH_MAX_MB: (1, 50),
+    SettingKey.BATCH_MAX_QSVC_ROWS: (0, 10_000),
+}
+
+
+class ActiveModelOut(BaseModel):
+    model_type: ModelType
+    task: Task
+    version: str | None
+    display_name: str | None
+    size: int | None
+    attack_proportion: float | None
+    loaded: bool
+    unavailable_reason: str | None
+
+
+class ActiveChange(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "model_type": "qsvc",
+                    "task": "binaria",
+                    "version": "qsvc-binary_n2000_p50-8015d1e7",
+                }
+            ]
+        }
+    )
+    model_type: ModelType
+    task: Task
+    version: str
+
+
+class SettingOut(BaseModel):
+    key: SettingKey
+    value: Any
+    description: str
+
+
+class SettingChange(BaseModel):
+    key: SettingKey
+    value: int
+
+
+def _active(db, store: ActiveModels) -> list[ActiveModelOut]:
+    rows = {
+        (m.model_type, m.task): m for m in db.execute(select(Model).where(Model.active)).scalars()
+    }
+    out = []
+    for task in Task:
+        for model_type in CLASSIFYING_TYPES:
+            m = rows.get((model_type, task))
+            out.append(
+                ActiveModelOut(
+                    model_type=model_type,
+                    task=task,
+                    version=m.version if m else None,
+                    display_name=m.manifest["display_name"] if m else None,
+                    size=m.size if m else None,
+                    attack_proportion=float(m.attack_proportion) if m else None,
+                    loaded=store.get(model_type, task) is not None,
+                    unavailable_reason=store.unavailable.get((model_type, task)),
+                )
+            )
+    return out
+
+
+@router.get("/active", response_model=list[ActiveModelOut])
+def get_active(ctx: CanView, db: DB, store: Store) -> list[ActiveModelOut]:
+    """Modelo activo por algoritmo y tarea (RF, XGBoost y QSVC; el SVM de control no clasifica)."""
+    return _active(db, store)
+
+
+@router.put(
+    "/active",
+    response_model=list[ActiveModelOut],
+    responses=errors(404, 503),
+)
+def put_active(
+    body: ActiveChange, request: Request, ctx: CanConfigure, db: DB, store: Store
+) -> list[ActiveModelOut]:
+    """Cambia el modelo activo: base de datos y memoria en una misma operación."""
+    try:
+        model_service.set_active(
+            db, store, body.model_type, body.task, body.version, actor=ctx.user.id, request=request
+        )
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    except ArtifactIntegrityError as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "El artefacto no pasó la verificación de integridad (SHA-256); "
+            "no se cambió el modelo activo.",
+        ) from exc
+    return _active(db, store)
+
+
+@router.get("/settings", response_model=list[SettingOut])
+def get_settings_route(ctx: CanReadSettings, db: DB) -> list[SettingOut]:
+    """Parámetros del sistema."""
+    rows = db.execute(select(Setting).order_by(Setting.id)).scalars()
+    return [SettingOut(key=r.key, value=r.value, description=r.description) for r in rows]
+
+
+@router.put("/settings", response_model=SettingOut)
+def put_setting(body: SettingChange, request: Request, ctx: CanConfigure, db: DB) -> SettingOut:
+    """Cambia un parámetro del sistema (validado por clave)."""
+    low, high = SETTING_BOUNDS[body.key]
+    if not low <= body.value <= high:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, f"El valor debe estar entre {low} y {high}."
+        )
+    row = db.execute(select(Setting).where(Setting.key == body.key)).scalar_one()
+    before, row.value = row.value, body.value
+    audit.record(
+        db,
+        EventType.SETTING_CHANGED,
+        user_id=ctx.user.id,
+        request=request,
+        detail={"clave": body.key.value, "antes": before, "despues": body.value},
+    )
+    db.commit()
+    return SettingOut(key=row.key, value=row.value, description=row.description)
+
+
+def setting_value(db, key: SettingKey) -> int:
+    return int(db.execute(select(Setting.value).where(Setting.key == key)).scalar_one())

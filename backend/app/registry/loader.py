@@ -1,0 +1,66 @@
+"""Loading artifacts: the SHA-256 is verified against the registered value BEFORE joblib.load
+(RNF-02). Nothing from an unverified file is ever deserialized."""
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import joblib
+import pandas as pd
+
+from app.db.enums import ModelType, Task
+from app.registry.manifest import MODEL, PREDICTIONS, file_sha256
+
+
+class ArtifactIntegrityError(RuntimeError):
+    """The file on disk does not match the hash registered in the database."""
+
+    def __init__(self, version: str, file: str, expected: str, actual: str | None):
+        super().__init__(f"{version}/{file}: SHA-256 no coincide")
+        self.version, self.file, self.expected, self.actual = version, file, expected, actual
+
+
+@dataclass
+class LoadedModel:
+    model_id: int
+    version: str
+    model_type: ModelType
+    task: Task
+    display_name: str
+    score_label: str
+    features: list[str]
+    model_obj: dict[str, Any]
+    predictions: pd.DataFrame  # indexed by flow_id
+    inference_ms: float | None  # per-flow inference time of the r = 0 run (manifest)
+
+
+def verified_path(root: Path, rel: str, file: str, version: str, expected: str) -> Path:
+    path = root / rel / file
+    actual = file_sha256(path) if path.is_file() else None
+    if actual != expected:
+        raise ArtifactIntegrityError(version, file, expected, actual)
+    return path
+
+
+def load_model_obj(root: Path, rel: str, version: str, sha256: str) -> dict[str, Any]:
+    return joblib.load(verified_path(root, rel, MODEL, version, sha256))
+
+
+def load(root: Path, row) -> LoadedModel:
+    """`row` is an app.db.models.Model; both files are verified before being read."""
+    model_obj = load_model_obj(root, row.path, row.version, row.sha256)
+    pred_path = verified_path(root, row.path, PREDICTIONS, row.version, row.predictions_sha256)
+    predictions = pd.read_parquet(pred_path).set_index("flow_id")
+    timing = row.manifest.get("timing", {})
+    return LoadedModel(
+        model_id=row.id,
+        version=row.version,
+        model_type=row.model_type,
+        task=row.task,
+        display_name=row.manifest["display_name"],
+        score_label=row.manifest["score_label"],
+        features=list(model_obj["features"]),
+        model_obj=model_obj,
+        predictions=predictions,
+        inference_ms=timing.get("inference_per_sample_ms"),
+    )

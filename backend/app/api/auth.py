@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
 from app.api.deps import DB, CurrentSession
+from app.api.errors import errors
 from app.config import get_settings
 from app.db.enums import EventType
 from app.security import passwords, tokens
@@ -89,7 +90,7 @@ def me(ctx: CurrentSession) -> Me:
     return _me(ctx)
 
 
-@router.post("/password", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/password", status_code=status.HTTP_204_NO_CONTENT, responses=errors(400))
 def change_password(body: PasswordChange, request: Request, ctx: CurrentSession, db: DB) -> None:
     """Cambia la contraseña propia y revoca las demás sesiones del usuario."""
     user = db.merge(ctx.user)

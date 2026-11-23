@@ -6,6 +6,7 @@ All users, passwords and events created here are synthetic test data.
 """
 
 import os
+import shutil
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -22,7 +23,8 @@ from app.api.deps import _session_factory
 from app.config import get_settings
 from app.db.models import Profile, User
 from app.db.session import get_engine
-from app.main import app
+from app.main import app, start_registry
+from app.registry.store import STORE
 from app.security import passwords
 
 ORIGIN = "https://localhost"
@@ -83,11 +85,14 @@ def db_url(template_db, monkeypatch) -> Iterator[URL]:
     monkeypatch.setenv("DATABASE_URL", url.render_as_string(hide_password=False))
     monkeypatch.setenv("SESSION_SECRET", SECRET)
     monkeypatch.setenv("PUBLIC_ORIGIN", ORIGIN)
+    monkeypatch.setenv("REGISTRY_AUTOLOAD", "false")
+    STORE.clear()
     get_settings.cache_clear()
     get_engine.cache_clear()
     _session_factory.cache_clear()
     yield url
     get_engine().dispose()
+    STORE.clear()
     get_settings.cache_clear()
     get_engine.cache_clear()
     _session_factory.cache_clear()
@@ -134,3 +139,34 @@ def logged_in(db: Session, username: str, profile: str = "Administrador") -> Tes
     c = new_client()
     assert login(c, username).status_code == 200
     return c
+
+
+@pytest.fixture(scope="session")
+def synthetic_artifacts(tmp_path_factory) -> tuple[Path, Path]:
+    """Synthetic artifacts/ and results/ built once per session (read-only for tests)."""
+    from tests.artifacts import build
+
+    return build(tmp_path_factory.mktemp("synthetic"))
+
+
+@pytest.fixture
+def artifact_dirs(synthetic_artifacts, tmp_path) -> tuple[Path, Path]:
+    """A private copy that a test may tamper with."""
+    artifacts, results = synthetic_artifacts
+    shutil.copytree(artifacts, tmp_path / "artifacts")
+    shutil.copytree(results, tmp_path / "results")
+    return tmp_path / "artifacts", tmp_path / "results"
+
+
+def point_registry(monkeypatch, artifacts: Path, results: Path) -> None:
+    monkeypatch.setenv("ARTIFACTS_DIR", str(artifacts))
+    monkeypatch.setenv("RESULTS_DIR", str(results))
+    get_settings.cache_clear()
+
+
+@pytest.fixture
+def registry(db_url, synthetic_artifacts, monkeypatch):
+    """Synthetic artifacts registered and the active models loaded, as at API startup."""
+    point_registry(monkeypatch, *synthetic_artifacts)
+    start_registry()
+    return synthetic_artifacts

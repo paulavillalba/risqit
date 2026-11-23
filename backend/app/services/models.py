@@ -1,0 +1,117 @@
+"""Active models: loading into memory and the atomic switch (RF-CFG-01).
+
+Order of a switch: (1) load and verify the new artifact in memory, without publishing it;
+(2) one transaction turns the old row off and the new one on, and is committed; (3) only then
+the in-memory store is swapped. If (1) or (2) fails, neither the database nor the memory changes.
+"""
+
+from pathlib import Path
+
+from fastapi import Request
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.db.enums import EventType, ModelType, Task
+from app.db.models import Model
+from app.registry import loader
+from app.registry.loader import ArtifactIntegrityError, LoadedModel
+from app.registry.store import CLASSIFYING_TYPES, ActiveModels
+from app.services import audit
+
+
+class ModelUnavailableError(RuntimeError):
+    pass
+
+
+def artifacts_root() -> Path:
+    return Path(get_settings().artifacts_dir)
+
+
+def audit_integrity(
+    db: Session,
+    exc: ArtifactIntegrityError,
+    *,
+    stage: str,
+    actor=None,
+    request: Request | None = None,
+) -> None:
+    audit.record(
+        db,
+        EventType.ARTIFACT_REJECTED,
+        user_id=actor,
+        request=request,
+        detail={
+            "version": exc.version,
+            "archivo": exc.file,
+            "etapa": stage,
+            "motivo": "SHA-256 no coincide con el registrado",
+            "esperado": exc.expected,
+            "obtenido": exc.actual,
+        },
+    )
+
+
+def load_verified(db: Session, row: Model, *, actor=None, request=None) -> LoadedModel:
+    """Load an artifact after verifying it; an integrity failure is audited (committed)."""
+    try:
+        return loader.load(artifacts_root(), row)
+    except ArtifactIntegrityError as exc:
+        db.rollback()
+        audit_integrity(db, exc, stage="carga", actor=actor, request=request)
+        db.commit()
+        raise
+
+
+def load_active(db: Session, store: ActiveModels) -> None:
+    """Load every active classifying model into memory (API startup)."""
+    rows = db.execute(select(Model).where(Model.active)).scalars().all()
+    for row in rows:
+        if row.model_type not in CLASSIFYING_TYPES:
+            continue
+        try:
+            store.swap(load_verified(db, row))
+        except ArtifactIntegrityError as exc:
+            store.mark_unavailable(row.model_type, row.task, str(exc))
+        except OSError as exc:
+            store.mark_unavailable(row.model_type, row.task, f"no se pudo leer: {exc}")
+
+
+def set_active(
+    db: Session,
+    store: ActiveModels,
+    model_type: ModelType,
+    task: Task,
+    version: str,
+    *,
+    actor: int,
+    request: Request,
+) -> Model:
+    new = db.execute(select(Model).where(Model.version == version)).scalar_one_or_none()
+    if new is None or new.model_type != model_type or new.task != task:
+        raise LookupError("La versión no existe o no corresponde a ese algoritmo y tarea.")
+    if model_type not in CLASSIFYING_TYPES:
+        raise ValueError("El SVM clásico (control) no clasifica: no tiene modelo activo.")
+    loaded = load_verified(db, new, actor=actor, request=request)  # (1) may raise; nothing changed
+    old = db.execute(
+        select(Model).where(Model.model_type == model_type, Model.task == task, Model.active)
+    ).scalar_one_or_none()
+    if old is not None and old.id != new.id:
+        old.active = False
+        db.flush()  # the partial unique index allows only one active row
+    new.active = True
+    audit.record(
+        db,
+        EventType.ACTIVE_MODEL_CHANGED,
+        user_id=actor,
+        request=request,
+        detail={
+            "tipo": model_type.value,
+            "tarea": task.value,
+            "antes": old.version if old else None,
+            "despues": new.version,
+        },
+    )
+    db.commit()  # (2)
+    store.swap(loaded)  # (3)
+    return new

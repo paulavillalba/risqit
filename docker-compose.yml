@@ -35,6 +35,8 @@ services:
     <<: *backend
     volumes:
       - ./artifacts:/artifacts:ro
+      # Mean ± SD over the 5 repetitions for metricaModelo (decision 4 of docs/db-schema.md).
+      - ./results:/results:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3).status == 200 else 1)"]
       interval: 10s
@@ -107,6 +109,7 @@ services:
       - ./backend/app:/srv/app:ro
       - ./backend/alembic:/srv/alembic:ro
       - ./backend/tests:/srv/tests:ro
+      - ./docs:/docs:ro  # frozen contract docs/openapi.json (directory mount, not a single file)
     depends_on:
       db-test:
         condition: service_healthy

@@ -3,6 +3,7 @@
 from typing import Any
 
 from fastapi import HTTPException, Request, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.db.enums import EventType
@@ -29,3 +30,23 @@ def guarded_commit(db: Session, request: Request, ctx: AuthContext, detail: dict
         )
         db.commit()
         raise HTTPException(status.HTTP_409_CONFLICT, guard.LAST_MANAGER_MESSAGE) from exc
+
+
+class ErrorOut(BaseModel):
+    detail: str
+
+
+_DESCRIPTIONS = {
+    400: "Pedido incorrecto.",
+    401: "Sin sesión, o la sesión venció o fue revocada.",
+    403: "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+    404: "El recurso no existe.",
+    409: "Conflicto con el estado actual (nombre repetido o último gestor de perfiles).",
+    413: "El archivo supera el tamaño máximo configurado.",
+    503: "Los modelos necesarios no están disponibles (no cargados o fallaron la verificación).",
+}
+
+
+def errors(*codes: int) -> dict[int | str, dict[str, Any]]:
+    """OpenAPI `responses` entries for the given error codes, all with body {"detail": str}."""
+    return {code: {"model": ErrorOut, "description": _DESCRIPTIONS[code]} for code in codes}

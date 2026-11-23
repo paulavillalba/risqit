@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     session_secret: str = ""
     public_origin: str = "https://localhost"
     artifacts_dir: str = "/artifacts"
+    results_dir: str = "/results"
+    # Scan /artifacts and load the active models when the API starts (tests turn it off).
+    registry_autoload: bool = True
     worker_poll_seconds: float = 1.0
 
 

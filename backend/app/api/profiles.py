@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import DB, require_permission
-from app.api.errors import guarded_commit
+from app.api.errors import errors, guarded_commit
 from app.db.enums import EventType, Permission
 from app.db.models import PermissionRow, Profile, ProfilePermission, User
 from app.services import audit, guard
@@ -106,7 +106,12 @@ def list_profiles(ctx: CanReadProfiles, db: DB) -> list[ProfileOut]:
     return [_out(db, p) for p in rows]
 
 
-@router.post("/profiles", response_model=ProfileOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/profiles",
+    response_model=ProfileOut,
+    status_code=status.HTTP_201_CREATED,
+    responses=errors(409),
+)
 def create_profile(
     body: ProfileCreate, request: Request, ctx: CanManageProfiles, db: DB
 ) -> ProfileOut:
@@ -135,7 +140,7 @@ def create_profile(
 @router.patch(
     "/profiles/{profile_id}",
     response_model=ProfileOut,
-    responses={409: {"description": guard.LAST_MANAGER_MESSAGE}},
+    responses=errors(404, 409),
 )
 def update_profile(
     profile_id: int, body: ProfileUpdate, request: Request, ctx: CanManageProfiles, db: DB
