@@ -80,7 +80,7 @@ docs/
 - SHA-256 del artefacto verificado **antes** de `joblib.load`; si no coincide, se rechaza y se audita.
 - `./artifacts` montado **de solo lectura** en `api` y `worker`. Solo `web` publica puertos (443 y 80→443).
 - Argon2id; contraseña ≥ 12 caracteres contra lista local de comunes, sin reglas de composición. Sesión del lado del servidor (en BD solo el hash del token), cookie `HttpOnly; Secure; SameSite=Strict` firmada con `SESSION_SECRET`, 30 min de inactividad, logout revoca. 5 fallos → bloqueo 15 min con mensaje genérico. Verificación de `Origin` en métodos que modifican. Una sola dependencia `require_permission(...)` por código de permiso en todas las rutas. **Perfiles configurables en lugar de roles fijos (P29, 23/11):** catálogo fijo de permisos, perfiles sembrados Administrador / Analista / Auditor, editables por quien tenga "gestionar perfiles"; nunca puede quedar sin ningún usuario activo con ese permiso. Esquema: `docs/db-schema.md`.
-- Cola cuántica = tabla `resultados_clasificacion`, tomada con `FOR UPDATE SKIP LOCKED` en una sentencia atómica; subproceso con 60 s de límite; 3 intentos → `fallido`; recuperación de `en_proceso` al arrancar. Una falla del trabajador nunca afecta los resultados clásicos.
+- Cola cuántica = tabla `clasificacion` (una fila por solicitud y modelo; esquema aprobado en `docs/db-schema.md`), tomada con `FOR UPDATE SKIP LOCKED` en una sentencia atómica; subproceso con 60 s de límite; 3 intentos → `fallido`; recuperación de `en_proceso` al arrancar. Una falla del trabajador nunca afecta los resultados clásicos.
 - **Contrato OpenAPI congelado** una vez aprobado (`docs/openapi.json`); el frontend genera sus tipos desde ahí.
 
 ## Comandos (a medida que existan)
