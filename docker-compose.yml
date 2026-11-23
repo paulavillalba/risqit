@@ -61,12 +61,17 @@ services:
   web:
     build:
       context: ./frontend
+      # The nginx config is baked into the image (COPY --from=nginx). A single-file bind
+      # mount breaks on Docker Desktop + WSL after a restart: runc sees the source as a
+      # directory and the container fails to start (exit 127).
+      additional_contexts:
+        nginx: ./infra/nginx
     image: risqit-web:local
     ports:
       - "80:8080"
       - "443:8443"
     volumes:
-      - ./infra/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      # Directory mount (not a single file); the certificates never enter the image.
       - ./infra/certs:/etc/nginx/certs:ro
     depends_on:
       api:
