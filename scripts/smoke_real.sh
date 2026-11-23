@@ -32,7 +32,7 @@ trap "psql_admin 'DROP DATABASE IF EXISTS risqit_smoke WITH (FORCE)'; rm -rf '$S
 
 docker compose --profile test run --rm --no-deps -T \
   -e DATABASE_URL="postgresql+psycopg://$PGU:$PGP@db:5432/risqit_smoke" \
-  -e SESSION_SECRET=smoke-only -e PUBLIC_ORIGIN=https://localhost \
+  -e SESSION_SECRET=smoke-only -e PSEUDONYM_SECRET=smoke-only -e PUBLIC_ORIGIN=https://localhost \
   -e SMOKE_FLOW_ID -e SMOKE_ROW_B64 -e ARTIFACTS_DIR=/artifacts -e RESULTS_DIR=/results \
   -v "$PWD/artifacts:/artifacts:ro" -v "$PWD/results:/results:ro" \
   -v "$PWD/backend/scripts:/srv/scripts:ro" -v "$SMOKE_DIR:/smoke:ro" \

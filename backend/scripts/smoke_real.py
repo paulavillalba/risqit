@@ -141,7 +141,112 @@ def main() -> int:
             f"/{len(ids)} idénticos (clase y puntaje exactos)"
         )
         assert not mismatches, mismatches[:3]
+        lab_and_simulation(c, factory)
     print("OK")
+
+
+def synthetic_lab_csv(n: int, seed: int) -> bytes:
+    """SYNTHETIC lab data (random numbers, labelled as such): 6 attributes, 2 classes, and an
+    IP column that must be excluded or pseudonymized."""
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    lines = ["ip_sintetica,a1,a2,a3,a4,a5,a6,clase"]
+    for i in range(n):
+        k = i % 2
+        values = rng.normal(k, 1.0, size=6).round(6)
+        lines.append(
+            f"10.9.{i // 250}.{i % 250},{','.join(map(str, values))},"
+            f"{'sintetico_b' if k else 'sintetico_a'}"
+        )
+    return ("\n".join(lines) + "\n").encode()
+
+
+def lab_and_simulation(c, factory) -> None:
+    import hashlib
+
+    from app.trainer import __main__ as trainer
+
+    csv_headers = {"Content-Type": "text/csv"}
+    content = synthetic_lab_csv(300, seed=1)
+    report = c.post(
+        "/api/datasets/analyze",
+        content=content,
+        headers=csv_headers,
+        params={
+            "purpose": "entrenamiento",
+            "label_column": "clase",
+            "pseudonymize": "ip_sintetica",
+        },
+    ).json()
+    assert report["ok"], report["checklist"]
+    est = sum(e["seconds"] for e in report["estimate"])
+    print(
+        f"laboratorio: informe OK, {report['rows_final']} filas, {report['components']} qubits, "
+        f"estimación {est:.0f} s"
+    )
+    ds = c.post(
+        "/api/datasets",
+        content=content,
+        headers=csv_headers,
+        params={
+            "purpose": "entrenamiento",
+            "label_column": "clase",
+            "pseudonymize": "ip_sintetica",
+            "name": "sintético",
+            "raw_sha256": hashlib.sha256(content).hexdigest(),
+        },
+    ).json()
+    training = c.post("/api/trainings", json={"dataset_id": ds["id"]}).json()
+    t0 = time.perf_counter()
+    assert trainer.process_training(factory, "/config/experiment.yaml")
+    detail = c.get(f"/api/trainings/{training['id']}").json()
+    assert detail["state"] == "completado", detail
+    print(
+        f"entrenamiento de los 4 modelos (300 filas sintéticas): {time.perf_counter() - t0:.1f} s; "
+        + ", ".join(
+            f"{m['model_type']} F1 CV {m['cv_f1_macro']:.3f}"
+            for m in detail["classical"] + detail["quantum"]
+        )
+    )
+    other = synthetic_lab_csv(200, seed=2)
+    ds2 = c.post(
+        "/api/datasets",
+        content=other,
+        headers=csv_headers,
+        params={
+            "purpose": "clasificacion",
+            "label_column": "clase",
+            "name": "sintético 2",
+            "raw_sha256": hashlib.sha256(other).hexdigest(),
+        },
+    ).json()
+    job = c.post(
+        "/api/dataset-classifications",
+        json={"training_id": training["id"], "dataset_id": ds2["id"]},
+    ).json()
+    assert trainer.process_classification(factory)
+    comp = c.get(f"/api/dataset-classifications/{job['id']}").json()
+    assert comp["state"] == "completado"
+    print(
+        "clasificación de conjunto (200 filas): "
+        + ", ".join(
+            f"{m['model_type']} F1 {m['f1_macro']:.3f} ({m['time_per_flow_ms']:.3f} ms/flujo)"
+            for m in comp["classical"] + comp["quantum"]
+        )
+        + f"; desacuerdos {comp['disagreements']}"
+    )
+
+    assert c.post("/api/simulation/start", json={"task": "binaria", "rate": 5}).status_code == 200
+    time.sleep(3)
+    stopped = c.post("/api/simulation/stop").json()
+    alerts = c.get("/api/alerts", params={"page_size": 100}).json()
+    sim_alerts = [a for a in alerts["items"] if a["request"]["origin"] == "simulacion"]
+    print(
+        f"simulación: {stopped['flows']} flujos en ~3 s a 5/s; {len(sim_alerts)} alertas "
+        f"(severidades: {sorted({a['severity'] for a in sim_alerts})})"
+    )
+    assert 13 <= stopped["flows"] <= 17
     return 0
 
 
