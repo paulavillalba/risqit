@@ -63,6 +63,21 @@ class ModelResult(BaseModel):
     attempts: int
 
 
+class Verdict(BaseModel):
+    """The analyst's verdict on the true class (retroalimentacion)."""
+
+    true_class: TrafficClass
+    origin: str  # "alerta" | "historial"
+    username: str
+    recorded_at: datetime
+
+
+class AlertRef(BaseModel):
+    id: int
+    state: str
+    severity: str
+
+
 class ClassificationOut(BaseModel):
     request_id: int
     task: Task
@@ -74,3 +89,5 @@ class ClassificationOut(BaseModel):
     results: list[ModelResult]
     disagreement: bool  # completed models predicted different classes
     features: dict[str, Any] | None = None
+    verdict: Verdict | None = None
+    alert: AlertRef | None = None

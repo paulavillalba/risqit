@@ -18,6 +18,7 @@ from app.db.models import Classification, ClassificationRequest
 from app.registry.inference import predict
 from app.registry.loader import LoadedModel
 from app.registry.store import CLASSIFYING_TYPES, ActiveModels
+from app.services import alerts
 
 
 class ModelsUnavailableError(RuntimeError):
@@ -80,7 +81,12 @@ def _queued(model: LoadedModel) -> Classification:
 
 
 def classify_test_flow(
-    db: Session, store: ActiveModels, user_id: int, task: Task, flow_id: int
+    db: Session,
+    store: ActiveModels,
+    user_id: int,
+    task: Task,
+    flow_id: int,
+    origin: FlowOrigin = FlowOrigin.TEST,
 ) -> ClassificationRequest:
     models = active_models(store, task)
     rows = {}
@@ -90,7 +96,7 @@ def classify_test_flow(
         rows[model_type] = model.predictions.loc[flow_id]
     request = ClassificationRequest(
         user_id=user_id,
-        origin=FlowOrigin.TEST,
+        origin=origin,
         task=task,
         test_flow_id=flow_id,
         true_label=TrafficClass(str(rows[ModelType.RF]["y_true"])),
@@ -101,6 +107,8 @@ def classify_test_flow(
             _done(model, str(row["y_pred"]), float(row["score"]), model.inference_ms or 0.0)
         )
     db.add(request)
+    db.flush()
+    alerts.ensure_alert(db, request.id)
     db.commit()
     return request
 
@@ -149,6 +157,9 @@ def classify_rows(
             request.classifications.append(_queued(models[ModelType.QSVC]))
         db.add(request)
         requests.append(request)
+    db.flush()
+    for request in requests:
+        alerts.ensure_alert(db, request.id)
     db.commit()
     return requests, batch_id
 

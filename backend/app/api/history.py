@@ -1,19 +1,29 @@
+"""Historial (with the analyst's verdict) and the feedback export for retraining."""
+
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import exists, func, select
 
 from app.api.deps import DB, require_permission
+from app.api.errors import errors
 from app.api.schemas import ClassificationOut
-from app.db.enums import FlowOrigin, ModelType, Permission, TrafficClass
-from app.db.models import Classification, ClassificationRequest, Model
+from app.db.enums import FeedbackOrigin, FlowOrigin, ModelType, Permission, TrafficClass
+from app.db.models import Classification, ClassificationRequest, Feedback, Model, User
+from app.registry.store import ActiveModels, get_store
+from app.services import alerts
 from app.services.auth import AuthContext
+from app.services.export import CSV_RESPONSE, csv_response
 from app.services.results import load_requests, to_out
 
 router = APIRouter(prefix="/history", tags=["history"])
+feedback_router = APIRouter(prefix="/feedback", tags=["history"])
 CanViewHistory = Annotated[AuthContext, Depends(require_permission(Permission.VIEW_HISTORY))]
+CanRecordFeedback = Annotated[AuthContext, Depends(require_permission(Permission.RECORD_FEEDBACK))]
+EXPORT_LIMIT = 50_000
 
 
 class HistoryPage(BaseModel):
@@ -23,22 +33,11 @@ class HistoryPage(BaseModel):
     page_size: int
 
 
-@router.get("", response_model=HistoryPage)
-def history(
-    ctx: CanViewHistory,
-    db: DB,
-    from_: Annotated[datetime | None, Query(alias="from")] = None,
-    to: datetime | None = None,
-    model: ModelType | None = None,
-    origin: FlowOrigin | None = None,
-    label: TrafficClass | None = None,
-    page: Annotated[int, Query(ge=1)] = 1,
-    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
-) -> HistoryPage:
-    """Historial de solicitudes, de la más reciente a la más vieja.
+class VerdictIn(BaseModel):
+    true_class: TrafficClass
 
-    `model` y `label` filtran por resultado: solicitudes en las que ese modelo (o cualquiera,
-    si no se indica) predijo esa clase."""
+
+def _filters(from_, to, model, origin, label):
     R = ClassificationRequest
     filters = []
     if from_ is not None:
@@ -57,6 +56,30 @@ def history(
         if model is not None:
             sub = sub.join(Model, Model.id == Classification.model_id)
         filters.append(exists(sub))
+    return filters
+
+
+FromQ = Annotated[datetime | None, Query(alias="from")]
+
+
+@router.get("", response_model=HistoryPage)
+def history(
+    ctx: CanViewHistory,
+    db: DB,
+    from_: FromQ = None,
+    to: datetime | None = None,
+    model: ModelType | None = None,
+    origin: FlowOrigin | None = None,
+    label: TrafficClass | None = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> HistoryPage:
+    """Historial de solicitudes, de la más reciente a la más vieja.
+
+    `model` y `label` filtran por resultado: solicitudes en las que ese modelo (o cualquiera,
+    si no se indica) predijo esa clase."""
+    R = ClassificationRequest
+    filters = _filters(from_, to, model, origin, label)
     total = db.execute(select(func.count()).select_from(R).where(*filters)).scalar_one()
     ids = (
         db.execute(
@@ -71,4 +94,167 @@ def history(
     )
     return HistoryPage(
         items=to_out(db, load_requests(db, ids)), total=total, page=page, page_size=page_size
+    )
+
+
+def _prediction_columns(item: ClassificationOut) -> list:
+    by = {m.model_type.value: m for m in item.results}
+    out = []
+    for key in ("rf", "xgb", "qsvc"):
+        m = by.get(key)
+        out += [
+            m.predicted_class.value if m and m.predicted_class else None,
+            m.score if m else None,
+            m.state.value if m else None,
+        ]
+    return out
+
+
+@router.get("/export.csv", response_class=Response, responses=CSV_RESPONSE)
+def export_history(
+    request: Request,
+    ctx: CanViewHistory,
+    db: DB,
+    from_: FromQ = None,
+    to: datetime | None = None,
+    model: ModelType | None = None,
+    origin: FlowOrigin | None = None,
+    label: TrafficClass | None = None,
+):
+    """Historial filtrado en CSV (hasta 50.000 filas)."""
+    R = ClassificationRequest
+    ids = (
+        db.execute(
+            select(R.id)
+            .where(*_filters(from_, to, model, origin, label))
+            .order_by(R.id)
+            .limit(EXPORT_LIMIT)
+        )
+        .scalars()
+        .all()
+    )
+    rows = []
+    for i in range(0, len(ids), 1000):
+        for item in to_out(db, load_requests(db, ids[i : i + 1000])):
+            rows.append(
+                [
+                    item.request_id,
+                    item.requested_at,
+                    item.username,
+                    item.origin.value,
+                    item.task.value,
+                    item.test_flow_id,
+                    item.true_label.value if item.true_label else None,
+                    *_prediction_columns(item),
+                    item.disagreement,
+                    item.verdict.true_class.value if item.verdict else None,
+                    item.alert.severity if item.alert else None,
+                ]
+            )
+    return csv_response(
+        db,
+        name="historial",
+        header=[
+            "solicitud",
+            "fecha",
+            "usuario",
+            "origen",
+            "tarea",
+            "flow_id",
+            "etiqueta_real",
+            "clase_rf",
+            "puntaje_rf",
+            "estado_rf",
+            "clase_xgb",
+            "puntaje_xgb",
+            "estado_xgb",
+            "clase_qsvc",
+            "puntaje_qsvc",
+            "estado_qsvc",
+            "desacuerdo",
+            "veredicto",
+            "severidad_alerta",
+        ],
+        rows=rows,
+        actor=ctx.user.id,
+        http=request,
+        filters={"desde": from_, "hasta": to, "modelo": model, "origen": origin, "clase": label},
+    )
+
+
+@router.put("/{request_id}/verdict", response_model=ClassificationOut, responses=errors(404))
+def set_verdict(
+    request_id: int, body: VerdictIn, request: Request, ctx: CanRecordFeedback, db: DB
+) -> ClassificationOut:
+    """Marca la clasificación como correcta o incorrecta indicando la clase real."""
+    req = db.get(ClassificationRequest, request_id)
+    if req is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "La solicitud no existe.")
+    try:
+        alerts.record_feedback(
+            db, req, body.true_class, FeedbackOrigin.HISTORY, actor=ctx.user.id, http=request
+        )
+    except alerts.AlertRuleError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    db.commit()
+    return to_out(db, load_requests(db, [request_id]), with_features=True)[0]
+
+
+@feedback_router.get("/export.csv", response_class=Response, responses=CSV_RESPONSE)
+def export_feedback(
+    request: Request,
+    ctx: CanRecordFeedback,
+    db: DB,
+    store: Annotated[ActiveModels, Depends(get_store)],
+):
+    """Retroalimentación como CSV etiquetado para reentrenar: los atributos de los registros
+    manuales y de lote; para los flujos de prueba y simulados, solo su `flow_id` (conjunto
+    público). Las columnas de identificación son texto, así que al volver a subir el archivo
+    como conjunto de datos quedan excluidas automáticamente y no se usan como atributos."""
+    rows_db = db.execute(
+        select(Feedback, ClassificationRequest, User.username)
+        .join(ClassificationRequest, ClassificationRequest.id == Feedback.request_id)
+        .join(User, User.id == Feedback.user_id)
+        .order_by(Feedback.id)
+        .limit(EXPORT_LIMIT)
+    ).all()
+    features: list[str] = []
+    for _, req, _ in rows_db:
+        if req.features:
+            features = list(req.features)
+            break
+    rows = []
+    for fb, req, username in rows_db:
+        values = [req.features.get(f) if req.features else None for f in features]
+        flow = f"F{req.test_flow_id}" if req.test_flow_id is not None else None
+        rows.append(
+            [
+                f"S{req.id}",
+                req.origin.value,
+                req.task.value,
+                flow,
+                *values,
+                fb.true_class.value,
+                fb.origin.value,
+                username,
+                fb.recorded_at,
+            ]
+        )
+    return csv_response(
+        db,
+        name="retroalimentacion",
+        header=[
+            "solicitud",
+            "origen",
+            "tarea",
+            "flow_id",
+            *features,
+            "clase_verificada",
+            "origen_veredicto",
+            "analista",
+            "fecha_veredicto",
+        ],
+        rows=rows,
+        actor=ctx.user.id,
+        http=request,
     )

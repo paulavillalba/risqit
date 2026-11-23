@@ -5,9 +5,10 @@ from collections.abc import Sequence
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.api.schemas import ClassificationOut, ModelResult
+from app.api.schemas import AlertRef, ClassificationOut, ModelResult, Verdict
 from app.db.enums import JobState, ModelType
-from app.db.models import Classification, ClassificationRequest, User
+from app.db.models import Alert, Classification, ClassificationRequest, Feedback, User
+from app.services.alerts import severity_expr
 
 TYPE_ORDER = {ModelType.RF: 0, ModelType.XGB: 1, ModelType.QSVC: 2, ModelType.SVM: 3}
 
@@ -34,11 +35,19 @@ def load_requests(db: Session, ids: Sequence[int]) -> list[ClassificationRequest
 def to_out(
     db: Session, requests: Sequence[ClassificationRequest], *, with_features: bool = False
 ) -> list[ClassificationOut]:
-    users = dict(
-        db.execute(
-            select(User.id, User.username).where(User.id.in_({r.user_id for r in requests}))
+    ids = [r.id for r in requests]
+    feedback = {
+        f.request_id: f
+        for f in db.execute(select(Feedback).where(Feedback.request_id.in_(ids))).scalars()
+    }
+    alerts = {
+        a.request_id: (a, sev)
+        for a, sev in db.execute(
+            select(Alert, severity_expr()).where(Alert.request_id.in_(ids))
         ).all()
-    )
+    }
+    user_ids = {r.user_id for r in requests} | {f.user_id for f in feedback.values()}
+    users = dict(db.execute(select(User.id, User.username).where(User.id.in_(user_ids))).all())
     out = []
     for r in requests:
         results = sorted(
@@ -72,6 +81,17 @@ def to_out(
                 results=results,
                 disagreement=len(done) > 1,
                 features=r.features if with_features else None,
+                verdict=Verdict(
+                    true_class=fb.true_class,
+                    origin=fb.origin.value,
+                    username=users.get(fb.user_id, ""),
+                    recorded_at=fb.recorded_at,
+                )
+                if (fb := feedback.get(r.id))
+                else None,
+                alert=AlertRef(id=al[0].id, state=al[0].state.value, severity=al[1])
+                if (al := alerts.get(r.id))
+                else None,
             )
         )
     return out
