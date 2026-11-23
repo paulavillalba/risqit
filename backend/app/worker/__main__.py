@@ -11,19 +11,23 @@ import logging
 import signal
 import threading
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import get_settings
-from app.db.enums import EventType, ModelType
+from app.db.enums import EventType, ModelType, WorkerType
 from app.db.models import Model
 from app.db.session import get_engine
-from app.services import audit
+from app.services import audit, datasets
+from app.services import queues as lab_queues
 from app.worker import queue, runner
 from app.worker.runner import InferenceProcess, ModelRef
 
 log = logging.getLogger("risqit.worker")
+NAME = "cuantico"
+PURGE_EVERY = timedelta(days=1)  # daily retention purge of lab datasets (also at startup)
 
 
 def _audit_integrity(db: Session, version: str) -> None:
@@ -123,6 +127,8 @@ def run(
     factory = factory or sessionmaker(bind=get_engine(), expire_on_commit=False)
     inference = InferenceProcess(artifacts_dir or get_settings().artifacts_dir, target)
     warm = Warmer(inference)
+    started = datetime.now(UTC)
+    last_purge: datetime | None = None
     with factory() as db:
         recovered = queue.recover(db)
     if recovered:
@@ -132,6 +138,13 @@ def run(
         while not stop.is_set():
             iterations += 1
             try:
+                with factory() as db:
+                    lab_queues.heartbeat(db, NAME, WorkerType.QUANTUM, started)
+                if last_purge is None or datetime.now(UTC) - last_purge >= PURGE_EVERY:
+                    with factory() as db:
+                        if purged := datasets.purge_expired(db):
+                            log.info("Purga por retención: conjuntos %s", purged)
+                    last_purge = datetime.now(UTC)
                 busy = process_one(factory, inference, timeout_s)
                 if not busy:
                     warmed = warm(factory, timeout_s)

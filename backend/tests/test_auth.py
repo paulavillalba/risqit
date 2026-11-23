@@ -24,7 +24,18 @@ def test_login_sets_hardened_cookie_and_stores_only_the_token_hash(client, db):
     body = response.json()
     assert body["username"] == "synthetic-ana"
     assert body["profile"]["name"] == "Analista"
-    assert body["permissions"] == ["clasificar_flujos", "ver_historial", "ver_panel"]
+    assert body["permissions"] == [  # P29 + increment 6B (docs/db-schema.md, section 13)
+        "clasificar_flujos",
+        "ejecutar_simulacion",
+        "entrenar_modelos",
+        "gestionar_alertas",
+        "gestionar_conjuntos_datos",
+        "registrar_retroalimentacion",
+        "ver_alertas",
+        "ver_historial",
+        "ver_laboratorio",
+        "ver_panel",
+    ]
     cookie = response.headers["set-cookie"]
     for attribute in ("HttpOnly", "Secure", "SameSite=strict", "Path=/api"):
         assert attribute.lower() in cookie.lower()

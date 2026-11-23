@@ -47,6 +47,10 @@ def test_every_route_declares_a_guard_unless_public():
 def test_permission_routes_map_to_the_approved_codes():
     panel, classify, hist = {"ver_panel"}, {"clasificar_flujos"}, {"ver_historial"}
     configure = {"modificar_configuracion"}
+    alerts_view, alerts_manage = {"ver_alertas"}, {"gestionar_alertas"}
+    simulate = {"ejecutar_simulacion"}
+    datasets, train = {"gestionar_conjuntos_datos"}, {"entrenar_modelos"}
+    lab_view = {"ver_laboratorio", "gestionar_conjuntos_datos", "entrenar_modelos"}
     expected = {
         ("GET", "/api/users"): {"gestionar_usuarios"},
         ("POST", "/api/users"): {"gestionar_usuarios"},
@@ -75,6 +79,35 @@ def test_permission_routes_map_to_the_approved_codes():
         ("POST", "/api/classify/batch"): classify,
         ("GET", "/api/classifications/{request_id}"): classify,
         ("GET", "/api/history"): hist,
+        ("GET", "/api/history/export.csv"): hist,
+        ("PUT", "/api/history/{request_id}/verdict"): {"registrar_retroalimentacion"},
+        ("GET", "/api/feedback/export.csv"): {"registrar_retroalimentacion"},
+        ("GET", "/api/alerts"): alerts_view,
+        ("GET", "/api/alerts/export.csv"): alerts_view,
+        ("GET", "/api/alerts/{alert_id}"): alerts_view,
+        ("GET", "/api/alerts/assignees"): alerts_manage,
+        ("PATCH", "/api/alerts/{alert_id}"): alerts_manage,
+        ("POST", "/api/alerts/{alert_id}/comments"): alerts_manage,
+        ("GET", "/api/simulation"): simulate,
+        ("POST", "/api/simulation/start"): simulate,
+        ("POST", "/api/simulation/stop"): simulate,
+        ("GET", "/api/simulation/feed"): simulate,
+        ("GET", "/api/system/status"): {"ver_estado_sistema"},
+        ("GET", "/api/datasets/limits"): lab_view,
+        ("POST", "/api/datasets/analyze"): datasets,
+        ("POST", "/api/datasets"): datasets,
+        ("GET", "/api/datasets"): lab_view,
+        ("GET", "/api/datasets/{dataset_id}"): lab_view,
+        ("DELETE", "/api/datasets/{dataset_id}"): datasets,
+        ("POST", "/api/trainings"): train,
+        ("GET", "/api/trainings"): lab_view,
+        ("GET", "/api/trainings/{training_id}"): lab_view,
+        ("GET", "/api/trainings/{training_id}/export.csv"): lab_view,
+        ("POST", "/api/dataset-classifications"): train,
+        ("GET", "/api/dataset-classifications"): lab_view,
+        ("GET", "/api/dataset-classifications/{job_id}"): lab_view,
+        ("GET", "/api/dataset-classifications/{job_id}/disagreements"): lab_view,
+        ("GET", "/api/dataset-classifications/{job_id}/export.csv"): lab_view,
     }
     found = {}
     for method, path, route in _api_routes():
@@ -161,3 +194,10 @@ def test_deactivated_profile_grants_nothing_but_session_works(db_url, db):
 def test_unauthenticated_requests_get_401_not_403(client):
     for method, path in (("GET", "/api/users"), ("GET", "/api/audit"), ("POST", "/api/profiles")):
         assert client.request(method, path, headers={"Origin": ORIGIN}, json={}).status_code == 401
+
+
+def test_every_setting_has_bounds():
+    from app.api.config import SETTING_BOUNDS
+    from app.db.enums import SettingKey
+
+    assert set(SETTING_BOUNDS) == set(SettingKey)

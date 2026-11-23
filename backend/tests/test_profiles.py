@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.exc import DBAPIError
 
-from app.db.enums import EventType
+from app.db.enums import EventType, Permission
 from app.db.models import AuditEvent, Profile, User
 from app.services.guard import LAST_MANAGER_MESSAGE
 from tests.conftest import PASSWORD, logged_in, login, make_user, new_client
@@ -83,7 +83,7 @@ def test_unknown_permission_code_is_rejected(db_url, db):
 def test_permission_catalog_is_listed(db_url, db):
     admin = logged_in(db, "synthetic-admin")
     codes = [p["code"] for p in admin.get("/api/permissions").json()]
-    assert len(codes) == 7 and "gestionar_perfiles" in codes
+    assert len(codes) == len(Permission) == 15 and "gestionar_perfiles" in codes
 
 
 # --- users ----------------------------------------------------------------------------------
@@ -210,7 +210,11 @@ def test_guard_blocks_removing_the_permission(db_url, db):
     pid = profile_id(db, "Administrador")
     r = admin.patch(f"/api/profiles/{pid}", json={"permissions": ["ver_panel"]})
     _assert_blocked(
-        r, db, lambda: len(db.get(Profile, pid).permission_links) == 7 or pytest.fail("removed")
+        r,
+        db,
+        lambda: (
+            len(db.get(Profile, pid).permission_links) == len(Permission) or pytest.fail("removed")
+        ),
     )
 
 

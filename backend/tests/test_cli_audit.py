@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.cli.__main__ import create_admin, main
-from app.db.enums import EventType
+from app.db.enums import EventType, Permission
 from app.db.models import AuditEvent, User
 from app.security.passwords import PasswordPolicyError
 from tests.conftest import PASSWORD, logged_in, login, new_client
@@ -21,7 +21,7 @@ def test_create_admin_from_stdin(db_url, db, monkeypatch, capsys):
     assert event.event_type == EventType.USER_CREATED and event.detail["origen"] == "cli"
     me = new_client()
     login(me, "synthetic-root")
-    assert len(me.get("/api/auth/me").json()["permissions"]) == 7
+    assert len(me.get("/api/auth/me").json()["permissions"]) == len(Permission)
 
 
 def test_create_admin_rejects_weak_password_and_duplicates(db_url, db, monkeypatch):

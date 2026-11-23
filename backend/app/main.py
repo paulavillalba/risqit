@@ -8,14 +8,17 @@ from fastapi import FastAPI
 from sqlalchemy.orm import Session
 
 from app.api import (
+    alerts,
     audit,
     auth,
     classify,
     config,
     health,
     history,
+    lab,
     metrics,
     models,
+    monitoring,
     profiles,
     users,
 )
@@ -26,6 +29,7 @@ from app.registry import scan
 from app.registry.store import STORE
 from app.security import origin
 from app.services import models as model_service
+from app.services.simulation import SIMULATOR
 
 log = logging.getLogger("risqit.api")
 
@@ -54,11 +58,13 @@ async def lifespan(_: FastAPI):
     if get_settings().registry_autoload:
         start_registry()
     yield
+    if SIMULATOR.state.running:  # a simulation never outlives the API process
+        SIMULATOR.stop()
 
 
 app = FastAPI(
     title="RisQit API",
-    version="1.0.0",  # frozen contract (docs/openapi.json)
+    version="2.0.0",  # frozen contract (docs/openapi.json); v2 adds increment 6B
     description="Detección de intrusiones híbrida clásico-cuántica sobre CIC-IDS2017.",
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
@@ -67,9 +73,15 @@ app = FastAPI(
 )
 API_PREFIX = "/api"
 # Every router of the API; tests walk this tuple to check that each route has a guard.
-ROUTERS = tuple(
-    module.router
-    for module in (health, auth, users, profiles, audit, models, config, metrics, classify, history)
+ROUTERS = (
+    *(
+        m.router
+        for m in (health, auth, users, profiles, audit, models, config, metrics, classify, history)
+    ),
+    history.feedback_router,
+    alerts.router,
+    monitoring.router,
+    lab.router,
 )
 
 origin.install(app)

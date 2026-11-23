@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.enums import EventType, MetricName, MetricScope, ModelType, Task
+from app.db.enums import EventType, MetricName, MetricScope, ModelType, SettingKey, Task
 from app.db.models import AuditEvent, Model, ModelMetric
 from app.main import start_registry
 from app.registry import loader
@@ -308,8 +308,7 @@ def test_settings(registry, db):
     admin = logged_in(db, "synthetic-admin")
     analyst = logged_in(db, "synthetic-analyst", "Analista")
     assert {s["key"] for s in analyst.get("/api/config/settings").json()} == {
-        "lote_tamano_maximo_mb",
-        "lote_filas_maximas_qsvc",
+        k.value for k in SettingKey
     }
     assert (
         analyst.put(

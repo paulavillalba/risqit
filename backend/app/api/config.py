@@ -29,6 +29,15 @@ Store = Annotated[ActiveModels, Depends(get_store)]
 SETTING_BOUNDS = {
     SettingKey.BATCH_MAX_MB: (1, 50),
     SettingKey.BATCH_MAX_QSVC_ROWS: (0, 10_000),
+    SettingKey.DATASET_MAX_MB: (1, 50),  # nginx accepts bodies up to 51 MB
+    SettingKey.DATASET_MIN_ATTRIBUTES: (2, 50),
+    SettingKey.DATASET_MAX_CLASSES: (2, 20),
+    SettingKey.DATASET_MIN_ROWS_PER_CLASS: (5, 1_000),  # 5-fold CV needs >= 5 per class
+    SettingKey.DATASET_MAX_TRAIN_ROWS: (50, 4_000),  # the experiment's largest size
+    SettingKey.DATASET_MAX_CLASSIFY_ROWS: (1, 50_000),
+    SettingKey.DATASET_RETENTION_DAYS: (1, 365),
+    SettingKey.TRAINING_MAX_MINUTES: (5, 480),
+    SettingKey.SIMULATION_MAX_RATE: (1, 50),
 }
 
 
