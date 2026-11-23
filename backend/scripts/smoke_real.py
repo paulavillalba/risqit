@@ -9,18 +9,21 @@ import base64
 import os
 import sys
 import time
+from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from alembic import command
-from alembic.config import Config
 from app.db.models import Model, ModelMetric, Profile, User
 from app.db.session import get_engine
 from app.main import app
+from app.registry.loader import load
 from app.security.passwords import hash_password
 from app.worker import __main__ as worker
+from app.worker.runner import InferenceProcess
 
 ORIGIN = os.environ.get("PUBLIC_ORIGIN", "https://localhost")
 
@@ -30,38 +33,61 @@ def main() -> int:
     engine = get_engine()
     with Session(engine) as db:
         pid = db.execute(select(Profile.id).where(Profile.name == "Analista")).scalar_one()
-        db.add(User(username="smoke-analyst", password_hash=hash_password("smoke test passphrase"),
-                    profile_id=pid))
+        db.add(
+            User(
+                username="smoke-analyst",
+                password_hash=hash_password("smoke test passphrase"),
+                profile_id=pid,
+            )
+        )
         db.commit()
     t0 = time.perf_counter()
     with TestClient(app, base_url="https://testserver", headers={"Origin": ORIGIN}) as c:
         print(f"arranque + registro: {time.perf_counter() - t0:.1f} s")
         with Session(engine) as db:
-            print("modelos:", db.execute(select(func.count()).select_from(Model)).scalar_one(),
-                  "| métricas:", db.execute(select(func.count()).select_from(ModelMetric)).scalar_one(),
-                  "| activos:", sorted(db.execute(select(Model.version).where(Model.active)).scalars()))
-        assert c.post("/api/auth/login", json={"username": "smoke-analyst",
-                                               "password": "smoke test passphrase"}).status_code == 200
+            print(
+                "modelos:",
+                db.execute(select(func.count()).select_from(Model)).scalar_one(),
+                "| métricas:",
+                db.execute(select(func.count()).select_from(ModelMetric)).scalar_one(),
+                "| activos:",
+                sorted(db.execute(select(Model.version).where(Model.active)).scalars()),
+            )
+        assert (
+            c.post(
+                "/api/auth/login",
+                json={"username": "smoke-analyst", "password": "smoke test passphrase"},
+            ).status_code
+            == 200
+        )
         active = c.get("/api/config/active").json()
         assert all(a["loaded"] for a in active), active
         flow_id = int(os.environ["SMOKE_FLOW_ID"])
         row = base64.b64decode(os.environ["SMOKE_ROW_B64"]).decode()
         t0 = time.perf_counter()
-        test = c.post("/api/classify/test-flow", json={"flow_id": flow_id, "task": "binaria"}).json()
-        print(f"flujo de prueba {flow_id}: {(time.perf_counter() - t0) * 1000:.0f} ms",
-              [(m['model_type'], m['predicted_class']) for m in test["results"]],
-              "real:", test["true_label"])
+        test = c.post(
+            "/api/classify/test-flow", json={"flow_id": flow_id, "task": "binaria"}
+        ).json()
+        print(
+            f"flujo de prueba {flow_id}: {(time.perf_counter() - t0) * 1000:.0f} ms",
+            [(m["model_type"], m["predicted_class"]) for m in test["results"]],
+            "real:",
+            test["true_label"],
+        )
         t0 = time.perf_counter()
         manual = c.post("/api/classify/manual", json={"task": "binaria", "csv_row": row})
         elapsed = time.perf_counter() - t0
         assert manual.status_code == 201, manual.text
         body = manual.json()
-        print(f"registro manual (RNF-03, clásicos): {elapsed * 1000:.0f} ms",
-              [(m['model_type'], m['state'], m['predicted_class']) for m in body["results"]])
+        print(
+            f"registro manual (RNF-03, clásicos): {elapsed * 1000:.0f} ms",
+            [(m["model_type"], m["state"], m["predicted_class"]) for m in body["results"]],
+        )
         assert elapsed < 2.0
         factory = sessionmaker(bind=engine, expire_on_commit=False)
         t0 = time.perf_counter()
-        assert worker.process_one(factory, "/artifacts", 60)
+        inference = InferenceProcess("/artifacts")
+        assert worker.process_one(factory, inference, 60)
         print(f"trabajador (QSVC, 8 qubits): {time.perf_counter() - t0:.1f} s")
         polled = c.get(f"/api/classifications/{body['request_id']}").json()
         q_manual, q_test = polled["results"][2], test["results"][2]
@@ -69,10 +95,52 @@ def main() -> int:
         print("QSVC guardado:  ", q_test["predicted_class"], q_test["score"])
         assert q_manual["state"] == "completado"
         assert q_manual["predicted_class"] == q_test["predicted_class"]
-        assert abs(q_manual["score"] - q_test["score"]) < 1e-9
+        assert q_manual["score"] == q_test["score"]  # exact since the 256-row padding
         for i in (0, 1):  # RF and XGB computed live == stored predictions of the experiment
             assert polled["results"][i]["predicted_class"] == test["results"][i]["predicted_class"]
             assert abs(polled["results"][i]["score"] - test["results"][i]["score"]) < 1e-9
+        # 100-row batch of real test flows through the worker (kernel cache already warm).
+        csv_bytes = Path("/smoke/batch.csv").read_bytes()
+        ids = [int(i) for i in Path("/smoke/ids.txt").read_text().split()]
+        batch = c.post(
+            "/api/classify/batch",
+            data={"task": "binaria"},
+            files={"file": ("lote_real.csv", csv_bytes, "text/csv")},
+        ).json()
+        assert batch["valid_rows"] == len(ids) and batch["qsvc_enqueued"] == len(ids), batch
+        t0 = time.perf_counter()
+        while worker.process_one(factory, inference, 60):
+            pass
+        total = time.perf_counter() - t0
+        inference.close()
+        results = [
+            c.get(f"/api/classifications/{rid}").json()["results"][2]
+            for rid in batch["request_ids"]
+        ]
+        assert all(r["state"] == "completado" for r in results)
+        per_flow = sum(r["time_ms"] for r in results) / len(results)
+        print(
+            f"lote de {len(ids)} filas, QSVC en el trabajador: {total:.2f} s en total, "
+            f"{per_flow:.2f} ms de inferencia por flujo"
+        )
+        with Session(engine) as db:
+            row = db.execute(
+                select(Model).where(
+                    Model.active, Model.model_type == "qsvc", Model.task == "binaria"
+                )
+            ).scalar_one()
+            qsvc_stored = load(Path("/artifacts"), row).predictions
+        mismatches = [
+            (fid, r["predicted_class"], r["score"])
+            for fid, r in zip(ids, results, strict=True)
+            if r["predicted_class"] != qsvc_stored.loc[fid, "y_pred"]
+            or r["score"] != qsvc_stored.loc[fid, "score"]
+        ]
+        print(
+            f"QSVC del trabajador vs. guardado por el experimento: {len(ids) - len(mismatches)}"
+            f"/{len(ids)} idénticos (clase y puntaje exactos)"
+        )
+        assert not mismatches, mismatches[:3]
     print("OK")
     return 0
 

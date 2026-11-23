@@ -50,3 +50,24 @@ El registro manual usó un flujo real de la prueba pegado como fila CSV, así qu
 ## Suite
 
 Experimental 150 ✓ (se agregó la prueba de permisos de los artefactos), servicio **100** ✓ dentro de Docker, interfaz 1 ✓. Lint del servicio limpio.
+
+## Actualización 23/11 — Caché del kernel del QSVC (fase 0 del alcance ampliado)
+
+- **Qué cambió:** el trabajador mantiene un proceso de inferencia de larga duración que, al cargar un artefacto del QSVC (verificado por SHA-256), simula **una sola vez** los vectores de estado de sus vectores de soporte y los guarda en memoria. Se arma al iniciar el trabajador para los QSVC activos y otra vez solo cuando cambia el modelo activo. Si una tarea supera los 60 s o el proceso falla, se lo mata y se reinicia, y la caché se reconstruye. Es lo mismo que hacía el experimento, que simulaba una vez los estados de entrenamiento para los 10.000 flujos de prueba.
+- **Predicciones idénticas:**
+  - El kernel con caché repite entrada por entrada las operaciones de `FidelityStatevectorKernel` (diferencia 0,0).
+  - Las columnas que no son vectores de soporte quedan en 0 sin cambiar nada, porque libsvm no las lee.
+  - Transformar un solo flujo daba diferencias de 10⁻¹⁵ en el pipeline: OpenBLAS suma distinto las matrices chicas. Ahora la inferencia rellena las entradas hasta un bloque de 256 filas, con lo que reproduce exactamente la aritmética del experimento.
+- **Verificación con los artefactos reales:**
+  - `backend/scripts/check_qsvc_cache.py --all`: los 28 QSVC × 200 flujos reales, uno por uno, con **las mismas clases y una diferencia de puntaje exactamente 0**.
+  - `check_inference_parity.py` sigue en 0 para los 4 algoritmos.
+- **Latencia:**
+
+| Medición | Antes | Ahora |
+|---|---:|---:|
+| QSVC por flujo (28 artefactos, 200 flujos c/u) | ≈ 9,8 s | **3,3 ms** de media (p95 4,5 ms) |
+| Armado de la caché por modelo | — | 0,1–1,0 s (649 vectores de soporte como máximo) |
+| Primer flujo con el trabajador recién iniciado (proceso + caché) | ≈ 9,8 s | 2,6 s |
+| Lote de 100 filas reales, QSVC en el trabajador (`make smoke-real`) | ≈ 16 min (estimado) | **1,17 s** en total (4,5 ms de inferencia por flujo); 100/100 idénticos al experimento |
+
+- **Suite:** servicio 102 ✓ en Docker. El contrato no cambió.

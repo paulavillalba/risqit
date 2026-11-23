@@ -15,22 +15,32 @@ from app.registry.inference import predict
 from app.registry.store import STORE
 from app.worker import __main__ as worker
 from app.worker import queue
+from app.worker.runner import InferenceProcess, ModelRef
 from tests.artifacts import synthetic_test_set
 from tests.conftest import logged_in, point_registry
 
 
-# Child-process targets (module level so the forked child can run them).
-def boom(conn, artifacts_dir, job):
-    conn.send(("error", "RuntimeError: falla inducida (sintética)"))
-    conn.close()
+# Inference-process loops for failure injection (module level: the forkserver child imports
+# them by name). Each one answers every request the same way.
+def boom(conn, artifacts_dir):
+    while True:
+        conn.recv()
+        conn.send(("error", "RuntimeError: falla inducida (sintética)"))
 
 
-def sleepy(conn, artifacts_dir, job):
+def sleepy(conn, artifacts_dir):
+    conn.recv()
     time.sleep(30)
 
 
-def crash(conn, artifacts_dir, job):
+def crash(conn, artifacts_dir):
+    conn.recv()
     os._exit(3)
+
+
+def _proc(target=None, artifacts_dir=None) -> InferenceProcess:
+    root = artifacts_dir or get_settings().artifacts_dir
+    return InferenceProcess(str(root), target) if target else InferenceProcess(str(root))
 
 
 def _factory(db_url) -> sessionmaker:
@@ -61,15 +71,16 @@ def _results(db, request_id):
 def test_end_to_end_minimal_qsvc(registry, db, db_url):
     analyst = logged_in(db, "synthetic-analyst", "Analista")
     body, x = _manual(analyst, task="multiclase")
-    factory = _factory(db_url)
-    assert worker.process_one(factory, get_settings().artifacts_dir, 30) is True
+    factory, proc = _factory(db_url), _proc()
+    assert worker.process_one(factory, proc, 30) is True
     polled = analyst.get(f"/api/classifications/{body['request_id']}").json()
     qsvc = polled["results"][2]
     assert qsvc["state"] == "completado" and qsvc["attempts"] == 1
     expected = predict(STORE.get(ModelType.QSVC, Task.MULTICLASS).model_obj, x.reshape(1, -1))
     assert qsvc["predicted_class"] == expected.predicted[0]
     assert qsvc["score"] == expected.score[0]
-    assert worker.process_one(factory, get_settings().artifacts_dir, 30) is False  # queue empty
+    assert worker.process_one(factory, proc, 30) is False  # queue empty
+    proc.close()
 
 
 def test_worker_failure_never_affects_classical_results(registry, db, db_url):
@@ -80,9 +91,9 @@ def test_worker_failure_never_affects_classical_results(registry, db, db_url):
         for t, r in _results(db, body["request_id"]).items()
         if t != ModelType.QSVC
     }
-    factory = _factory(db_url)
+    factory, failing = _factory(db_url), _proc(boom)
     for attempt in (1, 2, 3):
-        worker.process_one(factory, get_settings().artifacts_dir, 30, target=boom)
+        worker.process_one(factory, failing, 30)
         qsvc = _results(db, body["request_id"])[ModelType.QSVC]
         assert qsvc.attempts == attempt
         assert qsvc.state == (JobState.FAILED if attempt == 3 else JobState.PENDING)
@@ -95,14 +106,15 @@ def test_worker_failure_never_affects_classical_results(registry, db, db_url):
     assert after == before and all(s == JobState.DONE for s, _, _ in after.values())
     polled = analyst.get(f"/api/classifications/{body['request_id']}").json()
     assert [m["state"] for m in polled["results"]] == ["completado", "completado", "fallido"]
-    assert worker.process_one(factory, get_settings().artifacts_dir, 30) is False  # not retried
+    assert worker.process_one(factory, failing, 30) is False  # not retried
+    failing.close()
 
 
 def test_timeout_kills_the_child_and_requeues(registry, db, db_url):
     analyst = logged_in(db, "synthetic-analyst", "Analista")
     body, _ = _manual(analyst)
     t0 = time.perf_counter()
-    worker.process_one(_factory(db_url), get_settings().artifacts_dir, 0.5, target=sleepy)
+    worker.process_one(_factory(db_url), _proc(sleepy), 0.5)
     assert time.perf_counter() - t0 < 10
     qsvc = _results(db, body["request_id"])[ModelType.QSVC]
     assert qsvc.state == JobState.PENDING and qsvc.attempts == 1
@@ -112,7 +124,7 @@ def test_timeout_kills_the_child_and_requeues(registry, db, db_url):
 def test_crashed_child_is_reported(registry, db, db_url):
     analyst = logged_in(db, "synthetic-analyst", "Analista")
     body, _ = _manual(analyst)
-    worker.process_one(_factory(db_url), get_settings().artifacts_dir, 10, target=crash)
+    worker.process_one(_factory(db_url), _proc(crash), 10)
     qsvc = _results(db, body["request_id"])[ModelType.QSVC]
     assert qsvc.state == JobState.PENDING and "código 3" in qsvc.error
 
@@ -127,7 +139,7 @@ def test_worker_verifies_the_artifact_hash(db_url, db, artifact_dirs, monkeypatc
     body, _ = _manual(analyst)
     path = artifacts / "qsvc-binary_n4000_p20-synthetic" / "model.joblib"
     path.write_bytes(path.read_bytes() + b"\0")  # tampered after the API loaded it
-    worker.process_one(_factory(db_url), str(artifacts), 30)
+    worker.process_one(_factory(db_url), _proc(artifacts_dir=artifacts), 30)
     qsvc = _results(db, body["request_id"])[ModelType.QSVC]
     assert qsvc.state == JobState.PENDING and "SHA-256" in qsvc.error
     event = (
@@ -236,3 +248,52 @@ def test_loop_processes_until_stopped(registry, db, db_url):
     stop.set()
     thread.join(10)
     assert _results(db, body["request_id"])[ModelType.QSVC].state == JobState.DONE
+
+
+def test_kernel_cache_is_built_once_and_dropped_on_restart(registry, db, db_url):
+    """The second job of the same model reuses the cached states; after a timeout restart the
+    cache is rebuilt; and every cached prediction equals the uncached one."""
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    factory, proc = _factory(db_url), _proc()
+    model = STORE.get(ModelType.QSVC, Task.BINARY)
+    hits = []
+    for i in range(3):
+        body, x = _manual(analyst, i)
+        job = _claim_job(factory)
+        outcome = proc.run(job, 30)
+        hits.append(outcome.cache_hit)
+        expected = predict(model.model_obj, x.reshape(1, -1))  # uncached Qiskit kernel
+        assert outcome.predicted == expected.predicted[0] and outcome.score == expected.score[0]
+    assert hits == [False, True, True]
+    proc.close()  # what a timeout does
+    _manual(analyst, 3)
+    assert proc.run(_claim_job(factory), 30).cache_hit is False
+    proc.close()
+
+
+def _claim_job(factory):
+    with factory() as s:
+        return queue.claim(s)
+
+
+def test_active_qsvc_models_are_warmed(registry, db, db_url):
+    factory, proc = _factory(db_url), _proc()
+    warmer = worker.Warmer(proc)
+    warmed = warmer(factory, 30)
+    assert set(warmed) == {"qsvc-binary_n4000_p20-synthetic", "qsvc-multiclass_n4000_p50-synthetic"}
+    assert warmer(factory, 30) == []  # already built: nothing to do until the active model changes
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    _manual(analyst)
+    assert proc.run(_claim_job(factory), 30).cache_hit is True
+    admin = logged_in(db, "synthetic-admin")
+    admin.put(
+        "/api/config/active",
+        json={
+            "model_type": "qsvc",
+            "task": "binaria",
+            "version": "qsvc-binary_n0250_p05-synthetic",
+        },
+    )
+    assert warmer(factory, 30) == ["qsvc-binary_n0250_p05-synthetic"]
+    assert proc.warm(ModelRef("x", "nope", "0" * 64), 30).kind == "integrity"
+    proc.close()
