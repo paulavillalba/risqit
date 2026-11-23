@@ -1,0 +1,142 @@
+"""Per-route authorization by permission code, Origin check and the route guard walk (RNF-01)."""
+
+from fastapi.routing import APIRoute
+from sqlalchemy import select, update
+
+from app.api.deps import GUARD_MARK, PUBLIC_ROUTES
+from app.db.enums import EventType
+from app.db.models import AuditEvent, Profile
+from app.main import API_PREFIX, ROUTERS, app
+from tests.conftest import ORIGIN, logged_in, make_user, new_client
+
+
+def _guards(dependant) -> list:
+    found = [dependant.call] if getattr(dependant.call, GUARD_MARK, False) else []
+    for sub in dependant.dependencies:
+        found += _guards(sub)
+    return found
+
+
+def _api_routes():
+    """(method, full path, route) for every route of every router in app.main.ROUTERS."""
+    for router in ROUTERS:
+        for route in router.routes:
+            if isinstance(route, APIRoute):
+                for method in route.methods:
+                    yield method, API_PREFIX + route.path, route
+
+
+def test_walked_routers_cover_the_whole_api():
+    documented = {(m.upper(), path) for path, ops in app.openapi()["paths"].items() for m in ops}
+    walked = {(method, path) for method, path, _ in _api_routes()}
+    assert walked == documented
+
+
+def test_every_route_declares_a_guard_unless_public():
+    seen = set()
+    for method, path, route in _api_routes():
+        seen.add((method, path))
+        guards = _guards(route.dependant)
+        if (method, path) in PUBLIC_ROUTES:
+            assert not guards, f"{method} {path} is public but has a guard"
+        else:
+            assert guards, f"{method} {path} has no require_session/require_permission"
+    assert PUBLIC_ROUTES <= seen  # the public list does not name routes that do not exist
+
+
+def test_permission_routes_map_to_the_approved_codes():
+    expected = {
+        ("GET", "/api/users"): {"gestionar_usuarios"},
+        ("POST", "/api/users"): {"gestionar_usuarios"},
+        ("PATCH", "/api/users/{user_id}"): {"gestionar_usuarios"},
+        ("GET", "/api/permissions"): {"gestionar_perfiles"},
+        ("GET", "/api/profiles"): {"gestionar_perfiles", "gestionar_usuarios"},
+        ("POST", "/api/profiles"): {"gestionar_perfiles"},
+        ("PATCH", "/api/profiles/{profile_id}"): {"gestionar_perfiles"},
+        ("GET", "/api/audit"): {"ver_auditoria"},
+    }
+    found = {}
+    for method, path, route in _api_routes():
+        codes = set().union(
+            *(getattr(g, "required_permissions", set()) for g in _guards(route.dependant))
+        )
+        if codes:
+            found[(method, path)] = codes
+    assert found == expected
+
+
+def test_foreign_or_missing_origin_is_rejected_and_audited(client, db):
+    make_user(db, "synthetic-admin")
+    body = {"username": "synthetic-admin", "password": "irrelevant-password"}
+    for headers in ({"Origin": "https://evil.example"}, {"Origin": ""}):
+        r = client.post("/api/auth/login", json=body, headers=headers)
+        assert r.status_code == 403 and r.json()["detail"] == "Origen no permitido."
+    no_origin = new_client()
+    no_origin.headers.pop("Origin")
+    assert no_origin.post("/api/auth/login", json=body).status_code == 403
+    db.expire_all()
+    denied = (
+        db.execute(select(AuditEvent).where(AuditEvent.event_type == EventType.ACCESS_DENIED))
+        .scalars()
+        .all()
+    )
+    assert len(denied) == 3 and all(e.detail["motivo"] == "origen" for e in denied)
+
+
+def test_safe_methods_do_not_need_origin(db_url, db):
+    c = logged_in(db, "synthetic-reader", "Auditor")
+    c.headers.pop("Origin")
+    assert c.get("/api/auth/me").status_code == 200
+
+
+def test_missing_permission_is_403_and_audited(db_url, db):
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    for method, path in (
+        ("GET", "/api/users"),
+        ("GET", "/api/audit"),
+        ("GET", "/api/profiles"),
+        ("POST", "/api/profiles"),
+    ):
+        r = analyst.request(method, path, json={"name": "x"} if method == "POST" else None)
+        assert r.status_code == 403, path
+        assert r.json()["detail"] == "No tenés permiso para esta acción."
+    db.expire_all()
+    denied = (
+        db.execute(select(AuditEvent).where(AuditEvent.event_type == EventType.ACCESS_DENIED))
+        .scalars()
+        .all()
+    )
+    assert {e.detail["ruta"] for e in denied} == {"/api/users", "/api/audit", "/api/profiles"}
+
+
+def test_auditor_is_read_only(db_url, db):
+    auditor = logged_in(db, "synthetic-auditor", "Auditor")
+    assert auditor.get("/api/audit").status_code == 200
+    assert (
+        auditor.post(
+            "/api/users",
+            json={
+                "username": "x-user",
+                "password": "a long synthetic phrase",
+                "profile_id": 1,
+            },
+        ).status_code
+        == 403
+    )
+    assert auditor.patch("/api/profiles/1", json={"active": False}).status_code == 403
+
+
+def test_deactivated_profile_grants_nothing_but_session_works(db_url, db):
+    make_user(db, "synthetic-root")  # keeps a profile manager around
+    auditor = logged_in(db, "synthetic-aud2", "Auditor")
+    db.execute(update(Profile).where(Profile.name == "Auditor").values(active=False))
+    db.commit()
+    me = auditor.get("/api/auth/me")
+    assert me.status_code == 200 and me.json()["permissions"] == []
+    assert me.json()["profile"]["active"] is False
+    assert auditor.get("/api/audit").status_code == 403
+
+
+def test_unauthenticated_requests_get_401_not_403(client):
+    for method, path in (("GET", "/api/users"), ("GET", "/api/audit"), ("POST", "/api/profiles")):
+        assert client.request(method, path, headers={"Origin": ORIGIN}, json={}).status_code == 401

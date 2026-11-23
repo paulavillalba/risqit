@@ -1,0 +1,150 @@
+"""Login, lockout and server-side sessions (RF-AUT-01, RF-AUT-02)."""
+
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from fastapi import Request
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+from app.db.enums import EventType
+from app.db.models import PermissionRow, Profile, ProfilePermission, User, UserSession
+from app.security import passwords, tokens
+from app.security.constants import LOCKOUT_DURATION, MAX_FAILED_LOGINS, SESSION_IDLE_TIMEOUT
+from app.services import audit
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
+
+
+def normalize_username(username: str) -> str:
+    return username.strip().lower()
+
+
+@dataclass(frozen=True)
+class AuthContext:
+    user: User
+    session: UserSession
+    permissions: frozenset[str]
+
+
+def permissions_of(db: Session, profile_id: int) -> frozenset[str]:
+    """Permission codes granted by a profile; an inactive profile grants nothing."""
+    stmt = (
+        select(PermissionRow.code)
+        .join(ProfilePermission, ProfilePermission.permission_id == PermissionRow.id)
+        .join(Profile, Profile.id == ProfilePermission.profile_id)
+        .where(Profile.id == profile_id, Profile.active)
+    )
+    return frozenset(db.execute(stmt).scalars())
+
+
+def authenticate(db: Session, username: str, password: str, request: Request) -> str | None:
+    """Return a new session token, or None with a generic failure (always audited).
+
+    The caller commits in both cases: failed attempts and lockouts must be persisted.
+    """
+    name = normalize_username(username)
+    user = db.execute(
+        select(User).where(User.username == name).with_for_update()
+    ).scalar_one_or_none()
+    current = now()
+
+    if user is None:
+        passwords.verify_password(None, password)  # same cost as an existing user
+        audit.record(
+            db,
+            EventType.LOGIN_FAILED,
+            user_id=None,
+            request=request,
+            detail={"nombreIntentado": name[:100], "motivo": "usuario_inexistente"},
+        )
+        return None
+
+    if user.locked_until is not None and user.locked_until > current:
+        passwords.verify_password(None, password)
+        audit.record(
+            db,
+            EventType.LOGIN_FAILED,
+            user_id=user.id,
+            request=request,
+            detail={"motivo": "bloqueado", "bloqueadoHasta": user.locked_until.isoformat()},
+        )
+        return None
+
+    if not passwords.verify_password(user.password_hash, password):
+        user.failed_attempts += 1
+        audit.record(
+            db,
+            EventType.LOGIN_FAILED,
+            user_id=user.id,
+            request=request,
+            detail={"motivo": "contrasena_incorrecta", "intentos": user.failed_attempts},
+        )
+        if user.failed_attempts >= MAX_FAILED_LOGINS:
+            user.locked_until = current + LOCKOUT_DURATION
+            user.failed_attempts = 0
+            audit.record(
+                db,
+                EventType.USER_LOCKED,
+                user_id=user.id,
+                request=request,
+                detail={"bloqueadoHasta": user.locked_until.isoformat()},
+            )
+        return None
+
+    if not user.active:
+        audit.record(
+            db,
+            EventType.LOGIN_FAILED,
+            user_id=user.id,
+            request=request,
+            detail={"motivo": "usuario_inactivo"},
+        )
+        return None
+
+    user.failed_attempts = 0
+    user.locked_until = None
+    if passwords.needs_rehash(user.password_hash):
+        user.password_hash = passwords.hash_password(password)
+    token = tokens.new_token()
+    db.add(
+        UserSession(
+            user_id=user.id,
+            token_hash=tokens.token_hash(token),
+            started_at=current,
+            last_activity_at=current,
+        )
+    )
+    audit.record(db, EventType.LOGIN, user_id=user.id, request=request)
+    return token
+
+
+def resolve_session(db: Session, token: str) -> AuthContext | None:
+    """Valid, non-revoked, non-idle session of an active user; refreshes its activity."""
+    row = db.execute(
+        select(UserSession).where(
+            UserSession.token_hash == tokens.token_hash(token),
+            UserSession.revoked_at.is_(None),
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        return None
+    current = now()
+    if current - row.last_activity_at > SESSION_IDLE_TIMEOUT or not row.user.active:
+        row.revoked_at = current
+        return None
+    row.last_activity_at = current
+    return AuthContext(
+        user=row.user, session=row, permissions=permissions_of(db, row.user.profile_id)
+    )
+
+
+def revoke_user_sessions(db: Session, user_id: int, *, keep_session_id: int | None = None) -> None:
+    stmt = update(UserSession).where(
+        UserSession.user_id == user_id, UserSession.revoked_at.is_(None)
+    )
+    if keep_session_id is not None:
+        stmt = stmt.where(UserSession.id != keep_session_id)
+    db.execute(stmt.values(revoked_at=now()))

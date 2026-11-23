@@ -2,7 +2,8 @@
 
 from fastapi import FastAPI
 
-from app.api import health
+from app.api import audit, auth, health, profiles, users
+from app.security import origin
 
 app = FastAPI(
     title="RisQit API",
@@ -12,4 +13,10 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
     redoc_url=None,
 )
-app.include_router(health.router, prefix="/api")
+API_PREFIX = "/api"
+# Every router of the API; tests walk this tuple to check that each route has a guard.
+ROUTERS = tuple(module.router for module in (health, auth, users, profiles, audit))
+
+origin.install(app)
+for router in ROUTERS:
+    app.include_router(router, prefix=API_PREFIX)

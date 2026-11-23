@@ -1,0 +1,86 @@
+"""Shared dependencies: database session, authentication and per-permission authorization.
+
+Every route declares exactly one guard: `require_session` (any authenticated user) or
+`require_permission(...)` (authenticated user whose active profile grants one of the codes).
+Public routes are listed in PUBLIC_ROUTES; a test walks the app and enforces this.
+"""
+
+from collections.abc import Callable, Iterator
+from functools import lru_cache
+from typing import Annotated
+
+from fastapi import Depends, HTTPException, Request, status
+from sqlalchemy import Engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.config import get_settings
+from app.db.enums import EventType, Permission
+from app.db.session import get_engine
+from app.security import tokens
+from app.services import audit
+from app.services.auth import AuthContext, resolve_session
+
+PUBLIC_ROUTES = {("GET", "/api/health"), ("POST", "/api/auth/login")}
+GUARD_MARK = "__risqit_guard__"
+
+UNAUTHENTICATED = "Tenés que iniciar sesión."
+FORBIDDEN = "No tenés permiso para esta acción."
+
+
+@lru_cache
+def _session_factory(engine: Engine) -> sessionmaker[Session]:
+    return sessionmaker(bind=engine, expire_on_commit=False)
+
+
+def get_db(engine: Annotated[Engine, Depends(get_engine)]) -> Iterator[Session]:
+    db = _session_factory(engine)()
+    try:
+        yield db
+    finally:
+        db.rollback()
+        db.close()
+
+
+DB = Annotated[Session, Depends(get_db)]
+
+
+def require_session(request: Request, db: DB) -> AuthContext:
+    token = tokens.unsign(get_settings().session_secret, request.cookies.get(tokens.COOKIE_NAME))
+    ctx = resolve_session(db, token) if token else None
+    db.commit()  # persists the refreshed activity, or the revocation of an idle session
+    if ctx is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, UNAUTHENTICATED)
+    return ctx
+
+
+setattr(require_session, GUARD_MARK, True)
+CurrentSession = Annotated[AuthContext, Depends(require_session)]
+
+
+def require_permission(*codes: Permission) -> Callable[..., AuthContext]:
+    """Allow the request if the user's active profile grants any of `codes`."""
+    if not codes:
+        raise ValueError("require_permission needs at least one permission code")
+    wanted = {c.value for c in codes}
+
+    def checker(request: Request, ctx: CurrentSession, db: DB) -> AuthContext:
+        if ctx.permissions.isdisjoint(wanted):
+            audit.record(
+                db,
+                EventType.ACCESS_DENIED,
+                user_id=ctx.user.id,
+                request=request,
+                detail={
+                    "motivo": "permiso",
+                    "permisos": sorted(wanted),
+                    "metodo": request.method,
+                    "ruta": request.url.path,
+                },
+            )
+            db.commit()
+            raise HTTPException(status.HTTP_403_FORBIDDEN, FORBIDDEN)
+        return ctx
+
+    setattr(checker, GUARD_MARK, True)
+    checker.required_permissions = frozenset(wanted)  # type: ignore[attr-defined]
+    return checker
