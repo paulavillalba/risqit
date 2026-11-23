@@ -119,24 +119,24 @@ Plan: `docs/checkpoints/3-plan.md`. Resultados: `docs/checkpoints/3-resultados.m
 | 4.6 Auditoría + CLI `python -m app.cli create-admin` (crea un usuario con el perfil Administrador) ☑ | Tests: cada evento queda auditado |
 | **Cierre** ☑ | Suite verde (con el Postgres efímero del perfil `test`): 149 + 66 + 1 |
 
-## Incremento 5 — Registro de modelos, métricas y contrato (RF-TAB-01, RF-CFG-01, RNF-02)
+## Incremento 5 — Registro de modelos, métricas y contrato (RF-TAB-01, RF-CFG-01, RNF-02) ☑ (23/11; `docs/checkpoints/5-cierre-incremento.md`)
 
 | Tarea | Criterio de finalización |
 |---|---|
-| 5.1 Escaneo de `/artifacts`: SHA-256 antes de `joblib.load`; rechazo + auditoría | Test: artefacto alterado → rechazado y auditado, sin deserializar |
-| 5.2 Carga de métricas y predicciones a la BD; versiones activas en memoria; cambio atómico | Test: si la escritura en la BD falla, la memoria no cambia |
-| 5.3 Todas las rutas del contrato con esquemas Pydantic y respuestas de ejemplo | Tests por ruta (OK + rechazos) |
-| 5.4 Exportar `docs/openapi.json` | **Pausa para que revises el contrato.** Una vez aprobado, queda congelado |
+| 5.1 Escaneo de `/artifacts`: SHA-256 antes de `joblib.load`; rechazo + auditoría ☑ | Test: artefacto alterado → rechazado y auditado, sin deserializar |
+| 5.2 Carga de métricas y predicciones a la BD; versiones activas en memoria; cambio atómico ☑ | Test: si la escritura en la BD falla, la memoria no cambia |
+| 5.3 Todas las rutas del contrato con esquemas Pydantic y respuestas de ejemplo ☑ | Tests por ruta (OK + rechazos) |
+| 5.4 Exportar `docs/openapi.json` — **exportado al final del 6 (23/11), con las rutas de 4, 5 y 6 y el lote del 8** | **Pausa para que revises el contrato.** Una vez aprobado, queda congelado |
 
-## Incremento 6 — Clasificación y trabajador cuántico (RF-CLA-01, RF-HIS-01, RNF-03, RNF-04)
+## Incremento 6 — Clasificación y trabajador cuántico (RF-CLA-01, RF-HIS-01, RNF-03, RNF-04) ☑ (23/11; `docs/checkpoints/6-cierre-incremento.md`)
 
 | Tarea | Criterio de finalización |
 |---|---|
-| 6.1 Flujo de prueba: predicciones precalculadas de los 3 modelos + etiqueta real | Test |
-| 6.2 Registro manual: validador contra `schema.json` que lista faltantes/inválidos; RF y XGB al instante; QSVC `pendiente` | Tests: fila válida, faltantes, no numéricos; clásica < 2 s (RNF-03) |
-| 6.3 Trabajador: `FOR UPDATE SKIP LOCKED` atómico, subproceso con 60 s, 3 intentos → `fallido`, recuperación de `en_proceso` | Tests: dos trabajadores no toman la misma tarea; timeout; recuperación |
-| 6.4 Historial filtrable y paginado | Tests de filtros |
-| **Cierre** | Integración de punta a punta con un QSVC mínimo; falla inducida → los resultados clásicos siguen registrados (RNF-04) |
+| 6.1 Flujo de prueba: predicciones precalculadas de los 3 modelos + etiqueta real ☑ | Test |
+| 6.2 Registro manual: validador contra `schema.json` que lista faltantes/inválidos; RF y XGB al instante; QSVC `pendiente` ☑ | Tests: fila válida, faltantes, no numéricos; clásica < 2 s (RNF-03) |
+| 6.3 Trabajador: `FOR UPDATE SKIP LOCKED` atómico, subproceso con 60 s, 3 intentos → `fallido`, recuperación de `en_proceso` ☑ | Tests: dos trabajadores no toman la misma tarea; timeout; recuperación |
+| 6.4 Historial filtrable y paginado ☑ | Tests de filtros |
+| **Cierre** ☑ | Integración de punta a punta con un QSVC mínimo (sintético) y con los artefactos reales (`make smoke-real`); falla inducida → los resultados clásicos siguen registrados (RNF-04). Suite: 150 + 100 + 1 |
 
 ## Incremento 7 — Interfaz (RNF-06, RNF-07)
 
@@ -152,7 +152,7 @@ Plan: `docs/checkpoints/3-plan.md`. Resultados: `docs/checkpoints/3-resultados.m
 
 | Tarea | Criterio de finalización |
 |---|---|
-| 8.1 Lote CSV: límite de tamaño, resumen estadístico, tope configurable de filas para el QSVC | Tests: archivo excedido → 413; filas inválidas informadas |
+| 8.1 Lote CSV: límite de tamaño, resumen estadístico, tope configurable de filas para el QSVC — **servicio hecho en el 6 (23/11), falta la pantalla** | Tests: archivo excedido → 413; filas inválidas informadas |
 | 8.2 Curvas de F1 macro vs. tamaño y vs. desbalance | Se ven en el tablero |
 | 8.3 Importancia por permutación: top 15 con desvío + aclaración sobre atributos correlacionados | Se ve en el tablero (solo RF y XGB) |
 | 8.4 Mapa de calor tamaño × proporción (solo binaria) | Se ve en el tablero |
