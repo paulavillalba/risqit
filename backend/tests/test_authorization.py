@@ -69,6 +69,12 @@ def test_permission_routes_map_to_the_approved_codes():
         ("GET", "/api/metrics/curves"): panel,
         ("GET", "/api/metrics/{version}"): panel,
         ("GET", "/api/metrics/{version}/importance"): panel,
+        ("GET", "/api/test-flows"): classify,
+        ("POST", "/api/classify/test-flow"): classify,
+        ("POST", "/api/classify/manual"): classify,
+        ("POST", "/api/classify/batch"): classify,
+        ("GET", "/api/classifications/{request_id}"): classify,
+        ("GET", "/api/history"): hist,
     }
     found = {}
     for method, path, route in _api_routes():

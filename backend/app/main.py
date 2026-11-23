@@ -10,8 +10,10 @@ from sqlalchemy.orm import Session
 from app.api import (
     audit,
     auth,
+    classify,
     config,
     health,
+    history,
     metrics,
     models,
     profiles,
@@ -66,7 +68,8 @@ app = FastAPI(
 API_PREFIX = "/api"
 # Every router of the API; tests walk this tuple to check that each route has a guard.
 ROUTERS = tuple(
-    module.router for module in (health, auth, users, profiles, audit, models, config, metrics)
+    module.router
+    for module in (health, auth, users, profiles, audit, models, config, metrics, classify, history)
 )
 
 origin.install(app)
