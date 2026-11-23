@@ -41,6 +41,7 @@ Salieron de revisar los 8 CSV de `data/raw/` y la especificación. **Todas aprob
 | P27 | Análisis complementario de desbalance | Previsto en el capítulo 3. | **Decidido (17/11):** binaria al 5 % en los 5 tamaños + multiclase 2000/5 %, 5 repeticiones, ponderación de clases en los 4 modelos (`class_weight="balanced"` en RF, SVM y el SVC del QSVC; `sample_weight` balanceado en XGBoost, también en el early stopping). En `runs_balanceado/`, sin artefactos ni líneas de base, fuera de la comparación principal; pareado con la grilla principal (mismas semillas). Los modelos de kernel usan la grilla extendida sin reutilizar puntajes (no hay puntajes ponderados): las bandwidths podadas simplemente se omiten. |
 | P28 | Estadística del incremento 3 | Crítica de la propuesta del 17/11 (`docs/checkpoints/3-plan.md`). | **Decidido (17/11):** inferencia por pares primaria = Wilcoxon exacto + Holm (3 pares por tarea) con efectos (rango-biserial, mediana, Hodges–Lehmann); Friedman (+ Iman–Davenport) global; Nemenyi y diagrama de diferencia crítica descriptivos; McNemar exacto + Holm por repetición más **bootstrap pareado de la diferencia de F1 macro**, con el "en cuántas de 5" rotulado como descriptivo; equivalencia QSVC vs. SVM con el signed-rank bayesiano y sensibilidad al ROPE (±0,005, ±0,01, ±0,02), TOST solo en un anexo; interacción rotulada exploratoria (ANOVA de dos factores sobre brechas por repetición en la binaria, descriptiva en la multiclase). |
 | P15b | Gemelos float32 entre prueba y pool | Tras convertir a float32, 320 flujos de prueba (todos benignos, misma etiqueta) tenían un vector idéntico en el pool. | **Decidido (17/11):** regla 8 `gemelos_float32_en_pool`: se eliminan del **pool** (la prueba queda intacta), con conteo por clase en `depuracion.csv`. Pool final: 2.222.304 filas. |
+| P29 | Perfiles configurables (pedido del tribunal, 23/11) | La especificación fija dos roles (`analista`, `admin`) con `require_role(...)`. | **Decidido (23/11):** los perfiles configurables **reemplazan** a los roles fijos. Catálogo fijo de permisos con código estable (sembrado por la migración): ver panel, clasificar flujos, ver historial, gestionar usuarios, gestionar perfiles, ver auditoría, modificar configuración. Perfiles sembrados: **Administrador** (todos), **Analista** (panel, clasificar, historial), **Auditor** (panel, historial, auditoría; solo lectura). Los administradores crean, editan y desactivan perfiles y les asignan permisos desde la interfaz; cada cambio queda en el registro de eventos. La autorización se aplica en el servicio, por ruta y por código de permiso (`require_permission(...)`, una sola dependencia); la interfaz solo oculta lo que el usuario no puede usar. **Salvaguarda:** nunca puede quedar sin ningún usuario activo con el permiso "gestionar perfiles". Esquema propuesto (nombres en español, camelCase): `docs/db-schema.md`, **pendiente de revisión antes de escribir la migración**. |
 
 ---
 
@@ -90,26 +91,32 @@ Dos puntos de control con pausa: **piloto de escala** (después de 2.3) y **resu
 | 2.9 Script de referencia (RF + XGB, pool completo, todos los atributos), informado aparte — **corrida el 17/11** (`results/referencia_pool_completo.csv`) | Corre sobre los datos reales; su salida queda separada de la comparación |
 | 2.10 `experiment/colab_runner.ipynb` (instala versiones fijadas e importa el paquete) — **listo** | El notebook no duplica código; instrucciones en el README |
 
-## Incremento 3 — Estadística y exportación (capítulo 7) — en curso. Plan: `docs/checkpoints/3-plan.md`. Resultados de la comparación principal: `docs/checkpoints/3-resultados.md` (18/11); falta el desbalance complementario y el cierre
+## Incremento 3 — Estadística y exportación (capítulo 7) ☑ (23/11; `docs/checkpoints/3-cierre-incremento.md`)
+
+Plan: `docs/checkpoints/3-plan.md`. Resultados: `docs/checkpoints/3-resultados.md` (comparación principal con la grilla extendida, 140/140 unidades, y análisis complementario de desbalance, 30/30 unidades, sección 9). Limitación principal: C en el borde (1000) en el 56 % (QSVC) y el 69 % (SVM) de las unidades, informada sin más extensiones según la regla fijada.
 
 > **Nota (P24):** las pruebas estadísticas deben usar las 5 repeticiones por condición; el método concreto (p. ej., cómo combinar McNemar entre repeticiones y qué bloques usa Friedman) se define al empezar este incremento.
 
 | Tarea | Criterio de finalización |
 |---|---|
-| 3.1 `stats`: McNemar + Holm, Friedman, Nemenyi, α = 0,05, sobre resultados guardados | Tests con predicciones sintéticas de resultado conocido |
-| 3.2 `report`: CSV + PNG 300 dpi — 7.2 desempeño, 7.3 F1 macro vs. tamaño, 7.4 recall/F1 de ataques vs. desbalance, mapa de calor binario por modelo, 7.5 convergencia (fracción del máximo) y costo, tests estadísticos, inviables; etiquetas en español | Corre sobre la salida de `grid-smoke`; las figuras existen y se abren |
-| **Cierre** | Suite verde; `make stats && make report` funcionan sobre los resultados disponibles |
+| 3.0 Grilla extendida de kernel (P25–P26): etapa A + regla de frenado, etapa B ☑ | 140/140 unidades, 0 fallas (`3.0-etapa-A.md`, `3-resultados.md` §1–2) |
+| 3.1 `stats` (P28): Friedman + Iman–Davenport, Wilcoxon exacto + Holm, bayesiano, Nemenyi, McNemar + bootstrap, interacción, TOST ☑ | Tests con datos sintéticos de resultado conocido |
+| 3.2 `report`: CSV + PNG 300 dpi (7.2–7.5, mapa de calor binario, brechas, equivalencia, costo, techo de referencia) + figuras de presentación ☑ | Las figuras existen y se abren; etiquetas en español |
+| 3.3 Análisis complementario de desbalance (P27) ☑ | 30/30 unidades; pares, Wilcoxon por modelo y figura (`3-resultados.md` §9) |
+| **Cierre** ☑ | Suite verde (149 + 5 + 1); `make grid-summary && make stats && make report` sobre los resultados definitivos |
 
-## Incremento 4 — BD, autenticación y seguridad (RF-AUT-01, RF-AUT-02, RNF-01)
+## Incremento 4 — BD, autenticación, perfiles y seguridad (RF-AUT-01, RF-AUT-02, RNF-01, P29)
 
 | Tarea | Criterio de finalización |
 |---|---|
-| 4.1 Modelos SQLAlchemy + migración inicial (10 tablas, índices del historial y la cola) | `alembic upgrade head` sobre una BD vacía; test de ida y vuelta (upgrade/downgrade) |
+| 4.0 Propuesta de esquema `docs/db-schema.md` (P29) — **entregada el 23/11, en revisión** | Aprobada por vos antes de escribir la migración |
+| 4.1 Modelos SQLAlchemy + migración inicial según el esquema aprobado (tablas, enums, índices del historial y la cola, siembra de permisos, perfiles y configuración) | `alembic upgrade head` sobre una BD vacía; test de ida y vuelta (upgrade/downgrade); test de que la siembra coincide con P29 |
 | 4.2 Contraseñas: Argon2id, ≥ 12, lista local de comunes | Tests de rechazo (corta, común) |
 | 4.3 Sesiones: token aleatorio, hash en BD, cookie firmada `HttpOnly; Secure; SameSite=Strict`, 30 min de inactividad, logout revoca | Tests: sin cookie, cookie alterada, vencida, revocada |
 | 4.4 Bloqueo: 5 fallos → 15 min, mensaje genérico | Test: 6.º intento bloqueado aun con la contraseña correcta; mismo mensaje que con usuario inexistente |
-| 4.5 Verificación de `Origin` + `require_role(...)` + test que recorre todas las rutas y exige la dependencia | Tests: Origin ajeno → 403; rol insuficiente → 403 |
-| 4.6 Auditoría + CLI `python -m app.cli create-admin` | Tests: cada evento queda auditado |
+| 4.5 Verificación de `Origin` + `require_permission(...)` por código de permiso + test que recorre todas las rutas y exige la dependencia | Tests: Origin ajeno → 403; permiso faltante → 403; perfil desactivado → sin permisos |
+| 4.5b Gestión de perfiles (alta, edición, desactivación, asignación de permisos) + salvaguarda del último usuario activo con "gestionar perfiles" | Tests: cada camino que podría dejar 0 (desactivar usuario, cambiarle el perfil, desactivar el perfil, quitarle el permiso) se rechaza, también con dos transacciones concurrentes; cada cambio queda en el registro de eventos |
+| 4.6 Auditoría + CLI `python -m app.cli create-admin` (crea un usuario con el perfil Administrador) | Tests: cada evento queda auditado |
 | **Cierre** | Suite verde (con el Postgres efímero del perfil `test`) |
 
 ## Incremento 5 — Registro de modelos, métricas y contrato (RF-TAB-01, RF-CFG-01, RNF-02)
@@ -135,10 +142,10 @@ Dos puntos de control con pausa: **piloto de escala** (después de 2.3) y **resu
 
 | Tarea | Criterio de finalización |
 |---|---|
-| 7.1 Tipos con `openapi-typescript`, cliente, TanStack Query, router, barra de navegación, guardas por rol | Vitest mínimo |
+| 7.1 Tipos con `openapi-typescript`, cliente, TanStack Query, router, barra de navegación, guardas por permiso (solo ocultan; la autorización es del servicio) | Vitest mínimo |
 | 7.2 Inicio de sesión + Tablero (filtros, tabla de 3 modelos, matriz de confusión, métricas por clase) | Estados de carga y error visibles |
 | 7.3 Clasificación (3 pestañas; polling del QSVC; etiqueta real en los flujos de prueba; rótulos y tooltip del puntaje) | Validación que indica qué atributo falla |
-| 7.4 Historial (desacuerdos resaltados), Configuración, Usuarios, Auditoría | Solo el admin ve y modifica lo suyo |
+| 7.4 Historial (desacuerdos resaltados), Configuración, Usuarios, **Perfiles** (permisos por perfil), Auditoría | Cada pantalla y acción aparece solo con su permiso; el perfil Auditor no ve ningún control de modificación |
 | 7.5 Playwright: funciones Must en Chromium, Firefox y Edge (P13) | Los 3 navegadores en verde |
 
 ## Incremento 8 — Should y Could (RF-CLA-02, RF-TAB-02, RF-TAB-03)
@@ -165,9 +172,17 @@ Dos puntos de control con pausa: **piloto de escala** (después de 2.3) y **resu
 
 | Fechas | Incrementos |
 |---|---|
-| 14–16/11 | 0, 1, 2 → lanzar `make grid` |
-| 17–18/11 | 3, 4 |
-| 19–21/11 | 5 (contrato congelado), 6 |
-| 22–25/11 | 7, 8 |
-| 26–28/11 | 9 + registro de los modelos definitivos |
-| 29–30/11 | Margen |
+| 14–16/11 | 0, 1, 2 → lanzar `make grid` ☑ |
+| 17–18/11 | 2 (cierre), 3 (grilla extendida, estadística, desbalance) ☑ |
+
+**Calendario revisado (23/11).** Desde ahora cada incremento se trabaja de punta a punta y se frena solo al cerrarlo (o ante algo bloqueante o irreversible). Pausas obligatorias que quedan: revisión del esquema (4.0) y del contrato OpenAPI (5.4).
+
+| Fecha | Trabajo |
+|---|---|
+| 23/11 | Cierre del 3; arreglo del contenedor `web`; propuesta de esquema (4.0) → **revisión** |
+| 24/11 | 4 (migración, autenticación, perfiles y permisos, seguridad) |
+| 25/11 | 5 (registro de modelos, métricas, rutas) → **revisión del contrato** |
+| 26/11 | 6 (clasificación, trabajador cuántico, historial) |
+| 27–28/11 | 7 (interfaz + Playwright en los 3 navegadores) y 8 (lote, curvas, importancia, mapa de calor) |
+| 29/11 | 9 (README, encabezados de seguridad, RNF-05 en clon limpio, trazabilidad) |
+| 30/11 | Margen y entrega |
