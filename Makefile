@@ -5,7 +5,7 @@ COMPOSE := docker compose
 
 .DEFAULT_GOAL := help
 .PHONY: help up down logs certs test test-exp test-backend test-frontend prepare splits clipping pilot grid-smoke \
-        create-admin grid grid-detached grid-status grid-summary archive-original-kernel kernel-stages kernel-step \
+        create-admin openapi smoke-real grid grid-detached grid-status grid-summary archive-original-kernel kernel-stages kernel-step \
         kernel-check imbalance-status reference stats report fmt lint lock env-check
 
 help: ## Muestra esta ayuda
@@ -27,6 +27,12 @@ logs: ## Sigue los logs de todos los servicios
 
 create-admin: ## Crea el primer usuario con el perfil Administrador (pide la contraseña)
 	$(COMPOSE) exec api python -m app.cli create-admin
+
+openapi: ## Exporta el contrato congelado a docs/openapi.json (solo con un cambio aprobado)
+	cd backend && uv run python scripts/export_openapi.py
+
+smoke-real: ## Prueba de punta a punta con los artefactos reales en una base descartable
+	./scripts/smoke_real.sh
 
 certs: ## Genera el certificado TLS autofirmado en infra/certs/
 	./scripts/make_certs.sh
