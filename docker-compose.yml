@@ -6,6 +6,8 @@ x-backend: &backend
   build:
     context: ./backend
     target: runtime
+    additional_contexts:
+      experiment: ./experiment
   env_file: .env
   restart: unless-stopped
 
@@ -37,6 +39,7 @@ services:
       - ./artifacts:/artifacts:ro
       # Mean ± SD over the 5 repetitions for metricaModelo (decision 4 of docs/db-schema.md).
       - ./results:/results:ro
+      - lab:/lab
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3).status == 200 else 1)"]
       interval: 10s
@@ -54,6 +57,21 @@ services:
     command: ["python", "-m", "app.worker"]
     volumes:
       - ./artifacts:/artifacts:ro
+      - lab:/lab  # daily retention purge of lab datasets
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  # Lab trainings and dataset classifications (increment 6B): one job at a time, separate from
+  # the quantum worker so a long training never delays QSVC classifications.
+  trainer:
+    <<: *backend
+    command: ["python", "-m", "app.trainer"]
+    volumes:
+      - lab:/lab
+      - ./config:/config:ro  # the experiment's grids, CV and seeds
     depends_on:
       db:
         condition: service_healthy
@@ -102,6 +120,8 @@ services:
     build:
       context: ./backend
       target: test
+      additional_contexts:
+        experiment: ./experiment
     environment:
       DATABASE_URL: postgresql+psycopg://risqit_test:risqit_test@db-test:5432/risqit_test
       SESSION_SECRET: test-only-secret
@@ -110,6 +130,7 @@ services:
       - ./backend/alembic:/srv/alembic:ro
       - ./backend/tests:/srv/tests:ro
       - ./docs:/docs:ro  # frozen contract docs/openapi.json (directory mount, not a single file)
+      - ./config:/config:ro  # the experiment's configuration (lab training tests)
     depends_on:
       db-test:
         condition: service_healthy
@@ -128,3 +149,4 @@ services:
 
 volumes:
   pgdata:
+  lab:

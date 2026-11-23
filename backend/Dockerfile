@@ -17,8 +17,14 @@ FROM deps AS runtime
 COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini ./
+# The experiment's package (additional build context "experiment"): the trainer runs the exact
+# same pipeline and hyperparameter search as the experiment (increment 6B). Same pinned versions.
+COPY --from=experiment risqit_exp ./risqit_exp
+ENV PYTHONPATH=/srv
+# /lab: named volume of the lab (processed datasets, user models, results), writable only here.
 RUN uv sync --frozen --no-dev \
- && useradd --system --uid 10001 --no-create-home risqit
+ && useradd --system --uid 10001 --no-create-home risqit \
+ && mkdir -p /lab && chown risqit /lab
 USER risqit
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]

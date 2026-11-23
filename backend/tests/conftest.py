@@ -32,6 +32,12 @@ SECRET = "test-only-secret-not-used-anywhere-else"
 PASSWORD = "synthetic-test-passphrase-42"  # passes the policy; synthetic
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 TEMPLATE_DB = "risqit_template"
+# The experiment's configuration: repo checkout locally, /config inside the test container.
+EXPERIMENT_CONFIG = next(
+    p
+    for p in (BACKEND_DIR.parent / "config" / "experiment.yaml", Path("/config/experiment.yaml"))
+    if p.is_file()
+)
 
 # Argon2 is deliberately slow; hash the shared test password once.
 _PASSWORD_HASH = passwords.hash_password(PASSWORD)
@@ -79,13 +85,16 @@ def template_db() -> Iterator[str]:
 
 
 @pytest.fixture
-def db_url(template_db, monkeypatch) -> Iterator[URL]:
+def db_url(template_db, monkeypatch, tmp_path_factory) -> Iterator[URL]:
     name = f"risqit_t_{uuid.uuid4().hex[:10]}"
     url = create_database(name, template=template_db)
     monkeypatch.setenv("DATABASE_URL", url.render_as_string(hide_password=False))
     monkeypatch.setenv("SESSION_SECRET", SECRET)
     monkeypatch.setenv("PUBLIC_ORIGIN", ORIGIN)
     monkeypatch.setenv("REGISTRY_AUTOLOAD", "false")
+    monkeypatch.setenv("LAB_DIR", str(tmp_path_factory.mktemp("lab")))
+    monkeypatch.setenv("PSEUDONYM_SECRET", "synthetic-test-pseudonym-secret")
+    monkeypatch.setenv("EXPERIMENT_CONFIG", str(EXPERIMENT_CONFIG))
     STORE.clear()
     get_settings.cache_clear()
     get_engine.cache_clear()

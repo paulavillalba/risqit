@@ -13,6 +13,7 @@ dependencies = [
     "psycopg[binary]==3.3.9",
     "argon2-cffi==25.1.0",
     "python-multipart==0.0.33",
+    "pyyaml==6.0.3",  # risqit_exp config (trainer, increment 6B); same pin as experiment
     "numpy==2.5.4",
     "scipy==1.18.1",
     "pandas==3.1.1",

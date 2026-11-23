@@ -1,0 +1,209 @@
+"""Datasets through the API: dry run, confirmation with hash matching, record, deletion,
+retention purge and upload security. Synthetic CSVs and users only."""
+
+import hashlib
+from datetime import UTC, datetime, timedelta
+
+import pandas as pd
+import pytest
+from sqlalchemy import func, select, update
+
+from app.config import get_settings
+from app.db.enums import EventType
+from app.db.models import AuditEvent, Dataset, DatasetClass
+from app.lab import storage
+from app.services import datasets as svc
+from tests.conftest import logged_in
+from tests.test_lab_analysis import make_csv, synthetic
+
+CSV = {"Content-Type": "text/csv"}
+
+
+def ip_csv(n_per_class=15) -> bytes:
+    rows, header = synthetic(n_per_class=n_per_class)
+    return make_csv([[f"10.1.0.{i}", *r] for i, r in enumerate(rows)], ["ip_cliente", *header])
+
+
+def analyze(client, content, **params):
+    params = {"purpose": "entrenamiento", "label_column": "clase", **params}
+    return client.post("/api/datasets/analyze", params=params, content=content, headers=CSV)
+
+
+def confirm(client, content, sha=None, **params):
+    params = {
+        "purpose": "entrenamiento",
+        "label_column": "clase",
+        "name": "Sintético",
+        "raw_sha256": sha or hashlib.sha256(content).hexdigest(),
+        **params,
+    }
+    return client.post("/api/datasets", params=params, content=content, headers=CSV)
+
+
+def lab_files() -> list:
+    root = storage.root()
+    return [p for p in root.rglob("*") if p.is_file()] if root.exists() else []
+
+
+def test_limits_are_published(db_url, db):
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    limits = analyst.get("/api/datasets/limits").json()
+    assert limits["max_mb"] == 50 and limits["max_train_rows"] == 2000
+    assert limits["max_classify_rows"] == 10000 and "25.326" in limits["personal_data_policy"]
+
+
+def test_dry_run_persists_nothing(db_url, db):
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    r = analyze(analyst, ip_csv(), pseudonymize=["ip_cliente"])
+    assert r.status_code == 200 and r.json()["ok"] is True
+    assert db.execute(select(func.count()).select_from(Dataset)).scalar_one() == 0
+    assert lab_files() == []
+
+
+def test_upload_size_limits(db_url, db):
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    admin = logged_in(db, "synthetic-admin")
+    admin.put("/api/config/settings", json={"key": "conjunto_tamano_maximo_mb", "value": 1})
+    too_big = b"a,b,clase\n" + b"1,2,x\n" * 200_000  # > 1 MB
+    assert analyze(analyst, too_big).status_code == 413
+    assert confirm(analyst, too_big).status_code == 413
+
+    def chunks():  # no Content-Length: the stream itself is cut at the limit
+        for _ in range(300):
+            yield b"1,2,x\n" * 1000
+
+    r = analyst.post(
+        "/api/datasets/analyze",
+        params={"purpose": "entrenamiento", "label_column": "clase"},
+        content=chunks(),
+        headers=CSV,
+    )
+    assert r.status_code == 413
+    assert (
+        analyst.post(
+            "/api/datasets/analyze", params={"purpose": "entrenamiento"}, content=b"", headers=CSV
+        ).status_code
+        == 422
+    )
+
+
+def test_confirm_requires_the_same_file(db_url, db):
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    r = confirm(analyst, ip_csv(), sha="0" * 64)
+    assert r.status_code == 409 and "huella" in r.json()["detail"]
+    assert lab_files() == []
+
+
+def test_confirm_with_failing_checklist_stores_nothing(db_url, db):
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    r = confirm(analyst, ip_csv(n_per_class=5))
+    assert r.status_code == 422
+    assert r.json()["detail"]["report"]["ok"] is False
+    assert (
+        lab_files() == []
+        and db.execute(select(func.count()).select_from(Dataset)).scalar_one() == 0
+    )
+
+
+def test_confirm_stores_only_the_processed_table(db_url, db):
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    content = ip_csv()
+    r = confirm(analyst, content, pseudonymize=["ip_cliente"])
+    assert r.status_code == 201
+    body = r.json()
+    assert body["raw_sha256"] == hashlib.sha256(content).hexdigest()
+    assert body["task"] == "binaria" and body["attributes"] == 3
+    assert {c["name"]: c["count"] for c in body["classes"]} == {"anomalo": 15, "normal": 15}
+    assert body["report"]["checklist"] and body["trainings"] == []
+    files = lab_files()
+    assert [f.relative_to(storage.root()).as_posix() for f in files] == [
+        f"conjuntos/{body['id']}.parquet"
+    ]
+    raw = files[0].read_bytes()
+    assert b"10.1.0." not in raw  # the identifiers never reached disk in clear
+    frame = pd.read_parquet(files[0])
+    assert frame["__seud__ip_cliente"].str.startswith("seud_").all()
+    d = db.get(Dataset, body["id"])
+    assert d.sha256 == hashlib.sha256(raw).hexdigest()
+    assert db.execute(select(func.count()).select_from(DatasetClass)).scalar_one() == 2
+    event = db.execute(
+        select(AuditEvent).where(AuditEvent.event_type == EventType.DATASET_UPLOADED)
+    ).scalar_one()
+    assert event.detail["seudonimizadas"] == ["ip_cliente"]
+
+
+def test_listing_detail_and_permissions(db_url, db):
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    auditor = logged_in(db, "synthetic-auditor", "Auditor")
+    ds = confirm(analyst, ip_csv()).json()
+    assert [d["id"] for d in auditor.get("/api/datasets").json()] == [ds["id"]]
+    assert auditor.get(f"/api/datasets/{ds['id']}").json()["owner"] == "synthetic-analyst"
+    assert analyze(auditor, ip_csv()).status_code == 403  # read-only
+    assert auditor.delete(f"/api/datasets/{ds['id']}").status_code == 403
+    assert auditor.get("/api/datasets/999").status_code == 404
+
+
+def test_delete_keeps_the_record_and_only_owner_or_admin(db_url, db):
+    owner = logged_in(db, "synthetic-owner", "Analista")
+    other = logged_in(db, "synthetic-other", "Analista")
+    admin = logged_in(db, "synthetic-admin")
+    a = confirm(owner, ip_csv()).json()
+    b = confirm(owner, ip_csv(n_per_class=16)).json()
+    assert other.delete(f"/api/datasets/{a['id']}").status_code == 403
+    r = owner.delete(f"/api/datasets/{a['id']}")
+    assert r.status_code == 200 and r.json()["deletion_reason"] == "pedido"
+    assert r.json()["deleted_at"] and r.json()["sha256"] == a["sha256"]  # record kept
+    assert owner.delete(f"/api/datasets/{a['id']}").status_code == 409
+    assert admin.delete(f"/api/datasets/{b['id']}").status_code == 200
+    assert lab_files() == []
+    assert (
+        len(
+            db.execute(select(AuditEvent).where(AuditEvent.event_type == EventType.DATASET_DELETED))
+            .scalars()
+            .all()
+        )
+        == 2
+    )
+
+
+def test_retention_purge(db_url, db):
+    owner = logged_in(db, "synthetic-owner", "Analista")
+    old = confirm(owner, ip_csv()).json()
+    fresh = confirm(owner, ip_csv(n_per_class=16)).json()
+    db.execute(
+        update(Dataset)
+        .where(Dataset.id == old["id"])
+        .values(expires_at=datetime.now(UTC) - timedelta(minutes=1))
+    )
+    db.commit()
+    assert svc.purge_expired(db) == [old["id"]]
+    db.expire_all()
+    assert db.get(Dataset, old["id"]).deletion_reason.value == "retencion"
+    assert db.get(Dataset, fresh["id"]).deleted_at is None
+    event = db.execute(
+        select(AuditEvent).where(AuditEvent.event_type == EventType.DATASET_DELETED)
+    ).scalar_one()
+    assert event.user_id is None and event.detail["motivo"] == "retencion"
+
+
+def test_retention_days_are_fixed_at_upload(db_url, db):
+    owner = logged_in(db, "synthetic-owner", "Analista")
+    d = confirm(owner, ip_csv()).json()
+    uploaded = datetime.fromisoformat(d["uploaded_at"])
+    expires = datetime.fromisoformat(d["expires_at"])
+    assert timedelta(days=29, hours=23) < expires - uploaded <= timedelta(days=30, minutes=1)
+
+
+@pytest.mark.parametrize("rel", ["../etc/passwd", "/etc/passwd", "conjuntos/../../x"])
+def test_lab_paths_cannot_escape_the_volume(db_url, rel):
+    with pytest.raises(ValueError):
+        storage.resolve(rel)
+    assert storage.dataset_path(7) == "conjuntos/7.parquet"
+    assert get_settings().lab_dir in str(storage.resolve(storage.dataset_path(7)))
+
+
+def test_names_from_users_never_build_paths(db_url, db):
+    owner = logged_in(db, "synthetic-owner", "Analista")
+    r = confirm(owner, ip_csv(), name="../../../etc/passwd")
+    assert r.status_code == 201
+    assert [f.name for f in lab_files()] == [f"{r.json()['id']}.parquet"]
