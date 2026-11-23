@@ -41,6 +41,8 @@ Salieron de revisar los 8 CSV de `data/raw/` y la especificación. **Todas aprob
 | P27 | Análisis complementario de desbalance | Previsto en el capítulo 3. | **Decidido (17/11):** binaria al 5 % en los 5 tamaños + multiclase 2000/5 %, 5 repeticiones, ponderación de clases en los 4 modelos (`class_weight="balanced"` en RF, SVM y el SVC del QSVC; `sample_weight` balanceado en XGBoost, también en el early stopping). En `runs_balanceado/`, sin artefactos ni líneas de base, fuera de la comparación principal; pareado con la grilla principal (mismas semillas). Los modelos de kernel usan la grilla extendida sin reutilizar puntajes (no hay puntajes ponderados): las bandwidths podadas simplemente se omiten. |
 | P28 | Estadística del incremento 3 | Crítica de la propuesta del 17/11 (`docs/checkpoints/3-plan.md`). | **Decidido (17/11):** inferencia por pares primaria = Wilcoxon exacto + Holm (3 pares por tarea) con efectos (rango-biserial, mediana, Hodges–Lehmann); Friedman (+ Iman–Davenport) global; Nemenyi y diagrama de diferencia crítica descriptivos; McNemar exacto + Holm por repetición más **bootstrap pareado de la diferencia de F1 macro**, con el "en cuántas de 5" rotulado como descriptivo; equivalencia QSVC vs. SVM con el signed-rank bayesiano y sensibilidad al ROPE (±0,005, ±0,01, ±0,02), TOST solo en un anexo; interacción rotulada exploratoria (ANOVA de dos factores sobre brechas por repetición en la binaria, descriptiva en la multiclase). |
 | P15b | Gemelos float32 entre prueba y pool | Tras convertir a float32, 320 flujos de prueba (todos benignos, misma etiqueta) tenían un vector idéntico en el pool. | **Decidido (17/11):** regla 8 `gemelos_float32_en_pool`: se eliminan del **pool** (la prueba queda intacta), con conteo por clase en `depuracion.csv`. Pool final: 2.222.304 filas. |
+| P30 | Latencia del QSVC en la aplicación | Sin caché, cada flujo simulaba 4.001 vectores de estado (≈ 9,8 s). | **Hecho (23/11):** caché en memoria de los vectores de estado de los vectores de soporte, armada una vez por artefacto verificado, en un proceso de inferencia de larga duración del trabajador. Relleno a bloques de 256 filas en la inferencia para reproducir exactamente la aritmética del experimento. Equivalencia exacta en los 28 QSVC (`check_qsvc_cache.py`): 3,3 ms por flujo; lote de 100 filas en 1,17 s (`6-cierre-incremento.md`). |
+| P31 | Alcance ampliado del 23/11 (laboratorio, alertas, retroalimentación, simulación, estado, reportes) | Pedido nuevo antes del incremento 7. | **Diseño propuesto, pendiente de revisión:** `docs/db-schema.md`, parte II. Incremento nuevo **6B** (abajo). Contradice la regla "la aplicación nunca entrena": propuesta de regla nueva en la sección 16 del esquema. |
 | P29 | Perfiles configurables (pedido del tribunal, 23/11) | La especificación fija dos roles (`analista`, `admin`) con `require_role(...)`. | **Decidido (23/11):** los perfiles configurables **reemplazan** a los roles fijos. Catálogo fijo de permisos con código estable (sembrado por la migración): ver panel, clasificar flujos, ver historial, gestionar usuarios, gestionar perfiles, ver auditoría, modificar configuración. Perfiles sembrados: **Administrador** (todos), **Analista** (panel, clasificar, historial), **Auditor** (panel, historial, auditoría; solo lectura). Los administradores crean, editan y desactivan perfiles y les asignan permisos desde la interfaz; cada cambio queda en el registro de eventos. La autorización se aplica en el servicio, por ruta y por código de permiso (`require_permission(...)`, una sola dependencia); la interfaz solo oculta lo que el usuario no puede usar. **Salvaguarda:** nunca puede quedar sin ningún usuario activo con el permiso "gestionar perfiles". Esquema (nombres en español, camelCase): `docs/db-schema.md`, **aprobado el 23/11** con tres cambios (tabla `solicitud`, columnas de fecha con prefijo `fecha`, sección de excepciones a la 1FN). Decisiones de la revisión: SVM clásico (control) en el tablero pero sin clasificar; `./results` montado de solo lectura en `api`; modelo activo inicial binaria n = 4000 / 0,20 y multiclase n = 4000 / 0,50; lote de 5 MB y 100 filas para el QSVC. |
 
 ---
@@ -138,21 +140,43 @@ Plan: `docs/checkpoints/3-plan.md`. Resultados: `docs/checkpoints/3-resultados.m
 | 6.4 Historial filtrable y paginado ☑ | Tests de filtros |
 | **Cierre** ☑ | Integración de punta a punta con un QSVC mínimo (sintético) y con los artefactos reales (`make smoke-real`); falla inducida → los resultados clásicos siguen registrados (RNF-04). Suite: 150 + 100 + 1 |
 
+## Incremento 6B — Laboratorio, alertas y monitoreo (alcance ampliado del 23/11) — **diseño en revisión**
+
+Diseño: `docs/db-schema.md`, parte II. Toda la interfaz y la documentación, en español. Los modelos entrenados por usuarios nunca se mezclan con los resultados del experimento ni con su tablero. Ley 25.326 (protección de datos personales): la detección y exclusión o seudonimización de datos personales, no guardar el archivo crudo, la ficha con el linaje, la retención y el borrado a pedido son las medidas que la apoyan; se documentan en el README y en la trazabilidad.
+
+| Tarea | Criterio de finalización |
+|---|---|
+| 6B.0 Diseño del esquema ampliado (parte II), permisos y plan | **Pausa: lo aprobás antes de la migración** |
+| 6B.1 Migración `0002`: 9 tablas, enums nuevos y cambiados, claves de configuración, 8 permisos y su asignación | Ida y vuelta (upgrade/downgrade desde `0001` con datos); paridad ORM/migración; prueba de la convención de nombres sobre las 20 tablas; siembra según la sección 13 |
+| 6B.2 Análisis previo de un CSV (sin persistir nada): delimitador, columna de etiqueta, columnas usadas y excluidas con motivo, detección de datos personales e identificadores (nombre y patrones de valores: IPv4/IPv6, MAC, email, hostname/URL, usuario), limpieza con las reglas del experimento (NaN/inf, constantes, duplicados exactos y contradictorios) con conteos, tarea inferida, componentes y qubits, submuestreo estratificado, estimación del tiempo de entrenamiento (desde los tiempos reales de `results/`), checklist con el motivo de cada falla; límites visibles antes de subir (`GET` de límites) | Pruebas: cada regla con conteos exactos sobre CSV sintéticos; cada límite (tamaño 413, < 2 atributos, < 2 o > 10 clases, < 10 por clase, sin encabezado, delimitadores `,` `;` tab, codificación, CSV malformado, filas de largo distinto); detección de cada tipo de dato personal; **nada escrito en disco ni en la base** |
+| 6B.3 Confirmación: segunda subida con la misma huella cruda → Parquet procesado en `lab/` (seudonimización HMAC-SHA256 opcional) + ficha + clases; eliminación a pedido; retención con purga diaria en el trabajador; linaje | Pruebas: huella distinta → rechazo; el crudo no queda en ningún lado; eliminar borra archivos (incluidos los modelos derivados) y conserva la ficha; purga de vencidos; todo auditado; rutas solo desde ids (path traversal imposible) |
+| 6B.4 Servicio `trainer` + cola `entrenamiento` (SKIP LOCKED, tiempo máximo, intentos, recuperación, latido): pipeline y búsqueda **idénticos** al experimento (`risqit_exp`) sobre las mismas filas para RF, XGBoost, QSVC y SVM (control); modelos en `lab/modelos/` con huella | Pruebas: con un conjunto sintético chico, los hiperparámetros, las predicciones y el F1 de CV coinciden con correr `risqit_exp` directamente; falla inducida → `fallido` sin afectar nada más; una sola tarea a la vez |
+| 6B.5 Clasificación de un conjunto (cola `clasificacionConjunto`) y comparación: CV (F1, tiempos, hiperparámetros), conteos por clase y modelo, desacuerdos, tiempo por flujo; con etiqueta: F1, precisión, recall y matriz de confusión por modelo; vista partida clásicos (RF, XGBoost, SVM rotulado control) vs. cuántico (QSVC) | Pruebas: métricas iguales a las de scikit-learn sobre el mismo resultado; atributos faltantes → rechazo antes de encolar; resultados nunca visibles en el tablero del experimento |
+| 6B.6 Alertas: creación (API y trabajador), severidad calculada, estados, asignación, comentarios, auditoría | Pruebas: 3/2/1 modelos con ataque → alta/media/baja; el QSVC que llega después actualiza la severidad; una alerta por solicitud; transiciones válidas; todo auditado |
+| 6B.7 Retroalimentación: veredicto al cerrar una alerta y desde el historial; exportación CSV para reentrenar | Pruebas: falso positivo ⇒ `Benigno`; clase coherente con la tarea; el CSV exportado se puede volver a subir como conjunto |
+| 6B.8 Simulación en vivo: reproduce el conjunto de prueba a 1–20 flujos/s por el pipeline normal (origen `simulacion`), genera alertas; una a la vez; inicio y fin auditados; feed por consulta periódica (`after_id`) | Pruebas: tasa respetada (±10 %); una segunda simulación se rechaza; detener corta en ≤ 1 s |
+| 6B.9 Estado del sistema: colas, fallidos y reintentos, latido de los trabajadores, modelos cargados y caché, tiempos medios por modelo | Prueba con datos sintéticos |
+| 6B.10 Reportes CSV (comparación, historial, alertas, retroalimentación) con protección contra inyección de fórmulas (`=`, `+`, `-`, `@`, tab y CR al inicio) | Pruebas de inyección y de que cada exportación queda auditada |
+| **Cierre** | Seguridad de las subidas (tamaño, CSV malformado, inyección de fórmulas, path traversal); suite completa en Docker; lint; `make smoke-real`; **contrato v2 congelado (`docs/openapi.json`) → pausa para tu revisión** |
+
 ## Incremento 7 — Interfaz (RNF-06, RNF-07)
 
 | Tarea | Criterio de finalización |
 |---|---|
-| 7.1 Tipos con `openapi-typescript`, cliente, TanStack Query, router, barra de navegación, guardas por permiso (solo ocultan; la autorización es del servicio) | Vitest mínimo |
+| 7.1 Tipos con `openapi-typescript`, cliente, TanStack Query, router, **barra lateral** agrupada — *Monitoreo:* Panel, Alertas, Simulación en vivo · *Análisis:* Clasificar, Historial · *Laboratorio:* Conjuntos de datos, Entrenamientos, Comparación · *Administración:* Usuarios, Perfiles, Auditoría, Modelos, Configuración, Estado del sistema —; los ítems sin permiso se ocultan (la autorización es del servicio) | Vitest: la barra muestra exactamente los ítems de cada perfil sembrado |
 | 7.2 Inicio de sesión + Tablero (filtros, tabla de 3 modelos, matriz de confusión, métricas por clase) | Estados de carga y error visibles |
 | 7.3 Clasificación (3 pestañas; polling del QSVC; etiqueta real en los flujos de prueba; rótulos y tooltip del puntaje) | Validación que indica qué atributo falla |
-| 7.4 Historial (desacuerdos resaltados), Configuración, Usuarios, **Perfiles** (permisos por perfil), Auditoría | Cada pantalla y acción aparece solo con su permiso; el perfil Auditor no ve ningún control de modificación |
+| 7.4 Historial (desacuerdos resaltados, veredicto), Configuración, Modelos, Usuarios, **Perfiles** (permisos por perfil), Auditoría | Cada pantalla y acción aparece solo con su permiso; el perfil Auditor no ve ningún control de modificación |
+| 7.4b Alertas (lista, filtros, detalle con comentarios, asignación, cierre con veredicto), Simulación en vivo (tasa, inicio y fin, feed), Estado del sistema | Estados de carga y error visibles |
+| 7.4c Laboratorio: Conjuntos de datos (límites visibles antes de elegir el archivo, informe previo con checklist, confirmación, ficha, eliminación), Entrenamientos (estado y progreso), Comparación en pantalla partida (clásicos vs. cuántico) | El botón de confirmar solo se habilita si el checklist pasa entero |
+| 7.4d Reportes: botones de exportación CSV y vista imprimible (guardar como PDF desde el navegador) de comparación, historial, alertas y retroalimentación | Se ven bien impresos (CSS de impresión) |
 | 7.5 Playwright: funciones Must en Chromium, Firefox y Edge (P13) | Los 3 navegadores en verde |
 
 ## Incremento 8 — Should y Could (RF-CLA-02, RF-TAB-02, RF-TAB-03)
 
 | Tarea | Criterio de finalización |
 |---|---|
-| 8.1 Lote CSV: límite de tamaño, resumen estadístico, tope configurable de filas para el QSVC — **servicio hecho en el 6 (23/11), falta la pantalla** | Tests: archivo excedido → 413; filas inválidas informadas |
+| 8.1 Lote CSV: límite de tamaño, resumen estadístico, tope configurable de filas para el QSVC — **servicio hecho en el 6 (23/11); la pantalla entra en el 7** | Tests: archivo excedido → 413; filas inválidas informadas |
 | 8.2 Curvas de F1 macro vs. tamaño y vs. desbalance | Se ven en el tablero |
 | 8.3 Importancia por permutación: top 15 con desvío + aclaración sobre atributos correlacionados | Se ve en el tablero (solo RF y XGB) |
 | 8.4 Mapa de calor tamaño × proporción (solo binaria) | Se ve en el tablero |
@@ -164,7 +188,7 @@ Plan: `docs/checkpoints/3-plan.md`. Resultados: `docs/checkpoints/3-resultados.m
 | 9.1 README en español (requisitos, un solo comando, grilla local/Colab, registrar modelos, regenerar `results/`) | Revisado por vos |
 | 9.2 Encabezados de seguridad en nginx (CSP, HSTS, nosniff, frame-ancestors) | Test/curl que los verifica |
 | 9.3 RNF-05: clon limpio + `docker compose up --build` | Ejecutado y documentado |
-| 9.4 `docs/TRAZABILIDAD.md` (cada RF/RNF → prueba) + resumen final (cantidad de pruebas, duración, limitaciones: TLS autofirmado, lista local de contraseñas, simulación sin ruido) | Entregado |
+| 9.4 `docs/TRAZABILIDAD.md` (cada RF/RNF y cada requisito del alcance ampliado → prueba) + resumen final (cantidad de pruebas, duración, limitaciones: TLS autofirmado, lista local de contraseñas, simulación sin ruido) + sección de protección de datos (Ley 25.326) | Entregado |
 
 ---
 
@@ -175,14 +199,20 @@ Plan: `docs/checkpoints/3-plan.md`. Resultados: `docs/checkpoints/3-resultados.m
 | 14–16/11 | 0, 1, 2 → lanzar `make grid` ☑ |
 | 17–18/11 | 2 (cierre), 3 (grilla extendida, estadística, desbalance) ☑ |
 
-**Calendario revisado (23/11).** Desde ahora cada incremento se trabaja de punta a punta y se frena solo al cerrarlo (o ante algo bloqueante o irreversible). Pausas obligatorias que quedan: revisión del esquema (4.0) y del contrato OpenAPI (5.4).
+**Calendario revisado (23/11, segunda versión, con el alcance ampliado; termina el 29/11).** Pausas obligatorias: diseño de 6B (hoy), contrato v2 (fin de 6B).
 
 | Fecha | Trabajo |
 |---|---|
-| 23/11 | Cierre del 3; arreglo del contenedor `web`; propuesta de esquema (4.0) → **revisión** |
-| 24/11 | 4 (migración, autenticación, perfiles y permisos, seguridad) |
-| 25/11 | 5 (registro de modelos, métricas, rutas) → **revisión del contrato** |
-| 26/11 | 6 (clasificación, trabajador cuántico, historial) |
-| 27–28/11 | 7 (interfaz + Playwright en los 3 navegadores) y 8 (lote, curvas, importancia, mapa de calor) |
-| 29/11 | 9 (README, encabezados de seguridad, RNF-05 en clon limpio, trazabilidad) |
-| 30/11 | Margen y entrega |
+| 23/11 | 4, 5 y 6 ☑; caché del QSVC (P30) ☑; diseño de 6B → **revisión** |
+| 24/11 | 6B.1–6B.3 (migración, análisis previo, gobierno de datos) y 6B.6–6B.7 (alertas, retroalimentación) |
+| 25/11 | 6B.4–6B.5 (servicio `trainer`, entrenamiento, clasificación de conjuntos, comparación) y 6B.8–6B.10 (simulación, estado, reportes) → **contrato v2 congelado, revisión** |
+| 26/11 | 7.1–7.4 (base, barra lateral, tablero, clasificar, historial, administración) |
+| 27/11 | 7.4b–7.4d (alertas, simulación, estado, laboratorio, comparación, reportes) |
+| 28/11 | 7.5 Playwright en Chromium, Firefox y Edge; 8.2–8.4 en el tablero |
+| 29/11 | 9 (README con Ley 25.326, encabezados de seguridad, RNF-05 en un clon limpio, trazabilidad, resumen final) |
+| 30/11 | Entrega (sin trabajo planificado) |
+
+**Riesgo:** el calendario no tiene margen. Si algo se atrasa, propongo recortar en este orden (sin tocar ningún Must de la especificación original):
+1. Playwright de las pantallas nuevas solo en Chromium (los Must originales siguen en los tres navegadores).
+2. Feed de la simulación por consulta periódica, sin animaciones.
+3. Vista imprimible solo de la comparación y las alertas.

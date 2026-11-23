@@ -1,6 +1,6 @@
-# Esquema de la base de datos (incrementos 4–6)
+# Esquema de la base de datos (incrementos 4–6 y ampliación 6B)
 
-**Fecha:** 23/11/2026 · **Estado:** **aprobado el 23/11/2026** con tres cambios (tabla `flujo` → `solicitud`, columnas de fecha con prefijo `fecha`, sección de excepciones a la 1FN) y las respuestas de la sección 7. Se implementa en el incremento 4.
+**Fecha:** 23/11/2026 · **Estado:** partes 1–7 **aprobadas el 23/11/2026** e implementadas (incrementos 4–6). **La parte II (ampliación 6B) es una propuesta pendiente de revisión.** Partes 1–7: aprobadas con tres cambios (tabla `flujo` → `solicitud`, columnas de fecha con prefijo `fecha`, sección de excepciones a la 1FN) y las respuestas de la sección 7. Se implementa en el incremento 4.
 
 PostgreSQL 16 · SQLAlchemy 2 · Alembic. Reemplaza la lista de 10 tablas de la especificación (`usuarios`, `sesiones`, `auditoria`, `versiones_modelo`, `modelo_activo`, `metricas`, `predicciones_prueba`, `lotes`, `clasificaciones`, `resultados_clasificacion`) por **11 tablas**: las del punto de partida del 23/11, sin agregar ninguna. Dónde quedó cada tabla vieja: sección 6.
 
@@ -465,3 +465,398 @@ erDiagram
    - **Multiclase: n = 4000, proporción 0,50.** Es la única condición con n = 4000 en esa tarea (eje de volumen).
    Después lo cambia quien tenga `modificar_configuracion`.
 6. **`configuracion`:** `lote_tamano_maximo_mb` = 5 y `lote_filas_maximas_qsvc` = 100. Aprobado.
+
+
+---
+---
+
+# Parte II — Ampliación 6B: laboratorio, alertas y monitoreo (propuesta, 23/11, **pendiente de revisión**)
+
+Todas las reglas de la parte I siguen vigentes: tablas mínimas, nombres en español y camelCase, PK `id` + tabla, FK con el mismo nombre que la PK, demás columnas terminadas en el nombre de la tabla, fechas con prefijo `fecha`, enums para conjuntos cerrados, 3FN con excepciones argumentadas.
+
+**Resultado:** 11 → **20 tablas** (9 nuevas), 2 enums cambiados, 5 enums nuevos, 3 columnas de enums ampliadas, ninguna tabla existente rediseñada.
+
+## 8. Decisiones de arquitectura que condicionan el esquema
+
+1. **Datos del laboratorio fuera de la base, en archivos con huella.** Los conjuntos procesados, los modelos entrenados por usuarios y los resultados por fila de una clasificación de conjunto son archivos en un volumen nuevo `./lab` (ignorado por git), leído y escrito por `api` y por el servicio nuevo `trainer`. `./artifacts` sigue de solo lectura y nunca se toca. Cada archivo se registra con su SHA-256, que se verifica antes de leerlo, igual que los artefactos. Las rutas se arman **solo con ids enteros** (`lab/conjuntos/<idConjuntoDatos>.parquet`, `lab/modelos/<idModeloEntrenado>/model.joblib`, `lab/resultados/<idClasificacionConjunto>.parquet`), nunca con nombres que vengan del usuario. Eso evita el path traversal por construcción.
+2. **Los resultados por fila no van a la base.** Una clasificación de conjunto puede tener 10.000 filas × 4 modelos. Las predicciones viven en un Parquet con huella; los conteos por clase, la matriz de confusión, las métricas, los desacuerdos y el tiempo por flujo se **calculan al leer** (≤ 40.000 valores, milisegundos). Así no se guarda ningún dato derivado: no hacen falta tablas de resultados ni de métricas del laboratorio.
+3. **La severidad de una alerta no se guarda.** Depende de cuántos modelos completados predicen ataque, y cambia cuando llega el QSVC. Se calcula en la consulta (subconsulta sobre `clasificacion`); guardarla sería una dependencia transitiva.
+4. **La simulación en vivo no tiene tabla.** Corre como tarea en segundo plano de la API (una sola a la vez, con un candado en memoria). Sus flujos son `solicitud` con origen `simulacion`, y el inicio y el fin quedan en `registroEvento`. Si la API se reinicia, la simulación se detiene. El feed consulta las solicitudes con origen `simulacion` posteriores a un id.
+5. **El "dueño" de un conjunto es quien lo subió** (`idUsuario`). El linaje (qué entrenamientos y modelos lo usaron) sale de las FK; no se guarda aparte.
+
+## 9. Cambios en lo existente
+
+| Objeto | Cambio | Motivo |
+|---|---|---|
+| `enumEstadoClasificacion` | Se **renombra** a `enumEstadoTrabajo` (mismos valores) | Lo usan tres colas: `clasificacion`, `entrenamiento` y `clasificacionConjunto` (`ALTER TYPE … RENAME`, sin tocar datos). |
+| `enumOrigenFlujo` | + `simulacion` | Origen nuevo de la simulación en vivo. |
+| `solicitud` | El `ck_solicitud_origen` trata `simulacion` igual que `prueba` (código y etiqueta real, sin atributos) | Los flujos simulados son flujos del conjunto de prueba. |
+| `enumTipoEvento` | + `carga_conjunto`, `eliminacion_conjunto`, `alta_entrenamiento`, `fin_entrenamiento`, `alta_clasificacion_conjunto`, `cambio_estado_alerta`, `asignacion_alerta`, `comentario_alerta`, `retroalimentacion`, `inicio_simulacion`, `fin_simulacion`, `exportacion` | Auditoría de todo lo nuevo. La purga diaria registra `eliminacion_conjunto` con `motivo: retencion`. |
+| `enumClaveConfiguracion` | + las claves de la tabla de abajo | Límites configurables. |
+| `permiso` / `perfilPermiso` | + 8 permisos y su asignación a los perfiles sembrados (sección 13) | Mínimo privilegio. |
+
+Claves nuevas de `configuracion` (valores **propuestos**; son parámetros de la aplicación, no resultados):
+
+| Clave | Valor | Origen |
+|---|---:|---|
+| `conjunto_tamano_maximo_mb` | 50 | Pedido |
+| `conjunto_atributos_minimos` | 2 | Pedido |
+| `conjunto_clases_maximas` | 10 | Pedido |
+| `conjunto_filas_minimas_clase` | 10 | Pedido (igual que la viabilidad del experimento) |
+| `conjunto_filas_maximas_entrenamiento` | 2.000 | Pedido |
+| `conjunto_filas_maximas_clasificacion` | 10.000 | **Propuesta mía** (el pedido no fija tope; ≈ 45 s con el QSVC en caché) |
+| `conjunto_retencion_dias` | 30 | Pedido |
+| `entrenamiento_tiempo_maximo_min` | 120 | **Propuesta mía** (n = 2.000 tardó ≈ 14 min en el experimento) |
+| `simulacion_tasa_maxima` | 20 | Pedido (flujos por segundo) |
+
+Las 2 clases mínimas y el mínimo de 2 qubits son reglas fijas del código, no configuración.
+
+## 10. Enums nuevos
+
+| Tipo | Valores | Uso |
+|---|---|---|
+| `enumPropositoConjunto` | `entrenamiento`, `clasificacion` | `conjuntoDatos` |
+| `enumMotivoEliminacion` | `retencion`, `pedido` | `conjuntoDatos` |
+| `enumEstadoAlerta` | `nueva`, `en_revision`, `confirmada`, `falso_positivo` | `alerta` |
+| `enumOrigenRetroalimentacion` | `alerta`, `historial` | `retroalimentacion` |
+| `enumTipoTrabajador` | `cuantico`, `entrenamiento` | `trabajador` |
+
+La severidad (`alta`, `media`, `baja`) es un enum **solo de la API**, porque no se guarda (decisión 3).
+
+## 11. Tablas nuevas
+
+### 11.1 `conjuntoDatos` — la ficha del conjunto
+
+| Columna | Tipo | NN | Por defecto / restricción |
+|---|---|:---:|---|
+| `idConjuntoDatos` | bigint | ✓ | **PK** |
+| `idUsuario` | bigint | ✓ | **FK** → `usuario` `RESTRICT` (quien lo subió) |
+| `nombreConjuntoDatos` | text | ✓ | 1–100 caracteres; lo escribe el usuario (no es el nombre del archivo) |
+| `propositoConjuntoDatos` | enumPropositoConjunto | ✓ | |
+| `columnaEtiquetaConjuntoDatos` | text |  | Columna elegida como etiqueta. Obligatoria en `entrenamiento`; opcional en `clasificacion` |
+| `hashOrigenConjuntoDatos` | char(64) | ✓ | SHA-256 del archivo **subido** (solo la huella; el archivo crudo nunca se guarda) |
+| `hashConjuntoDatos` | char(64) | ✓ | SHA-256 del Parquet procesado; se conserva después de eliminarlo (linaje) |
+| `rutaConjuntoDatos` | text |  | `conjuntos/<id>.parquet`; `NULL` una vez eliminado |
+| `filasOrigenConjuntoDatos` | integer | ✓ | > 0 |
+| `columnasOrigenConjuntoDatos` | integer | ✓ | > 0 |
+| `filasConjuntoDatos` | integer | ✓ | > 0; después de limpiar y submuestrear |
+| `columnasConjuntoDatos` | integer | ✓ | ≥ 2; atributos usados |
+| `informeConjuntoDatos` | jsonb | ✓ | El informe de la validación previa tal como se aprobó (sección 12) |
+| `fechaCargaConjuntoDatos` | timestamptz | ✓ | `now()` |
+| `fechaVencimientoConjuntoDatos` | timestamptz | ✓ | carga + días de retención **vigentes al cargar** (no se recalcula si la configuración cambia) |
+| `fechaEliminacionConjuntoDatos` | timestamptz |  | |
+| `motivoEliminacionConjuntoDatos` | enumMotivoEliminacion |  | |
+
+- `ck`: `rutaConjuntoDatos IS NULL` ⇔ `fechaEliminacionConjuntoDatos IS NOT NULL` ⇔ `motivoEliminacionConjuntoDatos IS NOT NULL`; `entrenamiento` ⇒ `columnaEtiquetaConjuntoDatos IS NOT NULL`; ambos hashes con `^[0-9a-f]{64}$`.
+- Índices: `ix_conjuntoDatos_idUsuario`; parcial `ix_conjuntoDatos_vencimiento` (`fechaVencimientoConjuntoDatos`) `WHERE "fechaEliminacionConjuntoDatos" IS NULL` (lo usa la purga diaria).
+- **Eliminar** (por pedido o por retención) borra el archivo y, en un conjunto de entrenamiento, también los archivos de los modelos entrenados con él: el QSVC y el SVM guardan sus filas de entrenamiento transformadas. La fila queda (linaje) y se audita.
+- **3FN, con una desnormalización deliberada:** en un conjunto etiquetado, `filasConjuntoDatos` es la suma de `claseConjunto.cantidadClaseConjunto`. Se guarda igual porque en un conjunto sin etiqueta no hay clases que sumar y la columna debe valer para los dos. El dato no cambia nunca: se escribe una vez, al confirmar. La tarea (binaria o multiclase) **no** se guarda: sale de contar las clases. `informeConjuntoDatos` es una excepción a la 1FN (sección 12).
+
+### 11.2 `claseConjunto` — clases de un conjunto de usuario (opción recomendada en la sección 14)
+
+| Columna | Tipo | NN | Por defecto / restricción |
+|---|---|:---:|---|
+| `idClaseConjunto` | bigint | ✓ | **PK** |
+| `idConjuntoDatos` | bigint | ✓ | **FK** → `conjuntoDatos` `RESTRICT` |
+| `nombreClaseConjunto` | text | ✓ | 1–100 caracteres, tal como viene en el CSV |
+| `cantidadClaseConjunto` | integer | ✓ | ≥ 1 (en entrenamiento, ≥ el mínimo por clase, controlado por el servicio) |
+
+- **UQ** (`idConjuntoDatos`, `nombreClaseConjunto`).
+- **3FN:** los dos atributos dependen de la clave; el nombre es único dentro del conjunto.
+
+### 11.3 `entrenamiento` — cola de entrenamientos
+
+| Columna | Tipo | NN | Por defecto / restricción |
+|---|---|:---:|---|
+| `idEntrenamiento` | bigint | ✓ | **PK** (orden de la cola) |
+| `idConjuntoDatos` | bigint | ✓ | **FK** → `conjuntoDatos` `RESTRICT` (de propósito `entrenamiento`, controlado por el servicio) |
+| `idUsuario` | bigint | ✓ | **FK** → `usuario` `RESTRICT` (quien lo pidió) |
+| `estadoEntrenamiento` | enumEstadoTrabajo | ✓ | `pendiente` |
+| `intentosEntrenamiento` | smallint | ✓ | 0; `ck` entre 0 y 2 |
+| `errorEntrenamiento` | text |  | |
+| `fechaCreacionEntrenamiento` | timestamptz | ✓ | `now()` |
+| `fechaInicioEntrenamiento` | timestamptz |  | |
+| `fechaFinEntrenamiento` | timestamptz |  | |
+
+- `ck` por estado: los mismos que `clasificacion` (en proceso ⇒ fecha de inicio; completado o fallido ⇒ fecha de fin; fallido ⇒ error).
+- Índice de la cola: parcial `ix_entrenamiento_cola` (`estadoEntrenamiento`, `idEntrenamiento`) `WHERE` pendiente o en proceso. Se toma con el mismo `UPDATE … FOR UPDATE SKIP LOCKED` del QSVC.
+- **3FN:** todo depende de `idEntrenamiento`. La cantidad de componentes y qubits (`min(8, atributos)`, mínimo 2) se deriva del conjunto y queda en el manifiesto de cada modelo, no en una columna.
+
+### 11.4 `modeloEntrenado` — los 4 modelos de un entrenamiento
+
+| Columna | Tipo | NN | Por defecto / restricción |
+|---|---|:---:|---|
+| `idModeloEntrenado` | bigint | ✓ | **PK** |
+| `idEntrenamiento` | bigint | ✓ | **FK** → `entrenamiento` `RESTRICT` |
+| `tipoModeloEntrenado` | enumTipoModelo | ✓ | `rf`, `xgb`, `qsvc`, `svm` (el SVM con rótulo "control") |
+| `rutaModeloEntrenado` | text |  | `modelos/<id>/model.joblib`; `NULL` si se eliminó |
+| `hashModeloEntrenado` | char(64) | ✓ | SHA-256; se verifica antes de cada `joblib.load` |
+| `manifiestoModeloEntrenado` | jsonb | ✓ | Mismo formato que el manifiesto del experimento: hiperparámetros elegidos, tabla de la CV, F1 de CV media ± desvío, tiempos, convergencia, flags, recorte, atributos, clases, `origen: "usuario"` |
+| `fechaEliminacionModeloEntrenado` | timestamptz |  | |
+
+- **UQ** (`idEntrenamiento`, `tipoModeloEntrenado`). `ck`: `ruta IS NULL` ⇔ `fechaEliminacion IS NOT NULL`.
+- **Separada de `modelo` a propósito:** un modelo de usuario no tiene condición experimental (tamaño y proporción), no puede ser "activo" para el tráfico de red, sus clases no son `enumClase` y no tiene filas en `metricaModelo`. Ponerlos en `modelo` llenaría columnas de nulos y obligaría a filtrar en cada consulta para no mezclarlos. Separados, **no se pueden mezclar por construcción** (lo pedido).
+- **3FN:** todo depende de `idModeloEntrenado`; el manifiesto es una excepción a la 1FN (sección 12). F1 y tiempos **no** se extraen a columnas: la comparación lee 4 manifiestos.
+
+### 11.5 `clasificacionConjunto` — cola de clasificaciones de conjuntos
+
+| Columna | Tipo | NN | Por defecto / restricción |
+|---|---|:---:|---|
+| `idClasificacionConjunto` | bigint | ✓ | **PK** |
+| `idEntrenamiento` | bigint | ✓ | **FK** → `entrenamiento` `RESTRICT` (sus 4 modelos) |
+| `idConjuntoDatos` | bigint | ✓ | **FK** → `conjuntoDatos` `RESTRICT` (de propósito `clasificacion`, con los mismos atributos; controlado por el servicio) |
+| `idUsuario` | bigint | ✓ | **FK** → `usuario` `RESTRICT` |
+| `estadoClasificacionConjunto` | enumEstadoTrabajo | ✓ | `pendiente` |
+| `intentosClasificacionConjunto` | smallint | ✓ | 0; `ck` entre 0 y 3 |
+| `errorClasificacionConjunto` | text |  | |
+| `rutaClasificacionConjunto` | text |  | `resultados/<id>.parquet`: por fila, la clase y el puntaje de cada modelo, el tiempo y la etiqueta real si la hay |
+| `hashClasificacionConjunto` | char(64) |  | |
+| `fechaCreacionClasificacionConjunto` | timestamptz | ✓ | `now()` |
+| `fechaInicioClasificacionConjunto` | timestamptz |  | |
+| `fechaFinClasificacionConjunto` | timestamptz |  | |
+| `fechaEliminacionClasificacionConjunto` | timestamptz |  | El resultado se borra junto con su conjunto (retención) |
+
+- `ck` por estado (como `entrenamiento`), más: `completado` ⇒ hash con valor; ruta con valor ⇔ completado y no eliminado.
+- Índice de la cola: parcial, igual que `entrenamiento`.
+- **3FN:** todo depende de la clave. Las métricas, los conteos y los desacuerdos se calculan desde el archivo (decisión 2 de la sección 8).
+
+### 11.6 `alerta`
+
+| Columna | Tipo | NN | Por defecto / restricción |
+|---|---|:---:|---|
+| `idAlerta` | bigint | ✓ | **PK** |
+| `idSolicitud` | bigint | ✓ | **FK** → `solicitud` `RESTRICT`; **UQ** (una alerta por solicitud) |
+| `idUsuario` | bigint |  | **FK** → `usuario` `RESTRICT`: el analista asignado (`NULL` = sin asignar) |
+| `estadoAlerta` | enumEstadoAlerta | ✓ | `nueva` |
+| `fechaCreacionAlerta` | timestamptz | ✓ | `now()` |
+| `fechaCierreAlerta` | timestamptz |  | `ck`: con valor ⇔ estado `confirmada` o `falso_positivo` |
+
+- Índices: `ix_alerta_estado_fecha` (`estadoAlerta`, `fechaCreacionAlerta` DESC); parcial `ix_alerta_idUsuario` `WHERE "idUsuario" IS NOT NULL`.
+- **Cuándo se crea:** en la misma transacción en que una `clasificacion` de la solicitud queda `completado` con una clase de ataque (≠ `Benigno`). Lo hace la API para RF, XGBoost y el QSVC precalculado, y el trabajador cuando el QSVC es el primero que predice ataque. Solo para solicitudes de tráfico de red (todas las de `solicitud`; los conjuntos de usuario no generan alertas).
+- **Severidad (calculada):** sobre los modelos completados, `alta` si todos predicen ataque, `media` si la mayoría, `baja` si uno solo. "Ataque" es cualquier clase distinta de `Benigno`; en la multiclase no hace falta que coincida la familia.
+- **Por qué es tabla y no columnas de `solicitud`:** el analista asignado es una segunda FK a `usuario`, y la regla de nombres no permite dos columnas `idUsuario` en una tabla. Además, solo una parte de las solicitudes tiene alerta.
+- **3FN:** todo depende de `idAlerta` (y de `idSolicitud`, clave candidata). Quién cambió el estado y cuándo queda en `registroEvento`.
+
+### 11.7 `comentarioAlerta`
+
+| Columna | Tipo | NN | Por defecto / restricción |
+|---|---|:---:|---|
+| `idComentarioAlerta` | bigint | ✓ | **PK** |
+| `idAlerta` | bigint | ✓ | **FK** → `alerta` `RESTRICT` |
+| `idUsuario` | bigint | ✓ | **FK** → `usuario` `RESTRICT` |
+| `textoComentarioAlerta` | text | ✓ | 1–2.000 caracteres |
+| `fechaComentarioAlerta` | timestamptz | ✓ | `now()` |
+
+- Índice: `ix_comentarioAlerta_idAlerta_fecha`. Los comentarios no se editan ni se borran (historial).
+- **3FN:** todo depende de `idComentarioAlerta`.
+
+### 11.8 `retroalimentacion` — veredicto del analista sobre la clase real
+
+| Columna | Tipo | NN | Por defecto / restricción |
+|---|---|:---:|---|
+| `idRetroalimentacion` | bigint | ✓ | **PK** |
+| `idSolicitud` | bigint | ✓ | **FK** → `solicitud` `RESTRICT`; **UQ** (el último veredicto; los cambios quedan auditados con antes/después) |
+| `idUsuario` | bigint | ✓ | **FK** → `usuario` `RESTRICT` (quien dio el veredicto) |
+| `claseRetroalimentacion` | enumClase | ✓ | La clase real según el analista (coherente con la tarea, controlado por el servicio) |
+| `origenRetroalimentacion` | enumOrigenRetroalimentacion | ✓ | `alerta` (al cerrarla) o `historial` |
+| `fechaRetroalimentacion` | timestamptz | ✓ | `now()` |
+
+- Cerrar una alerta como `falso_positivo` registra `Benigno`; como `confirmada`, una clase de ataque que elige el analista.
+- "Correcto o incorrecto" por modelo **no** se guarda: sale de comparar `claseRetroalimentacion` con la clase predicha de cada `clasificacion`.
+- **Por qué es tabla y no columnas de `solicitud`:** quien da el veredicto es una segunda FK a `usuario` (misma razón que `alerta`).
+- **3FN:** todo depende de la clave.
+
+### 11.9 `trabajador` — latido de los procesos de fondo
+
+| Columna | Tipo | NN | Por defecto / restricción |
+|---|---|:---:|---|
+| `idTrabajador` | bigint | ✓ | **PK** |
+| `nombreTrabajador` | text | ✓ | **UQ** (p. ej., `cuantico`, `entrenamiento`) |
+| `tipoTrabajador` | enumTipoTrabajador | ✓ | |
+| `fechaInicioTrabajador` | timestamptz | ✓ | cuándo arrancó el proceso actual |
+| `fechaLatidoTrabajador` | timestamptz | ✓ | último latido (cada ≈ 5 s) |
+
+- Cada proceso hace un upsert por nombre. "Estado del sistema" considera caído a un trabajador sin latido en los últimos 30 s.
+- **Por qué no va en `configuracion`:** es estado de ejecución que cambia cada pocos segundos, no un parámetro, y no se audita.
+- **3FN:** todo depende de la clave.
+
+**Qué no necesita tabla:** los tamaños de cola, los fallidos y los reintentos se cuentan sobre `clasificacion`, `entrenamiento` y `clasificacionConjunto`; los tiempos medios por modelo, sobre `clasificacion.tiempoMsClasificacion`; la retroalimentación exportable, sobre `retroalimentacion` + `solicitud`.
+
+## 12. Excepciones a la 1FN agregadas (completan la sección 3.12)
+
+| Columna | Qué guarda | Por qué no se normaliza | Validación |
+|---|---|---|---|
+| `conjuntoDatos.informeConjuntoDatos` | El informe de la validación previa tal como se aprobó: columnas usadas y excluidas con el motivo (no numérica, identificador o dato personal, constante), columnas seudonimizadas, filas eliminadas por regla de limpieza, submuestreo, lista de atributos en orden y checklist | Es la **foto inmutable** de lo que el usuario aprobó (la ficha). Su forma depende del CSV (cantidad y nombres de columnas arbitrarios); normalizarlo exigiría tablas de columnas y de reglas que solo se leen para mostrar la ficha entera. Lo que se consulta (dueño, propósito, huellas, conteos, fechas, clases) tiene columnas o tabla. | Esquema Pydantic del informe antes de insertar; `ck` `jsonb_typeof = 'object'`. |
+| `modeloEntrenado.manifiestoModeloEntrenado` | El manifiesto del modelo entrenado | Mismo argumento que `modelo.manifiestoModelo`: documento inmutable, ligado a un archivo con huella, que se muestra entero. | Las mismas claves obligatorias que el escaneo de artefactos; `ck` de objeto. |
+
+## 13. Permisos nuevos y perfiles
+
+| `codigoPermiso` | Qué habilita |
+|---|---|
+| `ver_alertas` | Ver alertas, sus comentarios y su severidad; exportarlas |
+| `gestionar_alertas` | Asignar, cambiar el estado, comentar y cerrar (con veredicto) |
+| `registrar_retroalimentacion` | Marcar clasificaciones del historial como correctas o incorrectas; exportar la retroalimentación |
+| `ejecutar_simulacion` | Iniciar y detener la simulación en vivo y ver su feed |
+| `ver_laboratorio` | Ver fichas de conjuntos, entrenamientos y comparaciones (solo lectura) |
+| `gestionar_conjuntos_datos` | Validar, subir y eliminar conjuntos propios |
+| `entrenar_modelos` | Lanzar entrenamientos y clasificaciones de conjuntos |
+| `ver_estado_sistema` | Ver el estado del sistema |
+
+| Perfil | Permisos agregados | Resultado |
+|---|---|---|
+| **Administrador** | los 8 | todos (15) |
+| **Analista** | `ver_alertas`, `gestionar_alertas`, `registrar_retroalimentacion`, `ejecutar_simulacion`, `ver_laboratorio`, `gestionar_conjuntos_datos`, `entrenar_modelos` | trabajo operativo completo, sin administración ni estado del sistema |
+| **Auditor** | `ver_alertas`, `ver_laboratorio`, `ver_estado_sistema` | sigue siendo **solo lectura** |
+
+- Eliminar un conjunto ajeno exige `gestionar_conjuntos_datos` **y** `modificar_configuracion` (es decir, un administrador); el dueño puede eliminar el suyo.
+- Las exportaciones CSV piden el permiso de ver lo que se exporta (`ver_historial`, `ver_alertas`, `ver_laboratorio`, `registrar_retroalimentacion`) y quedan auditadas (`exportacion`).
+- La migración agrega los permisos a los perfiles **por nombre** si existen y siguen activos. Si alguien ya los editó, los nuevos se agregan sin tocar los que tienen.
+
+## 14. Punto abierto: las clases de los conjuntos de usuario
+
+`enumClase` es fijo (las 8 clases del tráfico de red); un CSV de usuario puede tener cualquier etiqueta.
+
+**Opción A — tabla `claseConjunto` por conjunto (recomendada).** Cada conjunto tiene sus clases como filas (nombre tal como viene en el CSV + cantidad). Las predicciones por fila viven en archivos con huella y usan los mismos nombres. `enumClase` queda intacto y solo describe tráfico de red.
+- A favor: normalizada; valida "2 a 10 clases" y "≥ 10 por clase" con datos de la base; las clases del laboratorio y las del tráfico **no se pueden mezclar**; ninguna tabla existente cambia.
+- En contra: una tabla más; las clases de dos conjuntos distintos con el mismo nombre no se reconocen como "la misma" (no hace falta: cada entrenamiento es independiente).
+
+**Opción B — catálogo único de clases (`clase`) que reemplaza a `enumClase`.** Una tabla `clase` con las 8 clases del tráfico sembradas más las de cada conjunto (con `idConjuntoDatos` nulo para las del tráfico). `clasificacion`, `solicitud`, `metricaModelo` y `retroalimentacion` pasan de `enumClase` a `idClase`.
+- A favor: un solo modelo de "clase" para todo.
+- En contra: migra cinco columnas ya en uso con datos reales (5.096 métricas); mezcla en una misma tabla las clases del experimento y las de los usuarios (lo que pediste evitar); las clases de tráfico pierden la garantía de conjunto cerrado del enum; más riesgo a 6 días de la entrega.
+
+**Recomiendo A.** Descartada: guardar las etiquetas solo como texto dentro de `informeConjuntoDatos` (sin integridad ni validación en la base).
+
+## 15. Diagrama entidad-relación completo (partes I y II)
+
+```mermaid
+erDiagram
+    perfil ||--o{ usuario : "idPerfil"
+    perfil ||--o{ perfilPermiso : "idPerfil"
+    permiso ||--o{ perfilPermiso : "idPermiso"
+    usuario ||--o{ sesion : "idUsuario"
+    usuario |o--o{ registroEvento : "idUsuario (actor)"
+    usuario ||--o{ solicitud : "idUsuario"
+    solicitud ||--|{ clasificacion : "idSolicitud"
+    modelo ||--o{ clasificacion : "idModelo"
+    modelo ||--o{ metricaModelo : "idModelo"
+    solicitud ||--o| alerta : "idSolicitud"
+    usuario |o--o{ alerta : "idUsuario (asignado)"
+    alerta ||--o{ comentarioAlerta : "idAlerta"
+    usuario ||--o{ comentarioAlerta : "idUsuario"
+    solicitud ||--o| retroalimentacion : "idSolicitud"
+    usuario ||--o{ retroalimentacion : "idUsuario"
+    usuario ||--o{ conjuntoDatos : "idUsuario (dueño)"
+    conjuntoDatos ||--o{ claseConjunto : "idConjuntoDatos"
+    conjuntoDatos ||--o{ entrenamiento : "idConjuntoDatos"
+    usuario ||--o{ entrenamiento : "idUsuario"
+    entrenamiento ||--o{ modeloEntrenado : "idEntrenamiento (4 al completar)"
+    entrenamiento ||--o{ clasificacionConjunto : "idEntrenamiento"
+    conjuntoDatos ||--o{ clasificacionConjunto : "idConjuntoDatos"
+    usuario ||--o{ clasificacionConjunto : "idUsuario"
+
+    conjuntoDatos {
+        bigint idConjuntoDatos PK
+        bigint idUsuario FK
+        text nombreConjuntoDatos
+        enumPropositoConjunto propositoConjuntoDatos
+        text columnaEtiquetaConjuntoDatos
+        char hashOrigenConjuntoDatos
+        char hashConjuntoDatos
+        text rutaConjuntoDatos
+        integer filasOrigenConjuntoDatos
+        integer columnasOrigenConjuntoDatos
+        integer filasConjuntoDatos
+        integer columnasConjuntoDatos
+        jsonb informeConjuntoDatos
+        timestamptz fechaCargaConjuntoDatos
+        timestamptz fechaVencimientoConjuntoDatos
+        timestamptz fechaEliminacionConjuntoDatos
+        enumMotivoEliminacion motivoEliminacionConjuntoDatos
+    }
+    claseConjunto {
+        bigint idClaseConjunto PK
+        bigint idConjuntoDatos FK
+        text nombreClaseConjunto
+        integer cantidadClaseConjunto
+    }
+    entrenamiento {
+        bigint idEntrenamiento PK
+        bigint idConjuntoDatos FK
+        bigint idUsuario FK
+        enumEstadoTrabajo estadoEntrenamiento
+        smallint intentosEntrenamiento
+        text errorEntrenamiento
+        timestamptz fechaCreacionEntrenamiento
+        timestamptz fechaInicioEntrenamiento
+        timestamptz fechaFinEntrenamiento
+    }
+    modeloEntrenado {
+        bigint idModeloEntrenado PK
+        bigint idEntrenamiento FK
+        enumTipoModelo tipoModeloEntrenado
+        text rutaModeloEntrenado
+        char hashModeloEntrenado
+        jsonb manifiestoModeloEntrenado
+        timestamptz fechaEliminacionModeloEntrenado
+    }
+    clasificacionConjunto {
+        bigint idClasificacionConjunto PK
+        bigint idEntrenamiento FK
+        bigint idConjuntoDatos FK
+        bigint idUsuario FK
+        enumEstadoTrabajo estadoClasificacionConjunto
+        smallint intentosClasificacionConjunto
+        text errorClasificacionConjunto
+        text rutaClasificacionConjunto
+        char hashClasificacionConjunto
+        timestamptz fechaCreacionClasificacionConjunto
+        timestamptz fechaInicioClasificacionConjunto
+        timestamptz fechaFinClasificacionConjunto
+        timestamptz fechaEliminacionClasificacionConjunto
+    }
+    alerta {
+        bigint idAlerta PK
+        bigint idSolicitud FK
+        bigint idUsuario FK
+        enumEstadoAlerta estadoAlerta
+        timestamptz fechaCreacionAlerta
+        timestamptz fechaCierreAlerta
+    }
+    comentarioAlerta {
+        bigint idComentarioAlerta PK
+        bigint idAlerta FK
+        bigint idUsuario FK
+        text textoComentarioAlerta
+        timestamptz fechaComentarioAlerta
+    }
+    retroalimentacion {
+        bigint idRetroalimentacion PK
+        bigint idSolicitud FK
+        bigint idUsuario FK
+        enumClase claseRetroalimentacion
+        enumOrigenRetroalimentacion origenRetroalimentacion
+        timestamptz fechaRetroalimentacion
+    }
+    trabajador {
+        bigint idTrabajador PK
+        text nombreTrabajador UK
+        enumTipoTrabajador tipoTrabajador
+        timestamptz fechaInicioTrabajador
+        timestamptz fechaLatidoTrabajador
+    }
+```
+
+Las entidades de la parte I conservan los atributos del diagrama de la sección 5 (no se repiten). `trabajador` no se relaciona con nada.
+
+## 16. Para decidir en la revisión
+
+1. **Contradicción con una regla fija del proyecto.** `CLAUDE.md` dice "La aplicación nunca entrena ni escribe modelos". El laboratorio entrena. Propuesta para la regla nueva: "La aplicación nunca entrena con los datos del experimento ni escribe en `/artifacts`; el laboratorio entrena modelos de usuario aislados en `./lab`".
+2. **Servicio `trainer` aparte** (misma imagen que la API), con su propia cola. Un entrenamiento de 2.000 filas tarda ≈ 14 min, y en el trabajador cuántico bloquearía las clasificaciones del QSVC durante ese tiempo. Para que el pipeline y la búsqueda sean **exactamente** los del experimento, `trainer` ejecuta el paquete `risqit_exp` (mismas funciones `search`/`fit_final`, mismas grillas de `config/experiment.yaml`, montado de solo lectura). La imagen pasa a incluir `risqit_exp` con las mismas versiones fijadas (las dos lockfiles ya son idénticas en esas bibliotecas); el contexto de build pasa a ser la raíz con un `.dockerignore` que excluye `data/`, `artifacts/`, `runs*/`, `results/` y `lab/`.
+3. **Grilla del QSVC en el laboratorio:** la extendida **sin** las bandwidths podadas (0,1 y 0,25), igual que en el análisis de desbalance (P27), porque no hay puntajes guardados para reutilizar. El resto, idéntico.
+4. **"El archivo crudo nunca se guarda" + validación previa que no persiste nada ⇒ dos subidas.** El análisis devuelve el informe y la huella del archivo crudo. Para confirmar, el navegador vuelve a enviar el mismo archivo con las opciones elegidas; el servidor rehace el análisis en memoria, exige que la huella coincida y recién ahí guarda el Parquet procesado. Entre los dos pasos no queda nada en disco.
+5. **Eliminar un conjunto de entrenamiento borra los archivos de sus modelos** (el QSVC y el SVM guardan las filas de entrenamiento transformadas, que derivan de los datos subidos). Los metadatos y el linaje quedan.
+6. **Seudonimización:** los identificadores y datos personales detectados se **eliminan** por defecto. El usuario puede elegir seudonimizar alguno (HMAC-SHA256 con un secreto nuevo, `PSEUDONYM_SECRET`, distinto de `SESSION_SECRET`) para identificar filas en la comparación; nunca son atributos del modelo.
+7. **Exportación de la retroalimentación:** la aplicación no tiene los atributos de los flujos de prueba ni de los simulados (`data/` no se monta). El CSV incluye los 68 atributos de los registros manuales y de lote y, para los de prueba y simulación, solo el `flow_id`. Alternativa: montar `data/processed` de solo lectura en `api` para completarlos.
+8. **Tope de filas a clasificar** (10.000) y **tiempo máximo de un entrenamiento** (120 min, 2 intentos): son propuestas mías.
+9. **Asignación de permisos** de la sección 13, en particular que el Auditor vea el estado del sistema y que el Analista no lo vea.
+10. **Severidad calculada** y **simulación sin tabla** (decisiones 3 y 4 de la sección 8).
