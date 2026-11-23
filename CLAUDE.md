@@ -1,6 +1,6 @@
 # CLAUDE.md — RisQit
 
-Sistema híbrido clásico-cuántico de detección de intrusiones sobre CIC-IDS2017 (TIF, Lic. en Sistemas de Información). Compara **Random Forest**, **XGBoost** y un **QSVC simulado** bajo un protocolo común. Dos componentes: **módulo experimental reproducible** (`experiment/`) y **aplicación web** (`backend/` + `frontend/`) que expone modelos ya entrenados. **La aplicación nunca entrena ni escribe modelos.**
+Sistema híbrido clásico-cuántico de detección de intrusiones sobre CIC-IDS2017 (TIF, Lic. en Sistemas de Información). Compara **Random Forest**, **XGBoost** y un **QSVC simulado** bajo un protocolo común. Dos componentes: **módulo experimental reproducible** (`experiment/`) y **aplicación web** (`backend/` + `frontend/`) que expone modelos ya entrenados. **La aplicación nunca entrena con los datos del experimento ni escribe en `/artifacts`; el laboratorio (incremento 6B) entrena modelos de usuario aislados en `./lab`** (regla actualizada el 23/11).
 
 Especificación completa: `docs/PROMPT_CLAUDE_CODE.md` y `docs/GUIA_DESARROLLO_RISQIT.md`. Plan y estado: `docs/PLAN.md`.
 Entrega: **30/11/2026**. Prioridad: que funcione con la calidad pedida, por encima de la sofisticación.
@@ -78,12 +78,14 @@ docs/
 ## Reglas del servicio (resumen)
 
 - SHA-256 del artefacto verificado **antes** de `joblib.load`; si no coincide, se rechaza y se audita.
-- `./artifacts` montado **de solo lectura** en `api` y `worker`. Solo `web` publica puertos (443 y 80→443).
+- `./artifacts` montado **de solo lectura** en `api`, `worker` y `trainer`; los datos del laboratorio van en el volumen `lab` (conjuntos procesados, modelos de usuario, resultados), con SHA-256 y rutas armadas solo con ids. Solo `web` publica puertos (443 y 80→443).
 - Argon2id; contraseña ≥ 12 caracteres contra lista local de comunes, sin reglas de composición. Sesión del lado del servidor (en BD solo el hash del token), cookie `HttpOnly; Secure; SameSite=Strict` firmada con `SESSION_SECRET`, 30 min de inactividad, logout revoca. 5 fallos → bloqueo 15 min con mensaje genérico. Verificación de `Origin` en métodos que modifican. Una sola dependencia `require_permission(...)` por código de permiso en todas las rutas. **Perfiles configurables en lugar de roles fijos (P29, 23/11):** catálogo fijo de permisos, perfiles sembrados Administrador / Analista / Auditor, editables por quien tenga "gestionar perfiles"; nunca puede quedar sin ningún usuario activo con ese permiso. Esquema: `docs/db-schema.md`.
 - Cola cuántica = tabla `clasificacion` (una fila por solicitud y modelo; esquema aprobado en `docs/db-schema.md`), tomada con `FOR UPDATE SKIP LOCKED` en una sentencia atómica; subproceso con 60 s de límite; 3 intentos → `fallido`; recuperación de `en_proceso` al arrancar. Una falla del trabajador nunca afecta los resultados clásicos.
-- **Contrato OpenAPI** exportado el 23/11 en `docs/openapi.json` (pendiente de aprobación; `tests/test_contract.py` lo protege, `make openapi` lo regenera solo ante un cambio aprobado); el frontend genera sus tipos desde ahí.
+- **Contrato OpenAPI v2** (2.0.0, 61 operaciones) exportado el 23/11 en `docs/openapi.json` (pendiente de aprobación; `tests/test_contract.py` lo protege, `make openapi` lo regenera solo ante un cambio aprobado); el frontend genera sus tipos desde ahí.
 - Inferencia del servicio en `backend/app/registry/inference.py` (sin `risqit_exp`), con paridad exacta verificada (`backend/scripts/check_inference_parity.py`). `./results` montado de solo lectura en `api`. El trabajador usa subprocesos `forkserver`.
 
 ## Comandos (a medida que existan)
 
-`make up | down | logs | certs | test | prepare | grid-smoke | grid | stats | report | fmt | lint`
+`make up | down | logs | certs | test | test-backend | create-admin | openapi | smoke-real | prepare | grid-smoke | grid | stats | report | fmt | lint`
+
+Servicios: `db`, `migrate`, `api`, `worker` (cola cuántica, caché del kernel, purga diaria), `trainer` (laboratorio), `web`. Volumen `lab` para el laboratorio.

@@ -1,6 +1,6 @@
 # Esquema de la base de datos (incrementos 4–6 y ampliación 6B)
 
-**Fecha:** 23/11/2026 · **Estado:** partes 1–7 **aprobadas el 23/11/2026** e implementadas (incrementos 4–6). **La parte II (ampliación 6B) es una propuesta pendiente de revisión.** Partes 1–7: aprobadas con tres cambios (tabla `flujo` → `solicitud`, columnas de fecha con prefijo `fecha`, sección de excepciones a la 1FN) y las respuestas de la sección 7. Se implementa en el incremento 4.
+**Fecha:** 23/11/2026 · **Estado:** partes 1–7 **aprobadas el 23/11/2026** e implementadas (incrementos 4–6). **La parte II (ampliación 6B) fue aprobada el 23/11** con las respuestas de la sección 16; se implementa en el incremento 6B. Partes 1–7: aprobadas con tres cambios (tabla `flujo` → `solicitud`, columnas de fecha con prefijo `fecha`, sección de excepciones a la 1FN) y las respuestas de la sección 7. Se implementa en el incremento 4.
 
 PostgreSQL 16 · SQLAlchemy 2 · Alembic. Reemplaza la lista de 10 tablas de la especificación (`usuarios`, `sesiones`, `auditoria`, `versiones_modelo`, `modelo_activo`, `metricas`, `predicciones_prueba`, `lotes`, `clasificaciones`, `resultados_clasificacion`) por **11 tablas**: las del punto de partida del 23/11, sin agregar ninguna. Dónde quedó cada tabla vieja: sección 6.
 
@@ -470,7 +470,7 @@ erDiagram
 ---
 ---
 
-# Parte II — Ampliación 6B: laboratorio, alertas y monitoreo (propuesta, 23/11, **pendiente de revisión**)
+# Parte II — Ampliación 6B: laboratorio, alertas y monitoreo (**aprobada el 23/11**)
 
 Todas las reglas de la parte I siguen vigentes: tablas mínimas, nombres en español y camelCase, PK `id` + tabla, FK con el mismo nombre que la PK, demás columnas terminadas en el nombre de la tabla, fechas con prefijo `fecha`, enums para conjuntos cerrados, 3FN con excepciones argumentadas.
 
@@ -663,7 +663,7 @@ La severidad (`alta`, `media`, `baja`) es un enum **solo de la API**, porque no 
 
 - Cerrar una alerta como `falso_positivo` registra `Benigno`; como `confirmada`, una clase de ataque que elige el analista.
 - "Correcto o incorrecto" por modelo **no** se guarda: sale de comparar `claseRetroalimentacion` con la clase predicha de cada `clasificacion`.
-- **Por qué es tabla y no columnas de `solicitud`:** quien da el veredicto es una segunda FK a `usuario` (misma razón que `alerta`).
+- **Por qué es tabla y no columnas de `solicitud` (revisado el 23/11):** hay **a lo sumo un veredicto por solicitud** (UQ `idSolicitud`; los cambios quedan en `registroEvento` con antes/después), así que la tabla **no** se justifica por tener varios veredictos. Se justifica por la regla de nombres: quien da el veredicto es una segunda FK a `usuario`, y `solicitud` ya tiene `idUsuario` (quien pidió la clasificación). Dos columnas `idUsuario` en una tabla son imposibles, y renombrar una rompería la regla "la FK se llama igual que la PK". La alternativa de guardar el autor solo en la auditoría perdería la integridad referencial. Decidido con vos el 23/11: tabla 1:1 aparte, como `alerta`.
 - **3FN:** todo depende de la clave.
 
 ### 11.9 `trabajador` — latido de los procesos de fondo
@@ -848,15 +848,13 @@ erDiagram
 
 Las entidades de la parte I conservan los atributos del diagrama de la sección 5 (no se repiten). `trabajador` no se relaciona con nada.
 
-## 16. Para decidir en la revisión
+## 16. Decisiones de la revisión (23/11)
 
-1. **Contradicción con una regla fija del proyecto.** `CLAUDE.md` dice "La aplicación nunca entrena ni escribe modelos". El laboratorio entrena. Propuesta para la regla nueva: "La aplicación nunca entrena con los datos del experimento ni escribe en `/artifacts`; el laboratorio entrena modelos de usuario aislados en `./lab`".
-2. **Servicio `trainer` aparte** (misma imagen que la API), con su propia cola. Un entrenamiento de 2.000 filas tarda ≈ 14 min, y en el trabajador cuántico bloquearía las clasificaciones del QSVC durante ese tiempo. Para que el pipeline y la búsqueda sean **exactamente** los del experimento, `trainer` ejecuta el paquete `risqit_exp` (mismas funciones `search`/`fit_final`, mismas grillas de `config/experiment.yaml`, montado de solo lectura). La imagen pasa a incluir `risqit_exp` con las mismas versiones fijadas (las dos lockfiles ya son idénticas en esas bibliotecas); el contexto de build pasa a ser la raíz con un `.dockerignore` que excluye `data/`, `artifacts/`, `runs*/`, `results/` y `lab/`.
-3. **Grilla del QSVC en el laboratorio:** la extendida **sin** las bandwidths podadas (0,1 y 0,25), igual que en el análisis de desbalance (P27), porque no hay puntajes guardados para reutilizar. El resto, idéntico.
-4. **"El archivo crudo nunca se guarda" + validación previa que no persiste nada ⇒ dos subidas.** El análisis devuelve el informe y la huella del archivo crudo. Para confirmar, el navegador vuelve a enviar el mismo archivo con las opciones elegidas; el servidor rehace el análisis en memoria, exige que la huella coincida y recién ahí guarda el Parquet procesado. Entre los dos pasos no queda nada en disco.
-5. **Eliminar un conjunto de entrenamiento borra los archivos de sus modelos** (el QSVC y el SVM guardan las filas de entrenamiento transformadas, que derivan de los datos subidos). Los metadatos y el linaje quedan.
-6. **Seudonimización:** los identificadores y datos personales detectados se **eliminan** por defecto. El usuario puede elegir seudonimizar alguno (HMAC-SHA256 con un secreto nuevo, `PSEUDONYM_SECRET`, distinto de `SESSION_SECRET`) para identificar filas en la comparación; nunca son atributos del modelo.
-7. **Exportación de la retroalimentación:** la aplicación no tiene los atributos de los flujos de prueba ni de los simulados (`data/` no se monta). El CSV incluye los 68 atributos de los registros manuales y de lote y, para los de prueba y simulación, solo el `flow_id`. Alternativa: montar `data/processed` de solo lectura en `api` para completarlos.
-8. **Tope de filas a clasificar** (10.000) y **tiempo máximo de un entrenamiento** (120 min, 2 intentos): son propuestas mías.
-9. **Asignación de permisos** de la sección 13, en particular que el Auditor vea el estado del sistema y que el Analista no lo vea.
-10. **Severidad calculada** y **simulación sin tabla** (decisiones 3 y 4 de la sección 8).
+1. **Regla nueva (aprobada):** la aplicación nunca entrena con los datos del experimento ni escribe en `/artifacts`; el laboratorio entrena modelos de usuario aislados en `./lab`.
+2. **Servicio `trainer` aparte** (misma imagen; ejecuta `risqit_exp`): aprobado.
+3. **Grilla del laboratorio** sin las bandwidths podadas, como en el análisis de desbalance: aprobada.
+4. **Dos subidas con la misma huella:** aprobado. El navegador reenvía el mismo archivo automáticamente al confirmar; el usuario lo elige una sola vez.
+5. **Eliminar un conjunto borra los archivos de los modelos derivados:** aprobado; se conservan la ficha, el linaje y las métricas guardadas en los manifiestos.
+6. **Exportación de la retroalimentación:** atributos de los registros manuales y de lote; solo `flow_id` para los de prueba y simulación (conjunto público). No se monta `data/`.
+7. **Límites:** 10.000 filas para clasificar, 120 min por entrenamiento, 2 intentos: aprobados.
+8. **`retroalimentacion`:** se mantiene como tabla 1:1 por la regla de nombres (sección 11.8).
