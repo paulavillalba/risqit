@@ -12,6 +12,7 @@ from app.main import app
 TARGET = Path(__file__).resolve().parents[2] / "docs" / "openapi.json"
 
 if __name__ == "__main__":
-    TARGET.write_text(json.dumps(app.openapi(), indent=2, ensure_ascii=False) + "\n",
-                      encoding="utf-8")
+    TARGET.write_text(
+        json.dumps(app.openapi(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     print(f"Contrato exportado a {TARGET}")
