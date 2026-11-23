@@ -105,19 +105,19 @@ Plan: `docs/checkpoints/3-plan.md`. Resultados: `docs/checkpoints/3-resultados.m
 | 3.3 Análisis complementario de desbalance (P27) ☑ | 30/30 unidades; pares, Wilcoxon por modelo y figura (`3-resultados.md` §9) |
 | **Cierre** ☑ | Suite verde (149 + 5 + 1); `make grid-summary && make stats && make report` sobre los resultados definitivos |
 
-## Incremento 4 — BD, autenticación, perfiles y seguridad (RF-AUT-01, RF-AUT-02, RNF-01, P29)
+## Incremento 4 — BD, autenticación, perfiles y seguridad (RF-AUT-01, RF-AUT-02, RNF-01, P29) ☑ (23/11; `docs/checkpoints/4-cierre-incremento.md`)
 
 | Tarea | Criterio de finalización |
 |---|---|
 | 4.0 Propuesta de esquema `docs/db-schema.md` (P29) ☑ **aprobada el 23/11** | Aprobada por vos antes de escribir la migración |
-| 4.1 Modelos SQLAlchemy + migración inicial según el esquema aprobado (tablas, enums, índices del historial y la cola, siembra de permisos, perfiles y configuración) | `alembic upgrade head` sobre una BD vacía; test de ida y vuelta (upgrade/downgrade); test de que la siembra coincide con P29 |
-| 4.2 Contraseñas: Argon2id, ≥ 12, lista local de comunes | Tests de rechazo (corta, común) |
-| 4.3 Sesiones: token aleatorio, hash en BD, cookie firmada `HttpOnly; Secure; SameSite=Strict`, 30 min de inactividad, logout revoca | Tests: sin cookie, cookie alterada, vencida, revocada |
-| 4.4 Bloqueo: 5 fallos → 15 min, mensaje genérico | Test: 6.º intento bloqueado aun con la contraseña correcta; mismo mensaje que con usuario inexistente |
-| 4.5 Verificación de `Origin` + `require_permission(...)` por código de permiso + test que recorre todas las rutas y exige la dependencia | Tests: Origin ajeno → 403; permiso faltante → 403; perfil desactivado → sin permisos |
-| 4.5b Gestión de perfiles (alta, edición, desactivación, asignación de permisos) + salvaguarda del último usuario activo con "gestionar perfiles" | Tests: cada camino que podría dejar 0 (desactivar usuario, cambiarle el perfil, desactivar el perfil, quitarle el permiso) se rechaza, también con dos transacciones concurrentes; cada cambio queda en el registro de eventos |
-| 4.6 Auditoría + CLI `python -m app.cli create-admin` (crea un usuario con el perfil Administrador) | Tests: cada evento queda auditado |
-| **Cierre** | Suite verde (con el Postgres efímero del perfil `test`) |
+| 4.1 Modelos SQLAlchemy + migración inicial según el esquema aprobado (tablas, enums, índices del historial y la cola, siembra de permisos, perfiles y configuración) ☑ | `alembic upgrade head` sobre una BD vacía; test de ida y vuelta (upgrade/downgrade); test de que la siembra coincide con P29 |
+| 4.2 Contraseñas: Argon2id, ≥ 12, lista local de comunes ☑ | Tests de rechazo (corta, común) |
+| 4.3 Sesiones: token aleatorio, hash en BD, cookie firmada `HttpOnly; Secure; SameSite=Strict`, 30 min de inactividad, logout revoca ☑ | Tests: sin cookie, cookie alterada, vencida, revocada |
+| 4.4 Bloqueo: 5 fallos → 15 min, mensaje genérico ☑ | Test: 6.º intento bloqueado aun con la contraseña correcta; mismo mensaje que con usuario inexistente |
+| 4.5 Verificación de `Origin` + `require_permission(...)` por código de permiso + test que recorre todas las rutas y exige la dependencia ☑ | Tests: Origin ajeno → 403; permiso faltante → 403; perfil desactivado → sin permisos |
+| 4.5b Gestión de perfiles (alta, edición, desactivación, asignación de permisos) + salvaguarda del último usuario activo con "gestionar perfiles" ☑ | Tests: cada camino que podría dejar 0 (desactivar usuario, cambiarle el perfil, desactivar el perfil, quitarle el permiso) se rechaza, también con dos transacciones concurrentes; cada cambio queda en el registro de eventos |
+| 4.6 Auditoría + CLI `python -m app.cli create-admin` (crea un usuario con el perfil Administrador) ☑ | Tests: cada evento queda auditado |
+| **Cierre** ☑ | Suite verde (con el Postgres efímero del perfil `test`): 149 + 66 + 1 |
 
 ## Incremento 5 — Registro de modelos, métricas y contrato (RF-TAB-01, RF-CFG-01, RNF-02)
 
