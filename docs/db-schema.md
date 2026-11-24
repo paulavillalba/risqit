@@ -1,6 +1,6 @@
 # Esquema de la base de datos (incrementos 4–6 y ampliación 6B)
 
-**Fecha:** 23/11/2026 · **Estado:** contrato 2.2.0 (sección 17, migración `0003`; 2.2.0 agrega la inclusión de puertos a pedido). Partes 1–7 **aprobadas el 23/11/2026** e implementadas (incrementos 4–6). **La parte II (ampliación 6B) fue aprobada el 23/11** con las respuestas de la sección 16; se implementa en el incremento 6B. Partes 1–7: aprobadas con tres cambios (tabla `flujo` → `solicitud`, columnas de fecha con prefijo `fecha`, sección de excepciones a la 1FN) y las respuestas de la sección 7. Se implementa en el incremento 4.
+**Fecha:** 23/11/2026 · **Estado:** contrato 2.3.0 (secciones 17 y 18, migraciones `0003` y `0004`). Partes 1–7 **aprobadas el 23/11/2026** e implementadas (incrementos 4–6). **La parte II (ampliación 6B) fue aprobada el 23/11** con las respuestas de la sección 16; se implementa en el incremento 6B. Partes 1–7: aprobadas con tres cambios (tabla `flujo` → `solicitud`, columnas de fecha con prefijo `fecha`, sección de excepciones a la 1FN) y las respuestas de la sección 7. Se implementa en el incremento 4.
 
 PostgreSQL 16 · SQLAlchemy 2 · Alembic. Reemplaza la lista de 10 tablas de la especificación (`usuarios`, `sesiones`, `auditoria`, `versiones_modelo`, `modelo_activo`, `metricas`, `predicciones_prueba`, `lotes`, `clasificaciones`, `resultados_clasificacion`) por **11 tablas**: las del punto de partida del 23/11, sin agregar ninguna. Dónde quedó cada tabla vieja: sección 6.
 
@@ -119,6 +119,7 @@ Notación: **PK** clave primaria · **FK** clave foránea · **NN** `NOT NULL` �
 | `idUsuario` | bigint | ✓ | **PK** |
 | `idPerfil` | bigint | ✓ | **FK** → `perfil` `ON DELETE RESTRICT` |
 | `nombreUsuario` | text | ✓ | `ck`: `^[a-z0-9._-]{3,50}$` (se guarda en minúsculas); **UQ** |
+| `nombreCompletoUsuario` | text |  | Opcional (contrato 2.3.0, migración `0004`); `ck`: 1–100 caracteres, sin espacios en los extremos |
 | `hashContrasenaUsuario` | text | ✓ | Cadena PHC de Argon2id (incluye sal y parámetros) |
 | `activoUsuario` | boolean | ✓ | `true` |
 | `intentosFallidosUsuario` | smallint | ✓ | `0`; `ck`: ≥ 0 |
@@ -354,6 +355,7 @@ erDiagram
         bigint idUsuario PK
         bigint idPerfil FK
         text nombreUsuario UK
+        text nombreCompletoUsuario
         text hashContrasenaUsuario
         boolean activoUsuario
         smallint intentosFallidosUsuario
@@ -866,4 +868,20 @@ Al aprobar el contrato v2 se pidieron dos cambios. Ninguno agrega tablas ni colu
 
 1. **Columnas de puertos en los conjuntos del laboratorio.** Toda columna cuyo nombre parezca un puerto (`port`, `puerto`, `sport`, `dport`, `src_port`, `dst_port`, `Destination Port`, `puerto_origen`…) se excluye por defecto, y el informe previo la lista con el motivo "Atajo: identifica el servicio, no el comportamiento". **Desde el contrato 2.2.0 (23/11), el analista puede volver a incluirla, columna por columna** (`keep_ports` en el análisis y en la confirmación). La columna queda como atributo con una advertencia visible. La decisión se guarda en la ficha (`informeConjuntoDatos.ports_kept` y `columns[].port`) y en la auditoría (`carga_conjunto.puertosIncluidos`). Sin columnas nuevas: va dentro del informe aprobado, que es la foto inmutable de lo que se confirmó (sección 12). Es la misma razón por la que el experimento eliminó `Destination Port` (Engelen et al., 2021; Arp et al., 2022). La detección es por nombre (`app/lab/governance.py`, `is_port`). Reemplaza la decisión 4 del cierre de 6B, que conservaba los puertos como atributos.
 2. **Visibilidad de los conjuntos (mínimo privilegio, Ley 25.326).** Sin el permiso nuevo `ver_todos_los_conjuntos`, cada usuario ve solo los conjuntos que subió (`conjuntoDatos.idUsuario`), con sus entrenamientos y clasificaciones. Una clasificación de conjunto se ve si se ven **los dos** conjuntos que involucra: el clasificado y el del entrenamiento. Lo que no se ve responde **404**, como si no existiera, también al pedir un entrenamiento, una clasificación o una eliminación sobre eso. La migración `0003` agrega el permiso y lo asigna a **Administrador** y **Auditor**, por nombre y solo si el perfil sigue activo, igual que `0002`. Sin cambios en la eliminación: la puede hacer el dueño o un administrador (`modificar_configuracion`). Reemplaza la decisión 9 del cierre de 6B. Resultado: Administrador 16 permisos, Analista 10, Auditor 7.
+
+## 18. Cambios del contrato 2.3.0 (24/11)
+
+Cambios aditivos: no se quita ni se renombra nada del contrato anterior.
+
+1. **Nombre completo del usuario.** Columna opcional `usuario.nombreCompletoUsuario` (migración `0004`): texto de 1 a 100 caracteres, sin espacios en los extremos (`ck_usuario_nombre_completo`). Depende solo de `idUsuario`, así que la 3FN no cambia. `nombreUsuario` sigue siendo el identificador para iniciar sesión.
+   - Lo edita un administrador en Usuarios (`POST`/`PATCH /api/users`, campo `full_name`) o el propio usuario en Mi cuenta (`PATCH /api/auth/me`, operación nueva).
+   - Cada cambio queda en `registroEvento` como `modificacion_usuario`, con el antes y el después. Si lo cambió el propio usuario, se marca con `propio: true`.
+   - El menú de usuario muestra el nombre completo si existe y, si no, el nombre de usuario.
+2. **Historial.**
+   - **Filtro de desacuerdos:** `disagreement=true|false` en `GET /api/history` y en `/api/history/export.csv`. Se resuelve en SQL: hay desacuerdo cuando los modelos que ya respondieron predijeron más de una clase distinta.
+   - **Conteos exactos:** `GET /api/history/summary` (operación nueva) devuelve, para los mismos filtros, el total, los que tienen la etiqueta real conocida (flujos de prueba o simulación, o con veredicto), los desacuerdos y los QSVC pendientes o en proceso.
+   - **QSVC pendientes:** se cuentan solo entre las solicitudes que esos filtros dejan ver en el historial. Así no hace falta el permiso de estado del sistema.
+   - No hay tablas ni columnas nuevas: los conteos se calculan al consultar.
+
+Resultado: 63 operaciones (eran 61).
 

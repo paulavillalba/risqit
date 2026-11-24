@@ -7,5 +7,9 @@ claro (`-claro`) y en el oscuro (`-oscuro`), sobre una copia descartable de la a
 - **Panel:** métricas reales del experimento (los artefactos de `artifacts/`, sin modificar).
 - **Historial, Alertas y Simulación en vivo:** tráfico generado por una simulación corta del
   conjunto de prueba común, con el usuario sintético `e2e-analista`.
+- **Estados del marco** (solo la ventana visible, no la página completa): `barra-colapsada`
+  (riel de íconos), `barra-colapsada-desplegable` (riel con el grupo Monitoreo abierto),
+  `menu-usuario` (menú de la barra superior abierto) y `movil-cajon-abierto` (390 × 844, la barra
+  lateral como cajón). `inicio-sesion` es la pantalla de ingreso, navy en los dos temas.
 - **Comparación:** un conjunto **sintético** (`synthetic: true`, 120 filas aleatorias para
   entrenar y 80 para clasificar). Sus métricas no son resultados del experimento.

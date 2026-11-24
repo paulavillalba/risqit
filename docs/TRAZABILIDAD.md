@@ -81,6 +81,15 @@ el total de cada suite.
 | Cada usuario ve solo sus conjuntos, con sus entrenamientos y clasificaciones; `ver_todos_los_conjuntos` para Administrador y Auditor; eliminación solo del dueño o un administrador | `srv/test_lab_api.py::test_analysts_see_only_their_own_datasets_trainings_and_classifications`, `::test_view_all_datasets_is_seeded_for_admin_and_auditor_only`, `::test_delete_keeps_the_record_and_only_owner_or_admin`; `srv/test_migration.py::test_0003_round_trip_keeps_edited_grants`, `::test_seeds_match_p29` |
 | El contrato del código coincide con `docs/openapi.json`, y los tipos de la interfaz con el contrato | `srv/test_contract.py::test_code_matches_the_frozen_contract`; `make lint` (`openapi-typescript --check`) |
 
+## 3b. Cambios del contrato 2.3.0 (24/11) y del diseño
+
+| Requisito | Pruebas |
+|---|---|
+| Historial: filtro «Solo desacuerdos» en el servidor y conteos exactos de las 4 tarjetas para los filtros vigentes (QSVC pendientes entre las solicitudes visibles) | `srv/test_classification.py::test_history_disagreement_filter_and_exact_summary`; `ui/screens.test.tsx` («historial: las tarjetas usan los conteos exactos…»); `e2e/must.spec.ts` («historial: el filtro «Solo desacuerdos» se aplica en el servidor») |
+| Nombre completo opcional, editable en Usuarios y en Mi cuenta, auditado, con restricción en la base | `srv/test_profiles.py::test_full_name_is_optional_editable_and_audited`; `srv/test_migration.py` (ida y vuelta hasta `0004`, convención de nombres); `ui/screens.test.tsx` («mi cuenta: guardar el nombre completo…»); `ui/nav.test.tsx` («el menú de usuario muestra el nombre completo…») |
+| La barra lateral se contrae y se expande con el logo (nombre accesible, tooltip, teclado) | `ui/nav.test.tsx` («el logo de la barra la contrae al riel…»); `e2e/must.spec.ts` («el logo de la barra lateral la contrae al riel y la vuelve a expandir») × 3 navegadores |
+| Arranque en frío a la primera (`make up`) | Imagen del servicio construida una sola vez (`migrate`); verificado con `make down && make up` dos veces y `scripts/clean_clone_check.sh` (sección 4) |
+
 ## 4. Verificación de RNF-05 (clon limpio)
 
 `scripts/clean_clone_check.sh`, corrido el 23/11/2026 con los puertos 80 y 443 liberados:

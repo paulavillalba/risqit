@@ -16,7 +16,7 @@ vector de estado, sin ruido), con un **SVM clásico (control)** que separa "mét
 laboratorio entrena modelos de usuario aislados en el volumen `lab`.
 
 Documentación: plan y decisiones en `docs/PLAN.md`; esquema de la base en `docs/db-schema.md`;
-contrato de la API en `docs/openapi.json` (2.2.0); versiones en `docs/VERSIONES.md`; trazabilidad
+contrato de la API en `docs/openapi.json` (2.3.0); versiones en `docs/VERSIONES.md`; trazabilidad
 de requisitos en `docs/TRAZABILIDAD.md`; puntos de control de cada incremento en `docs/checkpoints/`.
 
 ---
