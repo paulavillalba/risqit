@@ -4,6 +4,6 @@ FROM mcr.microsoft.com/playwright:v1.65.1-noble
 WORKDIR /e2e
 RUN npx -y playwright@1.65.1 install --with-deps msedge \
  && npm init -y >/dev/null \
- && npm install --save-exact @playwright/test@1.65.1
+ && npm install --save-exact @playwright/test@1.65.1 @axe-core/playwright@4.14.0
 ENV CI=1
 CMD ["npx", "playwright", "test"]

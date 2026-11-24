@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toApiError } from "../api/client";
 import { ScoreCell } from "../components/results";
@@ -72,36 +72,74 @@ test("los errores de la API se traducen con el atributo que falla", () => {
   expect(e.problems[0].attribute).toBe("Flow Duration");
 });
 
-test("clasificación manual: la validación indica qué atributo falla", async () => {
+const ATTRS = { task: "binaria", features: ["Flow Duration", "Total Fwd Packets", "Fwd PSH Flags"] };
+
+test("clasificación manual: el formulario indica qué atributo falla, sin llamar a la API", async () => {
+  const calls = mockApi({
+    "GET /api/auth/me": synthMe("Analista"),
+    "GET /api/test-flows": { items: [], total: 0, page: 1, page_size: 10 },
+    "GET /api/classify/attributes": ATTRS,
+  });
+  renderWith(<ClassifyPage />);
+  await userEvent.click(await screen.findByRole("tab", { name: "Registro manual" }));
+  await userEvent.type(await screen.findByLabelText("Flow Duration"), "x");
+  await userEvent.type(screen.getByLabelText("Total Fwd Packets"), "3,5");
+  await userEvent.click(screen.getByRole("button", { name: "Clasificar" }));
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("Flow Duration");
+  expect(alert.textContent).toContain("no es un número");
+  expect(alert.textContent).toContain("Fwd PSH Flags");
+  expect(alert.textContent).not.toContain("Total Fwd Packets"); // a decimal comma is accepted
+  expect(screen.getByLabelText("Flow Duration").getAttribute("aria-invalid")).toBe("true");
+  expect(calls.some((c) => c.method === "POST")).toBe(false);
+  // Groups: the attributes are shown under readable headings.
+  expect(screen.getByRole("group", { name: "Banderas TCP" })).toBeTruthy();
+});
+
+test("clasificación manual: una fila CSV inválida muestra el atributo que indica la API", async () => {
   mockApi({
     "GET /api/auth/me": synthMe("Analista"),
     "GET /api/test-flows": { items: [], total: 0, page: 1, page_size: 10 },
+    "GET /api/classify/attributes": ATTRS,
     "POST /api/classify/manual": reply(422, {
       detail: { message: "La fila no es válida.", errors: [{ attribute: "Flow Duration", problem: "no es un número" }] },
     }),
   });
   renderWith(<ClassifyPage />);
   await userEvent.click(await screen.findByRole("tab", { name: "Registro manual" }));
+  await userEvent.click(await screen.findByRole("radio", { name: "Fila CSV" }));
   await userEvent.type(screen.getByRole("textbox"), "x");
   await userEvent.click(screen.getByRole("button", { name: "Clasificar" }));
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain("Flow Duration");
-  expect(alert.textContent).toContain("no es un número");
 });
 
-test("clasificar un flujo de prueba muestra la etiqueta real y los tres modelos, con el QSVC pendiente", async () => {
+test("clasificar un flujo de prueba abre el panel con la etiqueta real, los tres modelos y el QSVC procesando", async () => {
   const pending = { ...request, results: [result("rf", "Ataque"), result("xgb", "Ataque"), result("qsvc", null, "pendiente")], disagreement: false };
-  mockApi({
+  const calls = mockApi({
     "GET /api/auth/me": synthMe("Analista"),
     "GET /api/test-flows": { items: [{ flow_id: 123, true_label: "Ataque", family: "DoS" }], total: 1, page: 1, page_size: 10 },
+    "GET /api/test-flows/123": {
+      flow_id: 123, true_label: "Ataque", family: "DoS", attributes_unavailable: null,
+      attributes: [{ name: "Flow Duration", value: 1200 }, { name: "Fwd PSH Flags", value: 1 }],
+    },
     "POST /api/classify/test-flow": pending,
     "GET /api/classifications/7": pending,
+    "GET /api/classify/attributes": { task: "binaria", features: ["Flow Duration", "Fwd PSH Flags"] },
   });
   renderWith(<ClassifyPage />);
-  await userEvent.click(await screen.findByRole("button", { name: "Clasificar" }));
-  expect(await screen.findByText("Esperando al QSVC (trabajador cuántico)…")).toBeTruthy();
-  expect(screen.getAllByText("Etiqueta real").length).toBeGreaterThan(0);
-  expect(screen.getByText("Pendiente")).toBeTruthy();
+  await userEvent.click(await screen.findByRole("button", { name: "Clasificar el flujo 123" }));
+  const panel = await screen.findByRole("dialog", { name: "Flujo de prueba #123" });
+  expect(await within(panel).findByText("procesando…")).toBeTruthy();
+  expect(within(panel).getByText("Etiqueta real:")).toBeTruthy();
+  expect(within(panel).getAllByRole("article")).toHaveLength(3);
+  expect(await within(panel).findByText("Flow Duration")).toBeTruthy();
+  expect(calls.filter((c) => c.path === "/api/classify/test-flow")).toHaveLength(1);
+  // Modify and reclassify: the attributes are copied into the manual form.
+  await userEvent.click(within(panel).getByRole("button", { name: "Modificar y reclasificar" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(((await screen.findByLabelText("Flow Duration")) as HTMLInputElement).value).toBe("1200");
+  expect(screen.getByText(/Valores copiados del flujo de prueba/)).toBeTruthy();
 });
 
 test.each([
@@ -242,15 +280,16 @@ test("historial: las tarjetas usan los conteos exactos y «Solo desacuerdos» fi
   expect(screen.getByRole("button", { name: "Quitar filtro Solo desacuerdos" })).toBeTruthy();
 });
 
-test("mi cuenta: guardar el nombre completo lo manda a la API y actualiza el usuario", async () => {
-  const me = { ...synthMe("Analista"), full_name: null };
+test("mi cuenta: guardar el nombre y el correo los manda a la API y actualiza el usuario", async () => {
+  const me = { ...synthMe("Analista"), full_name: null, email: null };
   const calls = mockApi({
     "GET /api/auth/me": me,
     "PATCH /api/auth/me": (_u: URL, init: { body: unknown }) => ({ body: { ...me, ...(init.body as object) } }),
   });
   renderWith(<AccountPage />);
   await userEvent.type(await screen.findByLabelText("Nombre completo"), "Ana Sintética");
-  await userEvent.click(screen.getByRole("button", { name: "Guardar nombre" }));
-  expect(await screen.findByText("Guardado")).toBeTruthy();
-  expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ full_name: "Ana Sintética" });
+  await userEvent.type(screen.getByLabelText(/^Correo/), "ana@ejemplo.test");
+  await userEvent.click(screen.getByRole("button", { name: "Guardar datos" }));
+  expect(await screen.findByText("Datos guardados.")).toBeTruthy();
+  expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ full_name: "Ana Sintética", email: "ana@ejemplo.test" });
 });

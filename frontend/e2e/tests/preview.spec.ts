@@ -2,7 +2,7 @@
 // Panel, Historial, Alertas, Simulación en vivo and Comparación, light and dark, 1440 × 900.
 // The lab comparison uses a SYNTHETIC dataset (synthetic: true), created here through the API.
 import { expect, test, type Page } from "@playwright/test";
-import { ANALYST, login } from "./users";
+import { ADMIN, ANALYST, login, logout } from "./users";
 
 test.skip(!process.env.PREVIEW, "solo con PREVIEW=1 (make preview)");
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -69,7 +69,7 @@ test("capturas de vista previa del diseño", async ({ page }) => {
   await page.waitForTimeout(6000);
 
   await page.goto("/panel");
-  const panelReady = () => expect(page.getByRole("table", { name: "Matriz de confusión" })).toBeVisible();
+  const panelReady = () => expect(page.getByRole("table", { name: /^Matriz de confusión/ })).toBeVisible();
   await both(page, "panel", panelReady);
 
   await page.goto("/simulacion");
@@ -83,6 +83,33 @@ test("capturas de vista previa del diseño", async ({ page }) => {
 
   await page.goto("/alertas");
   await both(page, "alertas", () => expect(page.getByRole("link", { name: /^Alerta \d+$/ }).first()).toBeVisible());
+
+  // Confusion matrix in both tasks (the card only).
+  const matrix = async (task: string, name: string) => {
+    for (const [suffix, theme] of THEMES) {
+      await page.evaluate((t) => window.localStorage.setItem("risqit-theme", t), theme);
+      await page.goto("/panel");
+      await page.getByRole("combobox", { name: /^Tarea/ }).first().selectOption(task);
+      await expect(page.getByRole("table", { name: /^Matriz de confusión/ })).toBeVisible();
+      await page.waitForTimeout(700);
+      await page.locator(".cm-card").screenshot({ path: `preview/${name}-${suffix}.png` });
+    }
+    await page.evaluate(() => window.localStorage.setItem("risqit-theme", "light"));
+  };
+  await matrix("binaria", "matriz-confusion-binaria");
+  await matrix("multiclase", "matriz-confusion-multiclase");
+
+  // Classify: the result panel with the three models (the QSVC answered) and the attributes.
+  await page.goto("/clasificar");
+  await both(
+    page,
+    "clasificar-panel",
+    async () => {
+      await page.getByRole("button", { name: /^Clasificar el flujo / }).nth(1).click();
+      await expect(page.getByRole("dialog").getByText("Margen de decisión")).toBeVisible({ timeout: 60_000 });
+    },
+    false,
+  );
 
   // Shell states: icon rail, rail with a flyout, user menu (viewport only: they are about the frame).
   await page.goto("/panel");
@@ -129,6 +156,23 @@ test("capturas de vista previa del diseño", async ({ page }) => {
   await page.goto(`/laboratorio/comparacion/${j.id}`);
   await both(page, "comparacion", () => expect(page.getByRole("heading", { name: "Cuántico" })).toBeVisible());
 
+  // Users (administrator): the read-only table and the "Nuevo usuario" side panel.
+  await logout(page);
+  await login(page, ADMIN);
+  await page.goto("/admin/usuarios");
+  await both(page, "usuarios", () => expect(page.getByRole("table")).toBeVisible(), false);
+  await both(
+    page,
+    "usuarios-panel",
+    async () => {
+      await page.getByRole("button", { name: "Nuevo usuario" }).click();
+      await expect(page.getByRole("dialog", { name: "Nuevo usuario" })).toBeVisible();
+    },
+    false,
+  );
+  await page.goto("/admin/configuracion");
+  await both(page, "configuracion", () => expect(page.getByRole("heading", { name: "Correo" })).toBeVisible(), false);
+
   // Narrow (mobile) view with the sidebar as an open drawer.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/panel");
@@ -143,7 +187,7 @@ test("capturas de vista previa del diseño", async ({ page }) => {
   );
 });
 
-test("captura de vista previa del inicio de sesión", async ({ page }) => {
+test("captura de vista previa del inicio de sesión y de la recuperación", async ({ page }) => {
   for (const [suffix, theme] of THEMES) {
     await page.goto("/login");
     await page.evaluate((t) => window.localStorage.setItem("risqit-theme", t), theme);
@@ -151,5 +195,13 @@ test("captura de vista previa del inicio de sesión", async ({ page }) => {
     await expect(page.getByRole("button", { name: "Iniciar sesión" })).toBeVisible();
     await page.waitForTimeout(500);
     await page.screenshot({ path: `preview/inicio-sesion-${suffix}.png` });
+    await page.goto("/recuperar");
+    await page.getByLabel("Usuario o correo").fill("analista@ejemplo.test");
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `preview/recuperar-${suffix}.png` });
+    await page.goto("/restablecer?usuario=analista%40ejemplo.test");
+    await page.getByLabel("Código de 6 dígitos").fill("482 913");
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `preview/restablecer-${suffix}.png` });
   }
 });

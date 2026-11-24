@@ -25,12 +25,12 @@ test("panel: tabla de modelos, matriz de confusión y métricas por clase", asyn
   for (const name of ["Random Forest", "XGBoost", "QSVC", "SVM clásico (control)"]) {
     await expect(table.getByText(name, { exact: false }).first()).toBeVisible();
   }
-  await expect(page.getByRole("table", { name: "Matriz de confusión" })).toBeVisible();
+  await expect(page.getByRole("table", { name: /^Matriz de confusión/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Métricas por clase" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Parámetros de entrenamiento (manifiesto)" })).toBeVisible();
   await expect(page.getByText("Hiperparámetros elegidos")).toBeVisible();
   await page.getByLabel("Tarea").selectOption("multiclase");
-  await expect(page.getByRole("table", { name: "Matriz de confusión" })).toContainText("PortScan");
+  await expect(page.getByRole("table", { name: /^Matriz de confusión/ })).toContainText("PortScan");
 });
 
 test("panel: curvas de F1 macro, mapa de calor (binaria) e importancia (solo RF y XGBoost)", async ({ page }) => {
@@ -59,26 +59,31 @@ test("panel: curvas de F1 macro, mapa de calor (binaria) e importancia (solo RF 
   await expect(page.getByRole("heading", { name: /Mapa de calor/ })).toHaveCount(0);
 });
 
-test("clasificar un flujo de prueba: etiqueta real, RF y XGBoost al instante, QSVC del trabajador", async ({ page }) => {
+test("clasificar un flujo de prueba: panel con la etiqueta real, RF y XGBoost al instante, QSVC del trabajador", async ({ page }) => {
   await login(page, ANALYST);
   await navTo(page, "Clasificar");
-  await page.getByLabel("Etiqueta real").selectOption("Ataque");
-  await page.getByRole("button", { name: "Clasificar" }).first().click();
-  const result = page.locator("section", { has: page.getByRole("heading", { name: "Resultado" }) });
-  await expect(result.getByText("Ataque", { exact: true }).first()).toBeVisible();
-  await expect(result.getByText("Probabilidad (no calibrada)").first()).toBeVisible();
+  await page.getByRole("combobox", { name: /^Etiqueta real/ }).selectOption("Ataque");
+  await page.getByRole("button", { name: /^Clasificar el flujo / }).first().click();
+  // The click must have a visible effect: the result panel opens at once.
+  const panel = page.getByRole("dialog", { name: /^Flujo de prueba #/ });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText("Etiqueta real:")).toBeVisible();
+  await expect(panel.getByRole("article", { name: "Resultado de Random Forest" })).toContainText("Ataque");
+  await expect(panel.getByText("Probabilidad (no calibrada)").first()).toBeVisible();
   // The QSVC answers from the quantum worker (polling); then its decision margin shows.
-  await expect(result.getByText("Margen de decisión")).toBeVisible({ timeout: 60_000 });
-  await expect(result.getByText("Pendiente")).toHaveCount(0);
-  await result.getByText("Margen de decisión").hover();
+  await expect(panel.getByText("Margen de decisión")).toBeVisible({ timeout: 60_000 });
+  await expect(panel.getByText("procesando…")).toHaveCount(0);
+  await panel.getByText("Margen de decisión").hover();
   await expect(page.getByRole("tooltip")).toContainText("No es una probabilidad");
+  await expect(panel.getByRole("heading", { name: "Tiempos entre llegadas (IAT)" })).toBeVisible(); // attributes
 });
 
 test("registro manual: la validación indica qué atributo falla", async ({ page }) => {
   await login(page, ANALYST);
   await page.goto("/clasificar");
   await page.getByRole("tab", { name: "Registro manual" }).click();
-  await page.getByLabel("Fila CSV").fill("Flow Duration,Total Fwd Packets\nabc,5");
+  await page.getByRole("radio", { name: "Fila CSV" }).click();
+  await page.getByRole("textbox", { name: "Fila CSV" }).fill("Flow Duration,Total Fwd Packets\nabc,5");
   await page.getByRole("button", { name: "Clasificar" }).click();
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("La fila no es válida.");
@@ -92,9 +97,10 @@ test("historial: la clasificación aparece con su detalle y exportación", async
   await expect(page.getByRole("heading", { name: "Historial de clasificaciones" })).toBeVisible();
   await page.getByRole("button", { name: "Detalle" }).first().click();
   await expect(page.getByText("Clase predicha").first()).toBeVisible();
-  await expect(page.getByRole("link", { name: "Exportar CSV" })).toHaveAttribute("href", /\/api\/history\/export\.csv/);
+  await page.getByRole("button", { name: "Exportar", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: /^CSV \(Excel\) de Historial/ })).toHaveAttribute("href", /\/api\/history\/export\.csv/);
   const download = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Exportar CSV" }).click();
+  await page.getByRole("menuitem", { name: /^CSV \(Excel\) de Historial/ }).click();
   expect((await download).suggestedFilename()).toMatch(/\.csv$/);
 });
 
@@ -110,9 +116,9 @@ test("administrador: barra completa, configuración, modelos, usuarios, perfiles
   await navTo(page, "Modelos");
   await expect(page.getByRole("heading", { name: "Modelos activos" })).toBeVisible();
   await navTo(page, "Usuarios");
-  await expect(page.getByRole("cell", { name: ANALYST.username })).toBeVisible();
+  await expect(page.getByRole("cell", { name: ANALYST.username, exact: true })).toBeVisible();
   await navTo(page, "Perfiles");
-  await expect(page.getByRole("cell", { name: /Auditor/ })).toBeVisible();
+  await expect(page.getByRole("cell", { name: /^Auditor/ }).first()).toBeVisible();
   await navTo(page, "Auditoría");
   await expect(page.getByRole("cell", { name: "inicio sesion" }).first()).toBeVisible();
 });

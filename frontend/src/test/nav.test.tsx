@@ -134,7 +134,7 @@ describe("barra superior", () => {
     const bell = await screen.findByRole("link", { name: "Alertas nuevas: 7" });
     expect(bell.getAttribute("href")).toBe("/alertas?estado=nueva");
     expect(await screen.findByText("Servicio operativo")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Menú de synthetic-analista" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Menú de synthetic-analista/ }));
     expect(screen.getByText("synthetic-analista", { selector: ".user-name" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Mi cuenta" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Cerrar sesión" })).toBeTruthy();
@@ -198,7 +198,7 @@ test("el menú de usuario muestra el nombre completo si existe", async () => {
     </Routes>,
     { path: "/panel" },
   );
-  const button = await screen.findByRole("button", { name: "Menú de Ana María Sintética" });
+  const button = await screen.findByRole("button", { name: /^Menú de Ana María Sintética/ });
   expect(button.textContent).toContain("AS"); // initials of the full name
   expect(button.textContent).toContain("Ana María Sintética");
 });

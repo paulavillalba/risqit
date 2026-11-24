@@ -99,7 +99,10 @@ test("laboratorio: límites, informe previo con puertos excluidos, confirmación
   await expect(page.getByRole("heading", { name: "Clásicos" })).toBeVisible({ timeout: 240_000 });
   await expect(page.getByRole("heading", { name: "Cuántico" })).toBeVisible();
   await expect(page.locator("h3", { hasText: "SVM clásico (control)" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Exportar CSV" })).toBeVisible();
+  await page.getByRole("button", { name: "Exportar", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "CSV (Excel)" })).toHaveAttribute("href", /export\.csv$/);
+  await expect(page.getByRole("menuitem", { name: "PDF" })).toHaveAttribute("href", /export\.pdf$/);
+  await page.keyboard.press("Escape");
 });
 
 test("vista imprimible: el CSS de impresión oculta la navegación", async ({ page }) => {
