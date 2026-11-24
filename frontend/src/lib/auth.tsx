@@ -33,8 +33,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await call(api.POST("/api/auth/logout"));
     } finally {
-      qc.clear();
+      // First mark the user as logged out (the protected screens unmount and redirect), then
+      // drop every other cached answer. Clearing "me" itself would re-create it as pending and
+      // refetch while the screens are still mounted.
+      await qc.cancelQueries();
       qc.setQueryData(["me"], null);
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
     }
   }, [qc]);
   const value = useMemo<AuthValue>(
