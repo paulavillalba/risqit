@@ -24,11 +24,13 @@ services:
       BASE_URL: https://web:8443
       E2E_ADMIN_USER: ${E2E_ADMIN_USER:-e2e-admin}
       E2E_ADMIN_PASSWORD: ${E2E_ADMIN_PASSWORD:?}
+      PREVIEW: ${PREVIEW:-}
     volumes:
       - ./frontend/e2e/tests:/e2e/tests:ro
       - ./frontend/e2e/playwright.config.ts:/e2e/playwright.config.ts:ro
       - ./frontend/e2e/report:/e2e/report
       - ./frontend/e2e/test-results:/e2e/test-results
+      - ./docs/design-preview:/e2e/preview
     ipc: host
     depends_on:
       web:
