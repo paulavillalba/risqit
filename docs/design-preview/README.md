@@ -1,0 +1,11 @@
+# Vista previa del diseño (no son las capturas de la tesis)
+
+Generadas con `make preview` (Playwright en Chromium, 1440 × 900, página completa), en el tema
+claro (`-claro`) y en el oscuro (`-oscuro`), sobre una copia descartable de la aplicación
+(`risqit-e2e`).
+
+- **Panel:** métricas reales del experimento (los artefactos de `artifacts/`, sin modificar).
+- **Historial, Alertas y Simulación en vivo:** tráfico generado por una simulación corta del
+  conjunto de prueba común, con el usuario sintético `e2e-analista`.
+- **Comparación:** un conjunto **sintético** (`synthetic: true`, 120 filas aleatorias para
+  entrenar y 80 para clasificar). Sus métricas no son resultados del experimento.
