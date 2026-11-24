@@ -1,0 +1,174 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import { api, call, type Schemas } from "../api/client";
+import { ErrorBox, Field, Notice, PageHeader } from "../components/ui";
+import { dateTime, int, STATE_LABEL, TASK_LABEL } from "../lib/format";
+
+const KEEP = 100;
+
+/** Where the feed starts: after the last id seen, else the current run, else recent flows. */
+function feedStart(last: number | null, s: Schemas["SimulationStatus"] | undefined): number {
+  if (last !== null) return last;
+  if (s?.first_request_id) return s.first_request_id - 1;
+  return Math.max(0, (s?.last_request_id ?? 0) - 50);
+}
+
+export function SimulationPage() {
+  const qc = useQueryClient();
+  const [task, setTask] = useState<Schemas["Task"]>("binaria");
+  const [rate, setRate] = useState(5);
+  const [feed, setFeed] = useState<Schemas["ClassificationOut"][]>([]);
+  const lastId = useRef<number | null>(null);
+
+  const status = useQuery({
+    queryKey: ["simulation"],
+    queryFn: () => call(api.GET("/api/simulation")),
+    refetchInterval: 2000,
+  });
+  const running = status.data?.running ?? false;
+
+  // Feed: poll new simulated requests after the last id seen.
+  const feedQuery = useQuery({
+    queryKey: ["simulation-feed"],
+    enabled: status.data !== undefined,
+    refetchInterval: running ? 1000 : false,
+    queryFn: () =>
+      call(
+        api.GET("/api/simulation/feed", {
+          params: { query: { after_id: feedStart(lastId.current, status.data), limit: 200 } },
+        }),
+      ),
+  });
+  useEffect(() => {
+    const page = feedQuery.data;
+    if (!page?.items.length) return;
+    lastId.current = page.last_id ?? lastId.current;
+    setFeed((prev) => {
+      const seen = new Set(prev.map((p) => p.request_id));
+      const fresh = page.items.filter((i) => !seen.has(i.request_id));
+      return [...fresh.reverse(), ...prev].slice(0, KEEP);
+    });
+  }, [feedQuery.data]);
+
+  const start = useMutation({
+    mutationFn: () => {
+      // Simulated request ids grow monotonically: everything after the previous run's last one
+      // belongs to this run.
+      lastId.current = status.data?.last_request_id ?? 0;
+      return call(api.POST("/api/simulation/start", { body: { task, rate } }));
+    },
+    onSuccess: (s) => {
+      setFeed([]);
+      qc.setQueryData(["simulation"], s);
+    },
+  });
+  const stop = useMutation({
+    mutationFn: () => call(api.POST("/api/simulation/stop")),
+    onSuccess: (s) => qc.setQueryData(["simulation"], s),
+  });
+  const max = status.data?.max_rate ?? 20;
+  const s = status.data;
+  return (
+    <>
+      <PageHeader title="Simulación en vivo" />
+      <p className="muted">
+        Reproduce el conjunto de prueba común en un orden mezclado fijo (semilla 42), como si llegara tráfico de red,
+        y lo clasifica por el camino normal (origen «Simulación»). Genera alertas. Una simulación a la vez.
+      </p>
+      <section className="card">
+        {running ? (
+          <Notice kind="ok">
+            En curso: {TASK_LABEL[s!.task ?? "binaria"]}, {s!.rate} flujos/s, iniciada por {s!.username} el{" "}
+            {dateTime(s!.started_at)}. Flujos enviados: {int(s!.flows)}.
+          </Notice>
+        ) : (
+          s?.stopped_at && (
+            <Notice>
+              Última simulación: {int(s.flows)} flujos, detenida el {dateTime(s.stopped_at)}
+              {s.stop_reason ? ` (${s.stop_reason})` : ""}.
+            </Notice>
+          )
+        )}
+        {s?.error && <ErrorBox error={new Error(s.error)} />}
+        <div className="filters">
+          <Field label="Tarea">
+            <select value={task} disabled={running} onChange={(e) => setTask(e.target.value as Schemas["Task"])}>
+              <option value="binaria">Binaria</option>
+              <option value="multiclase">Multiclase</option>
+            </select>
+          </Field>
+          <Field label={`Tasa (flujos por segundo, 1 a ${max})`}>
+            <input
+              type="number"
+              min={1}
+              max={max}
+              step={1}
+              value={rate}
+              disabled={running}
+              onChange={(e) => setRate(Number(e.target.value))}
+            />
+          </Field>
+        </div>
+        <div className="actions">
+          <button type="button" disabled={running || start.isPending || rate < 1 || rate > max} onClick={() => start.mutate()}>
+            Iniciar
+          </button>
+          <button type="button" className="danger" disabled={!running || stop.isPending} onClick={() => stop.mutate()}>
+            Detener
+          </button>
+        </div>
+        <ErrorBox error={start.error ?? stop.error} />
+      </section>
+      <section className="card">
+        <h2>Flujos clasificados (últimos {KEEP})</h2>
+        {feed.length === 0 ? (
+          <p className="muted">{running ? "Esperando flujos…" : "Sin flujos todavía."}</p>
+        ) : (
+          <table className="table compact" aria-live="polite">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Hora</th>
+                <th>Flujo</th>
+                <th>Real</th>
+                <th>RF</th>
+                <th>XGBoost</th>
+                <th>QSVC</th>
+                <th>Alerta</th>
+              </tr>
+            </thead>
+            <tbody>
+              {feed.map((c) => {
+                const pred = (t: string) => {
+                  const r = c.results.find((x) => x.model_type === t);
+                  return r?.predicted_class ?? (r ? STATE_LABEL[r.state] : "—");
+                };
+                return (
+                  <tr key={c.request_id} className={c.alert ? "attack-row" : undefined}>
+                    <td>{c.request_id}</td>
+                    <td>{new Date(c.requested_at).toLocaleTimeString("es-AR")}</td>
+                    <td>{c.test_flow_id}</td>
+                    <td>{c.true_label}</td>
+                    <td>{pred("rf")}</td>
+                    <td>{pred("xgb")}</td>
+                    <td>{pred("qsvc")}</td>
+                    <td>
+                      {c.alert ? (
+                        <Link to={`/alertas/${c.alert.id}`}>
+                          {c.alert.id} ({STATE_LABEL[c.alert.severity] ?? c.alert.severity})
+                        </Link>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </>
+  );
+}
