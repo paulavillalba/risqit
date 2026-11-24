@@ -3,7 +3,7 @@
   "info": {
     "title": "RisQit API",
     "description": "Detección de intrusiones híbrida clásico-cuántica sobre CIC-IDS2017.",
-    "version": "2.0.0"
+    "version": "2.1.0"
   },
   "paths": {
     "/api/health": {
@@ -3788,7 +3788,7 @@
           "lab"
         ],
         "summary": "List Datasets",
-        "description": "Fichas de los conjuntos de datos.",
+        "description": "Fichas de los conjuntos de datos: los propios, o todos con \"ver todos los conjuntos\".",
         "operationId": "list_datasets_api_datasets_get",
         "parameters": [
           {
@@ -4026,7 +4026,7 @@
           "lab"
         ],
         "summary": "List Trainings",
-        "description": "Entrenamientos con su estado.",
+        "description": "Entrenamientos con su estado (de los conjuntos visibles).",
         "operationId": "list_trainings_api_trainings_get",
         "responses": {
           "200": {
@@ -4298,7 +4298,7 @@
           "lab"
         ],
         "summary": "List Dataset Classifications",
-        "description": "Clasificaciones de conjuntos con su estado.",
+        "description": "Clasificaciones de conjuntos con su estado (de los conjuntos visibles).",
         "operationId": "list_dataset_classifications_api_dataset_classifications_get",
         "responses": {
           "200": {
@@ -7712,10 +7712,11 @@
           "ver_laboratorio",
           "gestionar_conjuntos_datos",
           "entrenar_modelos",
-          "ver_estado_sistema"
+          "ver_estado_sistema",
+          "ver_todos_los_conjuntos"
         ],
         "title": "Permission",
-        "description": "Stable permission codes (table `permiso`, seeded by the initial migration)."
+        "description": "Stable permission codes (table `permiso`, seeded by migrations 0001, 0002 and 0003)."
       },
       "PermissionOut": {
         "properties": {

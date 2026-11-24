@@ -83,7 +83,7 @@ def test_unknown_permission_code_is_rejected(db_url, db):
 def test_permission_catalog_is_listed(db_url, db):
     admin = logged_in(db, "synthetic-admin")
     codes = [p["code"] for p in admin.get("/api/permissions").json()]
-    assert len(codes) == len(Permission) == 15 and "gestionar_perfiles" in codes
+    assert len(codes) == len(Permission) == 16 and "gestionar_perfiles" in codes
 
 
 # --- users ----------------------------------------------------------------------------------

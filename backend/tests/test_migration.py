@@ -129,7 +129,7 @@ def test_seeds_match_p29(db):
         by_profile.setdefault(profile, set()).add(code)
     assert by_profile == {
         "Administrador": {p.value for p in Permission},
-        # P29 + increment 6B (docs/db-schema.md, section 13)
+        # P29 + increment 6B (docs/db-schema.md, section 13) + 0003 (ver_todos_los_conjuntos)
         "Analista": {
             "ver_panel",
             "clasificar_flujos",
@@ -149,6 +149,7 @@ def test_seeds_match_p29(db):
             "ver_alertas",
             "ver_laboratorio",
             "ver_estado_sistema",
+            "ver_todos_los_conjuntos",
         },
     }
     settings = dict(
@@ -266,6 +267,29 @@ def test_0002_downgrade_keeps_0001_data(empty_db):
             ).scalar_one()
             == 1
         )
+    engine.dispose()
+
+
+def test_0003_round_trip_keeps_edited_grants(empty_db):
+    """0003 adds `ver_todos_los_conjuntos` to Administrador and Auditor only; its downgrade
+    removes exactly that permission."""
+    cfg = alembic_config(empty_db)
+    command.upgrade(cfg, "0002")
+    engine = create_engine(empty_db)
+    q = text(
+        'SELECT pe."nombrePerfil" FROM perfil pe JOIN "perfilPermiso" pp USING ("idPerfil") '
+        'JOIN permiso pm USING ("idPermiso") WHERE pm."codigoPermiso" = :c ORDER BY 1'
+    )
+    command.upgrade(cfg, "0003")
+    with engine.connect() as conn:
+        assert conn.execute(q, {"c": "ver_todos_los_conjuntos"}).scalars().all() == [
+            "Administrador",
+            "Auditor",
+        ]
+    command.downgrade(cfg, "0002")
+    with engine.connect() as conn:
+        assert conn.execute(q, {"c": "ver_todos_los_conjuntos"}).scalars().all() == []
+        assert conn.execute(text("SELECT count(*) FROM permiso")).scalar_one() == 15
     engine.dispose()
 
 

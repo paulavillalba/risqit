@@ -140,7 +140,7 @@ Plan: `docs/checkpoints/3-plan.md`. Resultados: `docs/checkpoints/3-resultados.m
 | 6.4 Historial filtrable y paginado ☑ | Tests de filtros |
 | **Cierre** ☑ | Integración de punta a punta con un QSVC mínimo (sintético) y con los artefactos reales (`make smoke-real`); falla inducida → los resultados clásicos siguen registrados (RNF-04). Suite: 150 + 100 + 1 |
 
-## Incremento 6B — Laboratorio, alertas y monitoreo (alcance ampliado del 23/11) ☑ (23/11; `docs/checkpoints/6B-cierre-incremento.md`) — contrato v2 en revisión
+## Incremento 6B — Laboratorio, alertas y monitoreo (alcance ampliado del 23/11) ☑ (23/11; `docs/checkpoints/6B-cierre-incremento.md`) — contrato v2 **aprobado el 23/11 con dos cambios → 2.1.0** (puertos excluidos; `ver_todos_los_conjuntos`, migración `0003`; `db-schema.md`, sección 17)
 
 Diseño: `docs/db-schema.md`, parte II. Toda la interfaz y la documentación, en español. Los modelos entrenados por usuarios nunca se mezclan con los resultados del experimento ni con su tablero. Ley 25.326 (protección de datos personales): la detección y exclusión o seudonimización de datos personales, no guardar el archivo crudo, la ficha con el linaje, la retención y el borrado a pedido son las medidas que la apoyan; se documentan en el README y en la trazabilidad.
 

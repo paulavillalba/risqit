@@ -10,7 +10,7 @@ from sqlalchemy import func, select, update
 
 from app.config import get_settings
 from app.db.enums import EventType
-from app.db.models import AuditEvent, Dataset, DatasetClass
+from app.db.models import AuditEvent, Dataset, DatasetClass, DatasetClassification, Training
 from app.lab import storage
 from app.services import datasets as svc
 from tests.conftest import logged_in
@@ -143,13 +143,72 @@ def test_listing_detail_and_permissions(db_url, db):
     assert auditor.get("/api/datasets/999").status_code == 404
 
 
+def test_analysts_see_only_their_own_datasets_trainings_and_classifications(db_url, db):
+    """Least privilege (Ley 25.326): without `ver_todos_los_conjuntos`, a user sees only what
+    they uploaded; Administrador and Auditor have it and see everything."""
+    ana = logged_in(db, "synthetic-ana", "Analista")
+    beto = logged_in(db, "synthetic-beto", "Analista")
+    admin = logged_in(db, "synthetic-admin")
+    auditor = logged_in(db, "synthetic-auditor", "Auditor")
+    mine = confirm(ana, ip_csv()).json()
+    theirs = confirm(beto, ip_csv(n_per_class=16)).json()
+    to_classify = confirm(beto, ip_csv(n_per_class=17), purpose="clasificacion").json()
+    t_mine = ana.post("/api/trainings", json={"dataset_id": mine["id"]}).json()
+    t_theirs = beto.post("/api/trainings", json={"dataset_id": theirs["id"]}).json()
+    beto_id = db.execute(select(Dataset.user_id).where(Dataset.id == theirs["id"])).scalar_one()
+    job = DatasetClassification(  # queued directly: the trainer is not running here
+        training_id=t_theirs["id"], dataset_id=to_classify["id"], user_id=beto_id
+    )
+    db.add(job)
+    db.commit()
+
+    assert [d["id"] for d in ana.get("/api/datasets").json()] == [mine["id"]]
+    assert [t["id"] for t in ana.get("/api/trainings").json()] == [t_mine["id"]]
+    assert ana.get("/api/dataset-classifications").json() == []
+    for path in (
+        f"/api/datasets/{theirs['id']}",
+        f"/api/datasets/{to_classify['id']}",
+        f"/api/trainings/{t_theirs['id']}",
+        f"/api/trainings/{t_theirs['id']}/export.csv",
+        f"/api/dataset-classifications/{job.id}",
+        f"/api/dataset-classifications/{job.id}/disagreements",
+        f"/api/dataset-classifications/{job.id}/export.csv",
+    ):
+        assert ana.get(path).status_code == 404, path  # as if it did not exist
+    # nor can they act on someone else's data
+    assert ana.post("/api/trainings", json={"dataset_id": theirs["id"]}).status_code == 404
+    assert (
+        ana.post(
+            "/api/dataset-classifications",
+            json={"training_id": t_theirs["id"], "dataset_id": to_classify["id"]},
+        ).status_code
+        == 404
+    )
+    assert ana.delete(f"/api/datasets/{theirs['id']}").status_code == 404
+
+    everything = {mine["id"], theirs["id"], to_classify["id"]}
+    for viewer in (admin, auditor):
+        assert {d["id"] for d in viewer.get("/api/datasets").json()} == everything
+        assert len(viewer.get("/api/trainings").json()) == 2
+        assert [j["id"] for j in viewer.get("/api/dataset-classifications").json()] == [job.id]
+        assert viewer.get(f"/api/trainings/{t_mine['id']}").status_code == 200
+    assert db.execute(select(func.count()).select_from(Training)).scalar_one() == 2
+
+
+def test_view_all_datasets_is_seeded_for_admin_and_auditor_only(db_url, db):
+    for profile, expected in (("Administrador", True), ("Auditor", True), ("Analista", False)):
+        client = logged_in(db, f"synthetic-{profile.lower()}", profile)
+        perms = client.get("/api/auth/me").json()["permissions"]
+        assert ("ver_todos_los_conjuntos" in perms) is expected, profile
+
+
 def test_delete_keeps_the_record_and_only_owner_or_admin(db_url, db):
     owner = logged_in(db, "synthetic-owner", "Analista")
     other = logged_in(db, "synthetic-other", "Analista")
     admin = logged_in(db, "synthetic-admin")
     a = confirm(owner, ip_csv()).json()
     b = confirm(owner, ip_csv(n_per_class=16)).json()
-    assert other.delete(f"/api/datasets/{a['id']}").status_code == 403
+    assert other.delete(f"/api/datasets/{a['id']}").status_code == 404  # not even visible
     r = owner.delete(f"/api/datasets/{a['id']}")
     assert r.status_code == 200 and r.json()["deletion_reason"] == "pedido"
     assert r.json()["deleted_at"] and r.json()["sha256"] == a["sha256"]  # record kept

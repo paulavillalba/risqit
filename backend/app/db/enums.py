@@ -120,7 +120,7 @@ class SettingKey(StrEnum):
 
 
 class Permission(StrEnum):
-    """Stable permission codes (table `permiso`, seeded by the initial migration)."""
+    """Stable permission codes (table `permiso`, seeded by migrations 0001, 0002 and 0003)."""
 
     VIEW_DASHBOARD = "ver_panel"
     CLASSIFY = "clasificar_flujos"
@@ -137,6 +137,7 @@ class Permission(StrEnum):
     MANAGE_DATASETS = "gestionar_conjuntos_datos"
     TRAIN_MODELS = "entrenar_modelos"
     VIEW_SYSTEM_STATUS = "ver_estado_sistema"
+    VIEW_ALL_DATASETS = "ver_todos_los_conjuntos"
 
 
 class DatasetPurpose(StrEnum):

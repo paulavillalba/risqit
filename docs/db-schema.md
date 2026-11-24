@@ -1,6 +1,6 @@
 # Esquema de la base de datos (incrementos 4–6 y ampliación 6B)
 
-**Fecha:** 23/11/2026 · **Estado:** partes 1–7 **aprobadas el 23/11/2026** e implementadas (incrementos 4–6). **La parte II (ampliación 6B) fue aprobada el 23/11** con las respuestas de la sección 16; se implementa en el incremento 6B. Partes 1–7: aprobadas con tres cambios (tabla `flujo` → `solicitud`, columnas de fecha con prefijo `fecha`, sección de excepciones a la 1FN) y las respuestas de la sección 7. Se implementa en el incremento 4.
+**Fecha:** 23/11/2026 · **Estado:** contrato 2.1.0 aprobado (sección 17, migración `0003`). Partes 1–7 **aprobadas el 23/11/2026** e implementadas (incrementos 4–6). **La parte II (ampliación 6B) fue aprobada el 23/11** con las respuestas de la sección 16; se implementa en el incremento 6B. Partes 1–7: aprobadas con tres cambios (tabla `flujo` → `solicitud`, columnas de fecha con prefijo `fecha`, sección de excepciones a la 1FN) y las respuestas de la sección 7. Se implementa en el incremento 4.
 
 PostgreSQL 16 · SQLAlchemy 2 · Alembic. Reemplaza la lista de 10 tablas de la especificación (`usuarios`, `sesiones`, `auditoria`, `versiones_modelo`, `modelo_activo`, `metricas`, `predicciones_prueba`, `lotes`, `clasificaciones`, `resultados_clasificacion`) por **11 tablas**: las del punto de partida del 23/11, sin agregar ninguna. Dónde quedó cada tabla vieja: sección 6.
 
@@ -701,12 +701,13 @@ La severidad (`alta`, `media`, `baja`) es un enum **solo de la API**, porque no 
 | `gestionar_conjuntos_datos` | Validar, subir y eliminar conjuntos propios |
 | `entrenar_modelos` | Lanzar entrenamientos y clasificaciones de conjuntos |
 | `ver_estado_sistema` | Ver el estado del sistema |
+| `ver_todos_los_conjuntos` | Ver los conjuntos de datos de todos los usuarios, con sus entrenamientos y clasificaciones (**agregado con el contrato 2.1.0, migración `0003`**, sección 17) |
 
 | Perfil | Permisos agregados | Resultado |
 |---|---|---|
-| **Administrador** | los 8 | todos (15) |
+| **Administrador** | los 8 (+ `ver_todos_los_conjuntos` en `0003`) | todos (16) |
 | **Analista** | `ver_alertas`, `gestionar_alertas`, `registrar_retroalimentacion`, `ejecutar_simulacion`, `ver_laboratorio`, `gestionar_conjuntos_datos`, `entrenar_modelos` | trabajo operativo completo, sin administración ni estado del sistema |
-| **Auditor** | `ver_alertas`, `ver_laboratorio`, `ver_estado_sistema` | sigue siendo **solo lectura** |
+| **Auditor** | `ver_alertas`, `ver_laboratorio`, `ver_estado_sistema` (+ `ver_todos_los_conjuntos` en `0003`) | sigue siendo **solo lectura** |
 
 - Eliminar un conjunto ajeno exige `gestionar_conjuntos_datos` **y** `modificar_configuracion` (es decir, un administrador); el dueño puede eliminar el suyo.
 - Las exportaciones CSV piden el permiso de ver lo que se exporta (`ver_historial`, `ver_alertas`, `ver_laboratorio`, `registrar_retroalimentacion`) y quedan auditadas (`exportacion`).
@@ -858,3 +859,11 @@ Las entidades de la parte I conservan los atributos del diagrama de la sección 
 6. **Exportación de la retroalimentación:** atributos de los registros manuales y de lote; solo `flow_id` para los de prueba y simulación (conjunto público). No se monta `data/`.
 7. **Límites:** 10.000 filas para clasificar, 120 min por entrenamiento, 2 intentos: aprobados.
 8. **`retroalimentacion`:** se mantiene como tabla 1:1 por la regla de nombres (sección 11.8).
+
+## 17. Cambios aprobados con el contrato 2.1.0 (23/11)
+
+Al aprobar el contrato v2 se pidieron dos cambios. Ninguno agrega tablas ni columnas.
+
+1. **Columnas de puertos en los conjuntos del laboratorio.** Toda columna cuyo nombre parezca un puerto (`port`, `puerto`, `sport`, `dport`, `src_port`, `dst_port`, `Destination Port`, `puerto_origen`…) se excluye siempre, y el informe previo la lista con el motivo "Atajo: identifica el servicio, no el comportamiento". Es la misma razón por la que el experimento eliminó `Destination Port` (Engelen et al., 2021; Arp et al., 2022). La detección es por nombre (`app/lab/governance.py`, `is_port`). Reemplaza la decisión 4 del cierre de 6B, que conservaba los puertos como atributos.
+2. **Visibilidad de los conjuntos (mínimo privilegio, Ley 25.326).** Sin el permiso nuevo `ver_todos_los_conjuntos`, cada usuario ve solo los conjuntos que subió (`conjuntoDatos.idUsuario`), con sus entrenamientos y clasificaciones. Una clasificación de conjunto se ve si se ven **los dos** conjuntos que involucra: el clasificado y el del entrenamiento. Lo que no se ve responde **404**, como si no existiera, también al pedir un entrenamiento, una clasificación o una eliminación sobre eso. La migración `0003` agrega el permiso y lo asigna a **Administrador** y **Auditor**, por nombre y solo si el perfil sigue activo, igual que `0002`. Sin cambios en la eliminación: la puede hacer el dueño o un administrador (`modificar_configuracion`). Reemplaza la decisión 9 del cierre de 6B. Resultado: Administrador 16 permisos, Analista 10, Auditor 7.
+

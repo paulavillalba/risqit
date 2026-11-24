@@ -1,5 +1,9 @@
 """Laboratorio: conjuntos de datos, entrenamientos, clasificación de conjuntos y comparación.
 
+Visibility (least privilege, Ley 25.326; approved with contract 2.1.0): a user sees only the
+datasets they uploaded, with their trainings and classifications, unless their profile grants
+`ver_todos_los_conjuntos`. Anything outside that answers 404, as if it did not exist.
+
 Uploads are the raw request body (Content-Type text/csv), read in memory with a hard size limit:
 multipart would spool large files to a temporary file on disk, and the raw upload must never be
 persisted. The browser sends the same file again on confirmation (the user picks it once).
@@ -265,9 +269,21 @@ def _dataset_out(d: Dataset) -> dict:
     )
 
 
-def _get_dataset(db, dataset_id: int) -> Dataset:
+def _sees_all(ctx: AuthContext) -> bool:
+    return Permission.VIEW_ALL_DATASETS.value in ctx.permissions
+
+
+def _can_see(ctx: AuthContext, d: Dataset) -> bool:
+    return _sees_all(ctx) or d.user_id == ctx.user.id
+
+
+def _can_see_job(ctx: AuthContext, j: DatasetClassification) -> bool:
+    return _can_see(ctx, j.dataset) and _can_see(ctx, j.training.dataset)
+
+
+def _get_dataset(db, ctx: AuthContext, dataset_id: int) -> Dataset:
     d = db.get(Dataset, dataset_id)
-    if d is None:
+    if d is None or not _can_see(ctx, d):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "El conjunto de datos no existe.")
     return d
 
@@ -296,7 +312,9 @@ def _limits(db) -> Limits:
             "Las columnas que parecen datos personales o identificadores (IP, MAC, correo, host "
             "o URL, usuario, identificadores y marcas de tiempo) se excluyen; podés pedir que se "
             "guarden seudonimizadas (HMAC-SHA256). El archivo original no se guarda nunca: solo "
-            "la versión procesada. Ley 25.326."
+            "la versión procesada. Ley 25.326. Las columnas de puertos (port, puerto, sport, "
+            "dport, src_port, dst_port…) también se excluyen: son un atajo que identifica el "
+            "servicio, no el comportamiento."
         ),
     )
 
@@ -372,10 +390,10 @@ async def confirm_dataset(
             ).model_dump(mode="json"),
         )
     db.refresh(dataset)
-    return _detail(db, dataset)
+    return _detail(db, ctx, dataset)
 
 
-def _detail(db, d: Dataset) -> DatasetDetail:
+def _detail(db, ctx: AuthContext, d: Dataset) -> DatasetDetail:
     trainings = (
         db.execute(select(Training).where(Training.dataset_id == d.id).order_by(Training.id))
         .scalars()
@@ -393,6 +411,7 @@ def _detail(db, d: Dataset) -> DatasetDetail:
         .scalars()
         .all()
     )
+    used_by = [j for j in used_by if _can_see_job(ctx, j)]
     return DatasetDetail(
         **_dataset_out(d),
         report=DatasetReport.model_validate(d.report),
@@ -422,8 +441,10 @@ def _detail(db, d: Dataset) -> DatasetDetail:
 def list_datasets(
     ctx: CanView, db: DB, purpose: DatasetPurpose | None = None, include_deleted: bool = False
 ) -> list[DatasetOut]:
-    """Fichas de los conjuntos de datos."""
+    """Fichas de los conjuntos de datos: los propios, o todos con "ver todos los conjuntos"."""
     stmt = select(Dataset).order_by(Dataset.id.desc())
+    if not _sees_all(ctx):
+        stmt = stmt.where(Dataset.user_id == ctx.user.id)
     if purpose is not None:
         stmt = stmt.where(Dataset.purpose == purpose)
     if not include_deleted:
@@ -434,14 +455,14 @@ def list_datasets(
 @router.get("/datasets/{dataset_id}", response_model=DatasetDetail, responses=errors(404))
 def dataset_detail(dataset_id: int, ctx: CanView, db: DB) -> DatasetDetail:
     """Ficha completa: informe aprobado, clases y linaje (entrenamientos, modelos, resultados)."""
-    return _detail(db, _get_dataset(db, dataset_id))
+    return _detail(db, ctx, _get_dataset(db, ctx, dataset_id))
 
 
 @router.delete("/datasets/{dataset_id}", response_model=DatasetDetail, responses=errors(404, 409))
 def delete_dataset(dataset_id: int, request: Request, ctx: CanManage, db: DB) -> DatasetDetail:
     """Elimina el archivo (y los modelos y resultados derivados); conserva la ficha y el linaje.
     El dueño elimina los suyos; los ajenos requieren además "modificar configuración"."""
-    d = _get_dataset(db, dataset_id)
+    d = _get_dataset(db, ctx, dataset_id)
     if d.user_id != ctx.user.id and Permission.EDIT_SETTINGS.value not in ctx.permissions:
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
@@ -454,7 +475,7 @@ def delete_dataset(dataset_id: int, request: Request, ctx: CanManage, db: DB) ->
     except svc.DatasetConflictError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     db.refresh(d)
-    return _detail(db, d)
+    return _detail(db, ctx, d)
 
 
 # --- trainings ------------------------------------------------------------------------------
@@ -496,9 +517,9 @@ def _model_summary(m: TrainedModel) -> ModelSummary:
     )
 
 
-def _get_training(db, training_id: int) -> Training:
+def _get_training(db, ctx: AuthContext, training_id: int) -> Training:
     t = db.get(Training, training_id)
-    if t is None:
+    if t is None or not _can_see(ctx, t.dataset):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "El entrenamiento no existe.")
     return t
 
@@ -511,7 +532,7 @@ def _get_training(db, training_id: int) -> Training:
 )
 def create_training(body: TrainingCreate, request: Request, ctx: CanTrain, db: DB) -> TrainingOut:
     """Encola un entrenamiento de los 4 modelos con el pipeline y la búsqueda del experimento."""
-    d = _get_dataset(db, body.dataset_id)
+    d = _get_dataset(db, ctx, body.dataset_id)
     if d.purpose != DatasetPurpose.TRAINING:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "El conjunto no es de entrenamiento (no tiene etiqueta)."
@@ -535,16 +556,16 @@ def create_training(body: TrainingCreate, request: Request, ctx: CanTrain, db: D
 
 @router.get("/trainings", response_model=list[TrainingOut])
 def list_trainings(ctx: CanView, db: DB) -> list[TrainingOut]:
-    """Entrenamientos con su estado."""
+    """Entrenamientos con su estado (de los conjuntos visibles)."""
     rows = db.execute(select(Training).order_by(Training.id.desc())).scalars().all()
-    return [TrainingOut(**_training_out(t)) for t in rows]
+    return [TrainingOut(**_training_out(t)) for t in rows if _can_see(ctx, t.dataset)]
 
 
 @router.get("/trainings/{training_id}", response_model=TrainingDetail, responses=errors(404))
 def training_detail(training_id: int, ctx: CanView, db: DB) -> TrainingDetail:
     """Comparación del entrenamiento en pantalla partida: clásicos (RF, XGBoost y el SVM de
     control) frente al cuántico (QSVC): F1 de CV, tiempos e hiperparámetros elegidos."""
-    t = _get_training(db, training_id)
+    t = _get_training(db, ctx, training_id)
     models = {m.model_type.value: _model_summary(m) for m in t.models}
     return TrainingDetail(
         **_training_out(t),
@@ -560,7 +581,7 @@ def training_detail(training_id: int, ctx: CanView, db: DB) -> TrainingDetail:
 )
 def export_training(training_id: int, request: Request, ctx: CanView, db: DB):
     """Comparación del entrenamiento en CSV."""
-    t = _get_training(db, training_id)
+    t = _get_training(db, ctx, training_id)
     rows = [
         [
             m.model_type.value,
@@ -615,9 +636,9 @@ def _job_out(j: DatasetClassification) -> dict:
     )
 
 
-def _get_job(db, job_id: int) -> DatasetClassification:
+def _get_job(db, ctx: AuthContext, job_id: int) -> DatasetClassification:
     j = db.get(DatasetClassification, job_id)
-    if j is None:
+    if j is None or not _can_see_job(ctx, j):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "La clasificación no existe.")
     return j
 
@@ -633,8 +654,8 @@ def create_dataset_classification(
 ) -> DatasetClassificationOut:
     """Encola la clasificación de un conjunto con los 4 modelos de un entrenamiento. El conjunto
     debe tener todos los atributos con que se entrenó."""
-    t = _get_training(db, body.training_id)
-    d = _get_dataset(db, body.dataset_id)
+    t = _get_training(db, ctx, body.training_id)
+    d = _get_dataset(db, ctx, body.dataset_id)
     if t.state != JobState.DONE or any(m.deleted_at for m in t.models) or len(t.models) != 4:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "El entrenamiento no terminó o sus modelos fueron eliminados."
@@ -669,13 +690,13 @@ def create_dataset_classification(
 
 @router.get("/dataset-classifications", response_model=list[DatasetClassificationOut])
 def list_dataset_classifications(ctx: CanView, db: DB) -> list[DatasetClassificationOut]:
-    """Clasificaciones de conjuntos con su estado."""
+    """Clasificaciones de conjuntos con su estado (de los conjuntos visibles)."""
     rows = (
         db.execute(select(DatasetClassification).order_by(DatasetClassification.id.desc()))
         .scalars()
         .all()
     )
-    return [DatasetClassificationOut(**_job_out(j)) for j in rows]
+    return [DatasetClassificationOut(**_job_out(j)) for j in rows if _can_see_job(ctx, j)]
 
 
 def _result_frame(db, j: DatasetClassification):
@@ -705,7 +726,7 @@ def dataset_classification_detail(job_id: int, ctx: CanView, db: DB) -> DatasetC
     """Comparación en pantalla partida: conteos por clase, tiempo por flujo y, si el conjunto
     tiene etiqueta, F1, precisión, recall y matriz de confusión por modelo (calculados al leer
     el resultado)."""
-    j = _get_job(db, job_id)
+    j = _get_job(db, ctx, job_id)
     frame = _result_frame(db, j)
     models = {m.model_type.value: m for m in j.training.models}
     classes = models["rf"].manifest["classes"]
@@ -764,7 +785,7 @@ def disagreements(
     page_size: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> DisagreementPage:
     """Filas en las que los modelos no coinciden."""
-    frame = _result_frame(db, _get_job(db, job_id))
+    frame = _result_frame(db, _get_job(db, ctx, job_id))
     rows = frame[_disagree_mask(frame)]
     chunk = rows.iloc[(page - 1) * page_size : page * page_size]
     pseudo = [c for c in frame.columns if c.startswith(PSEUDO)]
@@ -787,7 +808,7 @@ def disagreements(
 )
 def export_dataset_classification(job_id: int, request: Request, ctx: CanView, db: DB):
     """Resultado por fila en CSV (clase y puntaje de cada modelo)."""
-    j = _get_job(db, job_id)
+    j = _get_job(db, ctx, job_id)
     frame = _result_frame(db, j)
     pseudo = [c for c in frame.columns if c.startswith(PSEUDO)]
     header = ["fila", *[c[len(PSEUDO) :] for c in pseudo]]
