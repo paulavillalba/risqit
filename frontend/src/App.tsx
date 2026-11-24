@@ -5,6 +5,7 @@ import { ApiError, setUnauthorizedHandler } from "./api/client";
 import { Layout } from "./components/Layout";
 import { Loading } from "./components/ui";
 import { AuthProvider, useAuth } from "./lib/auth";
+import { ThemeProvider } from "./lib/theme";
 import { LAB_READ, P, homePath } from "./lib/nav";
 import { AccountPage } from "./pages/Account";
 import { AlertDetailPage, AlertsPage } from "./pages/Alerts";
@@ -111,11 +112,13 @@ export function App() {
   const [client] = useState(makeQueryClient);
   return (
     <QueryClientProvider client={client}>
+      <ThemeProvider>
       <BrowserRouter>
         <AuthProvider>
           <AppRoutes client={client} />
         </AuthProvider>
       </BrowserRouter>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

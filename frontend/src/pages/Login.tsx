@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { api, call } from "../api/client";
+import logoUrl from "../assets/brand/risqit-logo-transparente-para-fondos-oscuros.svg";
 import { ErrorBox, Notice } from "../components/ui";
 import { useAuth } from "../lib/auth";
 import { homePath } from "../lib/nav";
@@ -34,9 +35,10 @@ export function LoginPage() {
 
   return (
     <main className="login">
-      <form onSubmit={submit} className="card login-card" aria-label="Inicio de sesión">
-        <h1>RisQit</h1>
-        <p className="muted">Detección de intrusiones híbrida clásico-cuántica sobre CIC-IDS2017.</p>
+      <form onSubmit={submit} className="login-card" aria-label="Inicio de sesión">
+        <h1 className="sr-only">RisQit — Inicio de sesión</h1>
+        <img src={logoUrl} alt="RisQit" className="login-logo" />
+        <p className="lead">Detección de intrusiones híbrida clásico-cuántica sobre CIC-IDS2017.</p>
         {(location.state as { expired?: boolean } | null)?.expired && (
           <Notice kind="warn">Tu sesión venció. Volvé a iniciar sesión.</Notice>
         )}
