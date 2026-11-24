@@ -22,6 +22,26 @@ class Settings(BaseSettings):
     pseudonym_secret: str = ""
     # The experiment's configuration (grids, CV, seeds), read-only, for the trainer.
     experiment_config: str = "/config/experiment.yaml"
+    # Common test set (contract 2.4.0): test.parquet and schema.json only, read-only, verified
+    # against the active models' manifests before use. Empty directory = attributes unavailable.
+    testset_dir: str = "/testset"
+
+    # Outgoing mail (password recovery and the test email). MAIL_MODE=smtp uses the real server
+    # below (e.g. Gmail with an app password); MAIL_MODE=mailpit uses the local Mailpit catcher
+    # (tests, e2e and offline demos). Secrets live only in .env.
+    mail_mode: str = "mailpit"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_starttls: bool = True
+    smtp_user: str = ""
+    smtp_password: str = ""
+    mail_from: str = ""
+    mail_from_name: str = "RisQit"
+    mailpit_host: str = "mailpit"
+    mailpit_smtp_port: int = 1025
+    mail_timeout_seconds: float = 20.0
+    # Seconds to wait before each retry (3 attempts in all); tests shorten them.
+    mail_retry_delays: list[float] = [3.0, 10.0]
 
 
 @lru_cache

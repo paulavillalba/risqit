@@ -143,6 +143,32 @@ class User(Base):
             'AND 100 AND "nombreCompletoUsuario" = btrim("nombreCompletoUsuario"))',
             name="nombre_completo",
         ),
+        # Contract 2.4.0 (migration 0005): email, stored lower-cased (case-insensitive unique).
+        CheckConstraint(
+            '"correoUsuario" IS NULL OR (char_length("correoUsuario") BETWEEN 3 AND 254 '
+            'AND "correoUsuario" = lower(btrim("correoUsuario")) '
+            "AND \"correoUsuario\" ~ '^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+$')",
+            name="correo",
+        ),
+        CheckConstraint(
+            f'"hashTokenRecuperacionUsuario" IS NULL OR "hashTokenRecuperacionUsuario" '
+            f"{SHA256_CHECK}",
+            name="hash_token_recuperacion",
+        ),
+        CheckConstraint(
+            f'"hashCodigoRecuperacionUsuario" IS NULL OR "hashCodigoRecuperacionUsuario" '
+            f"{SHA256_CHECK}",
+            name="hash_codigo_recuperacion",
+        ),
+        CheckConstraint(
+            '("hashTokenRecuperacionUsuario" IS NULL) = ("hashCodigoRecuperacionUsuario" IS NULL) '
+            'AND ("hashTokenRecuperacionUsuario" IS NULL) = '
+            '("fechaVencimientoRecuperacionUsuario" IS NULL)',
+            name="recuperacion",
+        ),
+        CheckConstraint(
+            '"intentosRecuperacionUsuario" BETWEEN 0 AND 5', name="intentos_recuperacion"
+        ),
     )
 
     id: Mapped[int] = pk("idUsuario")
@@ -162,6 +188,20 @@ class User(Base):
     locked_until: Mapped[datetime | None] = mapped_column("fechaFinBloqueoUsuario", TS)
     created_at: Mapped[datetime] = mapped_column(
         "fechaAltaUsuario", TS, nullable=False, server_default=func.now()
+    )
+    # Contract 2.4.0: optional email (unique) and at most one pending password recovery.
+    email: Mapped[str | None] = mapped_column("correoUsuario", Text, unique=True)
+    recovery_token_hash: Mapped[str | None] = mapped_column(
+        "hashTokenRecuperacionUsuario", CHAR(64), unique=True
+    )
+    recovery_code_hash: Mapped[str | None] = mapped_column(
+        "hashCodigoRecuperacionUsuario", CHAR(64)
+    )
+    recovery_expires_at: Mapped[datetime | None] = mapped_column(
+        "fechaVencimientoRecuperacionUsuario", TS
+    )
+    recovery_attempts: Mapped[int] = mapped_column(
+        "intentosRecuperacionUsuario", SmallInteger, nullable=False, server_default=text("0")
     )
 
     profile: Mapped[Profile] = relationship(lazy="joined", innerjoin=True)

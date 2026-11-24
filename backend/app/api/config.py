@@ -10,7 +10,7 @@ from app.db.enums import EventType, ModelType, Permission, SettingKey, Task
 from app.db.models import Model, Setting
 from app.registry.loader import ArtifactIntegrityError
 from app.registry.store import CLASSIFYING_TYPES, ActiveModels, get_store
-from app.services import audit
+from app.services import audit, mail, recovery
 from app.services import models as model_service
 from app.services.auth import AuthContext
 
@@ -165,3 +165,96 @@ def put_setting(body: SettingChange, request: Request, ctx: CanConfigure, db: DB
 
 def setting_value(db, key: SettingKey) -> int:
     return int(db.execute(select(Setting.value).where(Setting.key == key)).scalar_one())
+
+
+# --- Outgoing mail (contract 2.4.0) ---------------------------------------------------------
+
+
+class MailStatus(BaseModel):
+    mode: str
+    server: str | None
+    sender: str | None
+    configured: bool
+    problem: str | None
+    mailpit_ui: str | None
+
+
+class MailTestJob(BaseModel):
+    id: str
+    to: str
+    state: str  # enviando | enviado | fallido
+    attempt: int
+    attempts: int
+    error: str | None
+
+
+def _job_out(job) -> MailTestJob:
+    return MailTestJob(
+        id=job.id,
+        to=job.to,
+        state=job.state,
+        attempt=job.attempt,
+        attempts=job.attempts,
+        error=job.error,
+    )
+
+
+@router.get("/mail", response_model=MailStatus)
+def mail_status(ctx: CanConfigure) -> MailStatus:
+    """Cómo se envían los correos (MAIL_MODE del .env), sin mostrar secretos."""
+    try:
+        cfg = mail.config()
+    except mail.MailConfigError as exc:
+        return MailStatus(
+            mode="smtp",
+            server=None,
+            sender=None,
+            configured=False,
+            problem=str(exc),
+            mailpit_ui=None,
+        )
+    return MailStatus(
+        mode=cfg.mode,
+        server=cfg.description,
+        sender=cfg.sender,
+        configured=True,
+        problem=None,
+        mailpit_ui="/mailpit/" if cfg.mode == "mailpit" else None,
+    )
+
+
+@router.post(
+    "/mail/test",
+    response_model=MailTestJob,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def mail_test(ctx: CanConfigure) -> MailTestJob:
+    """«Probar envío de correo»: manda un correo de prueba al usuario que lo pide. El envío
+    ocurre fuera del pedido (con reintentos); la interfaz consulta el resultado con
+    `GET /api/config/mail/test/{job_id}`. El resultado queda en el registro de eventos."""
+    if not ctx.user.email:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Tu usuario no tiene correo: cargalo en «Mi cuenta» y volvé a probar.",
+        )
+    subject, text, html = recovery.test_email(ctx.user.full_name or ctx.user.username)
+    job = mail.OUTBOX.send(
+        kind="prueba",
+        to=ctx.user.email,
+        subject=subject,
+        text=text,
+        html=html,
+        actor_id=ctx.user.id,
+        audit_detail={"idUsuario": ctx.user.id},
+    )
+    return _job_out(job)
+
+
+@router.get("/mail/test/{job_id}", response_model=MailTestJob, responses=errors(404))
+def mail_test_status(job_id: str, ctx: CanConfigure) -> MailTestJob:
+    """Estado del correo de prueba: enviando (con el intento actual), enviado o fallido (con el
+    error del servidor explicado en español)."""
+    job = mail.OUTBOX.job(job_id)
+    if job is None or job.kind != "prueba":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "El envío no existe.")
+    return _job_out(job)

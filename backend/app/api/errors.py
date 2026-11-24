@@ -43,6 +43,8 @@ _DESCRIPTIONS = {
     404: "El recurso no existe.",
     409: "Conflicto con el estado actual (nombre repetido o último gestor de perfiles).",
     413: "El archivo supera el tamaño máximo configurado.",
+    422: "Los datos no son válidos (el mensaje dice cuál).",
+    429: "Demasiados pedidos en poco tiempo.",
     503: "Los modelos necesarios no están disponibles (no cargados o fallaron la verificación).",
 }
 

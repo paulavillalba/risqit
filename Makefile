@@ -4,7 +4,7 @@ EXP := uv run --project experiment python -m risqit_exp
 COMPOSE := docker compose
 
 .DEFAULT_GOAL := help
-.PHONY: help up down logs certs test test-exp test-backend test-frontend e2e preview prepare splits clipping pilot grid-smoke \
+.PHONY: help up down logs certs testset test test-exp test-backend test-frontend e2e preview prepare splits clipping pilot grid-smoke \
         create-admin openapi smoke-real grid grid-detached grid-status grid-summary archive-original-kernel kernel-stages kernel-step \
         kernel-check imbalance-status reference stats report fmt lint lock env-check
 
@@ -15,8 +15,20 @@ env-check:
 	@test -f .env || { echo "Falta .env: copiá .env.example a .env y completá los valores CHANGE_ME."; exit 1; }
 	@! grep -q "=CHANGE_ME" .env || { echo "El .env todavía tiene valores CHANGE_ME."; exit 1; }
 	@test -f infra/certs/server.crt || { echo "Falta el certificado: corré 'make certs'."; exit 1; }
+	@grep -q "^MAILPIT_UI_AUTH=" .env || { echo "Falta MAILPIT_UI_AUTH en .env: copiá el bloque «Correo» de .env.example (README, sección «Correo»)."; exit 1; }
+	@if grep -q "^MAIL_MODE=smtp" .env && ! grep -qE "^SMTP_PASSWORD=.+" .env; then \
+		echo "Aviso: MAIL_MODE=smtp pero SMTP_PASSWORD está vacío; el correo no se va a poder enviar (README, sección «Correo»)."; fi
 
-up: env-check ## Construye y levanta la aplicación (https://localhost)
+# Stages ONLY the common test set (test.parquet + schema.json) for the api's read-only mount
+# (contract 2.4.0). The pool is never copied. Without data/processed the app still starts and
+# the flow attributes show as unavailable.
+testset:
+	@mkdir -p data/testset
+	@if [ -f data/processed/test.parquet ] && [ -f data/processed/schema.json ]; then \
+		cp -p data/processed/test.parquet data/processed/schema.json data/testset/; \
+	else echo "Aviso: falta data/processed/test.parquet (make prepare); los atributos de los flujos de prueba no van a estar disponibles."; fi
+
+up: env-check testset ## Construye y levanta la aplicación (https://localhost)
 	@$(COMPOSE) up -d --build || { \
 		echo "No se pudo levantar la aplicación. Estado de los servicios y últimos registros:"; \
 		$(COMPOSE) ps -a; $(COMPOSE) logs --tail=40; exit 1; }

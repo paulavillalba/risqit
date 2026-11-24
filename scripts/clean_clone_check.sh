@@ -27,9 +27,10 @@ echo "Clon limpio: $(git log --oneline -1)"
 cp .env.example .env
 rand() { openssl rand -hex 24; }
 PGPASS=$(rand)
-sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$PGPASS|; s|^DATABASE_URL=.*|DATABASE_URL=postgresql+psycopg://risqit:$PGPASS@db:5432/risqit|; s|^SESSION_SECRET=.*|SESSION_SECRET=$(rand)|; s|^PSEUDONYM_SECRET=.*|PSEUDONYM_SECRET=$(rand)|" .env
+sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$PGPASS|; s|^DATABASE_URL=.*|DATABASE_URL=postgresql+psycopg://risqit:$PGPASS@db:5432/risqit|; s|^SESSION_SECRET=.*|SESSION_SECRET=$(rand)|; s|^PSEUDONYM_SECRET=.*|PSEUDONYM_SECRET=$(rand)|; s|^MAILPIT_UI_AUTH=.*|MAILPIT_UI_AUTH=risqit:$(rand)|" .env
 ./scripts/make_certs.sh
 cp -r "$SRC/artifacts/." artifacts/
+mkdir -p data/testset && cp "$SRC/data/processed/test.parquet" "$SRC/data/processed/schema.json" data/testset/
 
 docker compose up --build -d --wait
 ADMIN_PASS="rnf05-$(rand)"

@@ -103,6 +103,11 @@ class EventType(StrEnum):
     SIMULATION_STARTED = "inicio_simulacion"
     SIMULATION_STOPPED = "fin_simulacion"
     EXPORT = "exportacion"
+    # Contract 2.4.0 (migration 0005): password recovery by email and outgoing mail.
+    RECOVERY_REQUESTED = "solicitud_recuperacion"
+    PASSWORD_RESET = "restablecimiento_contrasena"
+    MAIL_SENT = "envio_correo"
+    MAIL_FAILED = "fallo_envio_correo"
 
 
 class SettingKey(StrEnum):

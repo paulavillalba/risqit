@@ -20,7 +20,13 @@ from app.security import tokens
 from app.services import audit
 from app.services.auth import AuthContext, resolve_session
 
-PUBLIC_ROUTES = {("GET", "/api/health"), ("POST", "/api/auth/login")}
+PUBLIC_ROUTES = {
+    ("GET", "/api/health"),
+    ("POST", "/api/auth/login"),
+    # Password recovery (contract 2.4.0): generic answers, rate-limited, audited.
+    ("POST", "/api/auth/recovery"),
+    ("POST", "/api/auth/reset"),
+}
 GUARD_MARK = "__risqit_guard__"
 
 UNAUTHENTICATED = "Tenés que iniciar sesión."

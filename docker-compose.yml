@@ -44,6 +44,10 @@ services:
       # Mean ± SD over the 5 repetitions for metricaModelo (decision 4 of docs/db-schema.md).
       - ./results:/results:ro
       - lab:/lab
+      # ONLY the common test set (test.parquet + schema.json), staged by `make testset` from
+      # data/processed/ (the pool is never mounted). Verified against the active models'
+      # manifests before use (contract 2.4.0).
+      - ./data/testset:/testset:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3).status == 200 else 1)"]
       interval: 10s
@@ -82,6 +86,17 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Local SMTP catcher (contract 2.4.0): used when MAIL_MODE=mailpit (offline demos) and by the
+  # tests. No published ports: its web UI is served by nginx at https://localhost/mailpit/,
+  # behind the user and password of MAILPIT_UI_AUTH (.env).
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    environment:
+      MP_WEBROOT: /mailpit/
+      MP_UI_AUTH: ${MAILPIT_UI_AUTH:-}  # required by `make up` (env-check)
+      MP_MAX_MESSAGES: "500"
+    restart: unless-stopped
+
   web:
     build:
       context: ./frontend
@@ -100,6 +115,8 @@ services:
     depends_on:
       api:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     restart: unless-stopped
 
   # --- profile "test": ephemeral Postgres (tmpfs, discarded on stop) + backend test runner ---
@@ -118,6 +135,10 @@ services:
       timeout: 3s
       retries: 20
 
+  mailpit-test:
+    image: axllent/mailpit:v1.34.0
+    profiles: ["test"]
+
   backend-test:
     image: risqit-backend-test:local
     profiles: ["test"]
@@ -129,6 +150,10 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://risqit_test:risqit_test@db-test:5432/risqit_test
       SESSION_SECRET: test-only-secret
+      # Tests always send mail to Mailpit (never to a real server).
+      MAIL_MODE: mailpit
+      MAILPIT_HOST: mailpit-test
+      MAILPIT_API: http://mailpit-test:8025
     volumes:
       - ./backend/app:/srv/app:ro
       - ./backend/alembic:/srv/alembic:ro
@@ -138,6 +163,8 @@ services:
     depends_on:
       db-test:
         condition: service_healthy
+      mailpit-test:
+        condition: service_started
 
   # --- profile "experiment": optional, runs the grid inside Docker ---
   experiment:

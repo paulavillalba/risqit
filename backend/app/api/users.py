@@ -4,16 +4,16 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import DB, require_permission
 from app.api.errors import errors, guarded_commit
 from app.db.enums import EventType, Permission
-from app.db.models import Profile, User
+from app.db.models import Profile, User, UserSession
 from app.security import passwords
-from app.services import audit, auth, fullname, guard
+from app.services import audit, auth, emailaddr, fullname, guard, recovery
 from app.services.auth import AuthContext
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -32,10 +32,18 @@ class UserOut(BaseModel):
     id: int
     username: str
     full_name: str | None
+    email: str | None = None
     active: bool
     profile: UserProfile
     locked_until: datetime | None
     created_at: datetime
+    last_login_at: datetime | None = Field(
+        default=None, description="Inicio de la última sesión (null si nunca inició sesión)."
+    )
+
+
+class RecoverySent(BaseModel):
+    message: str
 
 
 class UserCreate(BaseModel):
@@ -43,6 +51,7 @@ class UserCreate(BaseModel):
     password: str = Field(min_length=1, max_length=passwords.MAX_LENGTH)
     profile_id: int
     full_name: str | None = Field(default=None, max_length=200)
+    email: str | None = Field(default=None, max_length=320)
 
 
 class UserUpdate(BaseModel):
@@ -54,18 +63,32 @@ class UserUpdate(BaseModel):
         max_length=200,
         description="Nombre completo: null o vacío lo borra; si se omite, no cambia.",
     )
+    email: str | None = Field(
+        default=None,
+        max_length=320,
+        description="Correo: null o vacío lo borra; si se omite, no cambia.",
+    )
 
 
-def _out(user: User) -> UserOut:
+def _out(user: User, last_login: datetime | None = None) -> UserOut:
     return UserOut(
         id=user.id,
         username=user.username,
         full_name=user.full_name,
+        email=user.email,
         active=user.active,
         profile=UserProfile(id=user.profile.id, name=user.profile.name, active=user.profile.active),
         locked_until=user.locked_until,
         created_at=user.created_at,
+        last_login_at=last_login,
     )
+
+
+def _last_logins(db: Session) -> dict[int, datetime]:
+    rows = db.execute(
+        select(UserSession.user_id, func.max(UserSession.started_at)).group_by(UserSession.user_id)
+    ).all()
+    return dict(rows)
 
 
 def _assignable_profile(db: Session, profile_id: int, ctx: AuthContext) -> Profile:
@@ -84,8 +107,10 @@ def _assignable_profile(db: Session, profile_id: int, ctx: AuthContext) -> Profi
 
 @router.get("", response_model=list[UserOut])
 def list_users(ctx: CanManageUsers, db: DB) -> list[UserOut]:
-    """Usuarios con su perfil."""
-    return [_out(u) for u in db.execute(select(User).order_by(User.username)).scalars()]
+    """Usuarios con su perfil, su correo y su último acceso."""
+    last = _last_logins(db)
+    users = db.execute(select(User).order_by(User.username)).scalars()
+    return [_out(u, last.get(u.id)) for u in users]
 
 
 @router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED, responses=errors(409))
@@ -105,11 +130,13 @@ def create_user(body: UserCreate, request: Request, ctx: CanManageUsers, db: DB)
     profile = _assignable_profile(db, body.profile_id, ctx)
     try:
         full_name = fullname.normalize(body.full_name)
-    except fullname.FullNameError as exc:
+        email = emailaddr.normalize(body.email)
+    except (fullname.FullNameError, emailaddr.EmailError) as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     user = User(
         username=username,
         full_name=full_name,
+        email=email,
         password_hash=passwords.hash_password(body.password),
         profile_id=profile.id,
     )
@@ -118,8 +145,14 @@ def create_user(body: UserCreate, request: Request, ctx: CanManageUsers, db: DB)
         db.flush()
     except IntegrityError as exc:
         db.rollback()
+        duplicate_email = (
+            email is not None and db.execute(select(User.id).where(User.email == email)).first()
+        )
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "Ya existe un usuario con ese nombre."
+            status.HTTP_409_CONFLICT,
+            "Ese correo ya lo usa otro usuario."
+            if duplicate_email
+            else "Ya existe un usuario con ese nombre.",
         ) from exc
     audit.record(
         db,
@@ -130,6 +163,7 @@ def create_user(body: UserCreate, request: Request, ctx: CanManageUsers, db: DB)
             "idUsuario": user.id,
             "nombreUsuario": username,
             "nombreCompleto": full_name,
+            "correo": email,
             "idPerfil": profile.id,
             "nombrePerfil": profile.name,
         },
@@ -182,6 +216,22 @@ def update_user(
         if new_name != user.full_name:
             changes["nombreCompleto"] = {"antes": user.full_name, "despues": new_name}
             user.full_name = new_name
+    if "email" in body.model_fields_set:
+        try:
+            new_email = emailaddr.normalize(body.email)
+        except emailaddr.EmailError as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+        if new_email != user.email:
+            taken = (
+                new_email is not None
+                and db.execute(
+                    select(User.id).where(User.email == new_email, User.id != user.id)
+                ).first()
+            )
+            if taken:
+                raise HTTPException(status.HTTP_409_CONFLICT, "Ese correo ya lo usa otro usuario.")
+            changes["correo"] = {"antes": user.email, "despues": new_email}
+            user.email = new_email
     deactivated = body.active is False and user.active
     if body.active is not None and body.active != user.active:
         changes["activo"] = {"antes": user.active, "despues": body.active}
@@ -200,4 +250,38 @@ def update_user(
         )
         guarded_commit(db, request, ctx, detail)
     db.refresh(user)
-    return _out(user)
+    return _out(user, _last_logins(db).get(user.id))
+
+
+@router.post(
+    "/{user_id}/recovery",
+    response_model=RecoverySent,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=errors(404, 429),
+)
+def send_recovery(user_id: int, request: Request, ctx: CanManageUsers, db: DB) -> RecoverySent:
+    """Envía al usuario el correo de recuperación (enlace + código), como si lo hubiera pedido
+    él. Necesita un usuario activo con correo; respeta el límite por cuenta. Queda auditado."""
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "El usuario no existe.")
+    if not user.active:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "El usuario está desactivado: activalo antes."
+        )
+    if not user.email:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "El usuario no tiene correo: cargalo con «Editar» antes de enviar la recuperación.",
+        )
+    job = recovery.request_recovery(db, user.username, request, by_admin=ctx.user.id)
+    if job is None:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Ya se enviaron 3 correos de recuperación a este usuario en los últimos 15 minutos. "
+            "Esperá un rato antes de volver a intentar.",
+        )
+    return RecoverySent(
+        message=f"Se está enviando el correo de recuperación a {user.email}. "
+        "El código y el enlace vencen en 30 minutos."
+    )
