@@ -26,7 +26,7 @@ export const SEEDED: Record<string, string[]> = {
 };
 
 export function synthMe(profile: string) {
-  return { id: 1, username: `synthetic-${profile.toLowerCase()}`, profile: { id: 1, name: profile, active: true }, permissions: SEEDED[profile] };
+  return { id: 1, username: `synthetic-${profile.toLowerCase()}`, full_name: null as string | null, profile: { id: 1, name: profile, active: true }, permissions: SEEDED[profile] };
 }
 
 class Reply {
@@ -42,7 +42,7 @@ type Handler = (url: URL, init: { method: string; body: unknown }) => { status?:
 
 /** Mock fetch: routes by "METHOD /path"; unknown routes answer 404. */
 export function mockApi(routes: Record<string, unknown | Handler>) {
-  const calls: { method: string; path: string; body: unknown }[] = [];
+  const calls: { method: string; path: string; body: unknown; query?: string }[] = [];
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const isReq = input instanceof Request;
     const url = new URL(isReq ? input.url : String(input), "http://localhost");
@@ -60,7 +60,7 @@ export function mockApi(routes: Record<string, unknown | Handler>) {
     } catch {
       body = text;
     }
-    calls.push({ method, path: url.pathname, body });
+    calls.push({ method, path: url.pathname, body, query: url.search });
     const entry = routes[`${method} ${url.pathname}`];
     let out: { status?: number; body: unknown } | undefined;
     if (typeof entry === "function") out = (entry as Handler)(url, { method, body });

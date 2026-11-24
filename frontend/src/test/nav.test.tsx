@@ -76,6 +76,27 @@ describe("barra lateral: acordeones y riel", () => {
     expect(screen.getByRole("link", { name: "Comparación" })).toBeTruthy();
   });
 
+  test("el logo de la barra la contrae al riel y el ícono del riel la vuelve a expandir", async () => {
+    mockApi({ "GET /api/auth/me": synthMe("Analista"), "GET /api/health": { status: "ok", database: "ok" } });
+    renderWith(
+      <Routes>
+        <Route path="*" element={<Layout />} />
+      </Routes>,
+      { path: "/panel" },
+    );
+    const toggle = await screen.findByRole("button", { name: "Mostrar u ocultar navegación" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.textContent).toContain("Contraer menú");
+    await userEvent.click(toggle);
+    const rail = screen.getByRole("button", { name: "Mostrar u ocultar navegación" });
+    expect(rail.getAttribute("aria-expanded")).toBe("false");
+    expect(rail.textContent).toContain("Expandir menú");
+    expect(document.querySelector(".sidebar-rail")).toBeTruthy();
+    await userEvent.click(rail);
+    expect(document.querySelector(".sidebar-expanded")).toBeTruthy();
+    expect(window.localStorage.getItem("risqit-sidebar")).toBe("expanded");
+  });
+
   test("el ícono colapsa la barra a un riel con menús desplegables, y lo recuerda", async () => {
     mockApi({ "GET /api/auth/me": synthMe("Analista"), "GET /api/health": { status: "ok", database: "ok" } });
     renderWith(
@@ -114,6 +135,7 @@ describe("barra superior", () => {
     expect(bell.getAttribute("href")).toBe("/alertas?estado=nueva");
     expect(await screen.findByText("Servicio operativo")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Menú de synthetic-analista" }));
+    expect(screen.getByText("synthetic-analista", { selector: ".user-name" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Mi cuenta" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Cerrar sesión" })).toBeTruthy();
     await userEvent.keyboard("{Escape}");
@@ -163,4 +185,20 @@ test("sin permisos no hay ningún ítem", () => {
 
 test("el catálogo tiene los 4 grupos pedidos en orden", () => {
   expect(NAV.map((g) => g.label)).toEqual(["Monitoreo", "Análisis", "Laboratorio", "Administración"]);
+});
+
+test("el menú de usuario muestra el nombre completo si existe", async () => {
+  mockApi({
+    "GET /api/auth/me": { ...synthMe("Auditor"), full_name: "Ana María Sintética" },
+    "GET /api/health": { status: "ok", database: "ok" },
+  });
+  renderWith(
+    <Routes>
+      <Route path="*" element={<Layout />} />
+    </Routes>,
+    { path: "/panel" },
+  );
+  const button = await screen.findByRole("button", { name: "Menú de Ana María Sintética" });
+  expect(button.textContent).toContain("AS"); // initials of the full name
+  expect(button.textContent).toContain("Ana María Sintética");
 });

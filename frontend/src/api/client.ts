@@ -112,7 +112,7 @@ function safeJson(text: string): unknown {
 }
 
 /** Query string for export links (CSV downloads go through a plain link with the cookie). */
-export function withQuery(path: string, params: Record<string, string | number | undefined | null>) {
+export function withQuery(path: string, params: Record<string, string | number | boolean | undefined | null>) {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") q.set(k, String(v));
   const s = q.toString();

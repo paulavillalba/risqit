@@ -22,7 +22,6 @@ import { dateTime, int, MULTICLASS_CLASSES, ORIGIN_LABEL, pct } from "../lib/for
 import { P } from "../lib/nav";
 
 const PAGE = 20;
-const STATS_MAX = 1000;
 type C = Schemas["ClassificationOut"];
 
 interface Filters {
@@ -31,8 +30,10 @@ interface Filters {
   model: string;
   origin: string;
   label: string;
+  show: string; // "" all, "si" only disagreements, "no" only agreements
 }
-const EMPTY: Filters = { from: "", to: "", model: "", origin: "", label: "" };
+const EMPTY: Filters = { from: "", to: "", model: "", origin: "", label: "", show: "" };
+const SHOW_LABEL: Record<string, string> = { si: "Solo desacuerdos", no: "Solo acuerdos" };
 const MODEL_LABEL: Record<string, string> = { rf: "Random Forest", xgb: "XGBoost", qsvc: "QSVC (simulado)" };
 
 function toQuery(f: Filters) {
@@ -42,6 +43,7 @@ function toQuery(f: Filters) {
     model: (f.model || undefined) as Schemas["ModelType"] | undefined,
     origin: (f.origin || undefined) as Schemas["FlowOrigin"] | undefined,
     label: (f.label || undefined) as Schemas["TrafficClass"] | undefined,
+    disagreement: f.show === "si" ? true : f.show === "no" ? false : undefined,
   };
 }
 
@@ -60,20 +62,6 @@ function isWrong(c: C, predicted: string | null | undefined): boolean {
   return !!real && !!predicted && real !== predicted;
 }
 
-/** Summary tiles from the most recent classifications that match the filters (up to 1,000:
- * the history API has no aggregate endpoint). */
-async function collect(query: ReturnType<typeof toQuery>) {
-  const items: C[] = [];
-  let total = 0;
-  for (let page = 1; page <= STATS_MAX / 100; page++) {
-    const r = await call(api.GET("/api/history", { params: { query: { ...query, page, page_size: 100 } } }));
-    items.push(...r.items);
-    total = r.total;
-    if (items.length >= total) break;
-  }
-  return { items, total };
-}
-
 export function HistoryPage() {
   const [draft, setDraft] = useState<Filters>(EMPTY);
   const [applied, setApplied] = useState<Filters>(EMPTY);
@@ -84,7 +72,11 @@ export function HistoryPage() {
     queryKey: ["history", query, page],
     queryFn: () => call(api.GET("/api/history", { params: { query: { ...query, page, page_size: PAGE } } })),
   });
-  const stats = useQuery({ queryKey: ["history-stats", query], queryFn: () => collect(query) });
+  // Exact counts for the same filters (GET /api/history/summary, contract 2.3.0).
+  const stats = useQuery({
+    queryKey: ["history-summary", query],
+    queryFn: () => call(api.GET("/api/history/summary", { params: { query } })),
+  });
   const apply = (f: Filters) => {
     setApplied(f);
     setDraft(f);
@@ -97,16 +89,10 @@ export function HistoryPage() {
   if (applied.model) chips.push({ key: "model", text: `Modelo: ${MODEL_LABEL[applied.model]}` });
   if (applied.origin) chips.push({ key: "origin", text: `Origen: ${ORIGIN_LABEL[applied.origin]}` });
   if (applied.label) chips.push({ key: "label", text: `Clase predicha: ${applied.label}` });
+  if (applied.show) chips.push({ key: "show", text: SHOW_LABEL[applied.show] });
 
   const s = stats.data;
-  const sample = s?.items ?? [];
-  const partial = !!s && s.total > sample.length;
-  const known = sample.filter((c) => knownLabel(c)).length;
-  const disagreements = sample.filter((c) => c.disagreement).length;
-  const pendingQsvc = sample.filter((c) =>
-    c.results.some((r) => r.model_type === "qsvc" && (r.state === "pendiente" || r.state === "en_proceso")),
-  ).length;
-  const share = (n: number) => (sample.length ? `${pct(n / sample.length, 1)} del total${partial ? " analizado" : ""}` : "—");
+  const share = (n: number) => (s?.total ? `${pct(n / s.total, 1)} del total` : "—");
 
   return (
     <>
@@ -122,22 +108,26 @@ export function HistoryPage() {
       </PageHeader>
 
       <div className="tiles" aria-busy={stats.isPending}>
-        <StatTile label="Clasificaciones en el período" value={int(s?.total ?? history.data?.total)} hint={applied.from || applied.to ? "según el período elegido" : "todo el historial"} />
+        <StatTile
+          label="Clasificaciones en el período"
+          value={s ? int(s.total) : "…"}
+          hint={chips.length ? "con los filtros aplicados" : "todo el historial"}
+        />
         <StatTile
           label="Con etiqueta real conocida"
-          value={s ? int(known) : "…"}
+          value={s ? int(s.known_label) : "…"}
           hint={
             <>
-              {share(known)}{" "}
-              <InfoTip text={`Flujos del conjunto de prueba o de la simulación, más los que tienen el veredicto de un analista.${partial ? ` Calculado sobre las ${int(sample.length)} clasificaciones más recientes que cumplen los filtros.` : ""}`} />
+              {share(s?.known_label ?? 0)}{" "}
+              <InfoTip text="Flujos del conjunto de prueba o de la simulación, más los que tienen el veredicto de un analista." />
             </>
           }
         />
-        <StatTile label="Desacuerdos entre modelos" value={s ? int(disagreements) : "…"} hint={share(disagreements)} tone="warn" />
+        <StatTile label="Desacuerdos entre modelos" value={s ? int(s.disagreements) : "…"} hint={share(s?.disagreements ?? 0)} tone="warn" />
         <StatTile
           label="QSVC pendientes"
-          value={s ? int(pendingQsvc) : "…"}
-          hint={<>en la cola del trabajador cuántico{partial ? ` (últimas ${int(sample.length)})` : ""}</>}
+          value={s ? int(s.pending_qsvc) : "…"}
+          hint="de estas clasificaciones, en la cola del trabajador cuántico"
           tone="violet"
         />
       </div>
@@ -180,6 +170,11 @@ export function HistoryPage() {
             {["Ataque", ...MULTICLASS_CLASSES].map((c) => (
               <option key={c}>{c}</option>
             ))}
+          </FilterSelect>
+          <FilterSelect label="Mostrar" value={draft.show} onChange={set("show")}>
+            <option value="">Todas</option>
+            <option value="si">Solo desacuerdos</option>
+            <option value="no">Solo acuerdos</option>
           </FilterSelect>
           <span className="spacer" />
           <button type="submit">Aplicar filtros</button>

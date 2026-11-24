@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api, call } from "../api/client";
 import { ErrorBox, Field, Notice, PageHeader } from "../components/ui";
@@ -7,6 +7,15 @@ import { NAV, hasAny } from "../lib/nav";
 
 export function AccountPage() {
   const { me } = useAuth();
+  const qc = useQueryClient();
+  const [fullName, setFullName] = useState(me?.full_name ?? "");
+  const saveName = useMutation({
+    mutationFn: () => call(api.PATCH("/api/auth/me", { body: { full_name: fullName.trim() || null } })),
+    onSuccess: (data) => {
+      qc.setQueryData(["me"], data);
+      setFullName(data.full_name ?? "");
+    },
+  });
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [repeat, setRepeat] = useState("");
@@ -31,12 +40,39 @@ export function AccountPage() {
       <section className="card">
         <dl className="facts">
           <dt>Usuario</dt>
-          <dd>{me?.username}</dd>
+          <dd className="mono">{me?.username}</dd>
           <dt>Perfil</dt>
           <dd>{me?.profile.name}</dd>
           <dt>Pantallas disponibles</dt>
           <dd>{screens.map((s) => s.label).join(", ") || "ninguna"}</dd>
         </dl>
+      </section>
+      <section className="card">
+        <h2>Nombre completo</h2>
+        <p className="muted small">Opcional. Se muestra en el menú de usuario en lugar del nombre de usuario.</p>
+        <form
+          className="inline-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveName.mutate();
+          }}
+        >
+          <label className="field" style={{ margin: 0, minWidth: 280 }}>
+            <span className="sr-only">Nombre completo</span>
+            <input
+              aria-label="Nombre completo"
+              maxLength={100}
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="Por ejemplo, Paula Villalba"
+            />
+          </label>
+          <button type="submit" disabled={saveName.isPending || fullName.trim() === (me?.full_name ?? "")}>
+            Guardar nombre
+          </button>
+          {saveName.isSuccess && <span className="ok-text small">Guardado</span>}
+        </form>
+        <ErrorBox error={saveName.error} />
       </section>
       <section className="card">
         <h2>Cambiar contraseña</h2>

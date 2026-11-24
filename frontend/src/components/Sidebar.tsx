@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { NavLink, useLocation } from "react-router";
 import iconUrl from "../assets/brand/risqit-icono.svg";
@@ -22,10 +22,13 @@ export function Sidebar({
   groups,
   mode,
   onNavigate,
+  onToggle,
 }: {
   groups: NavGroup[];
   mode: SidebarMode;
   onNavigate: () => void;
+  /** The logo is the toggle: collapses to the rail, expands back, or closes the drawer. */
+  onToggle: () => void;
 }) {
   const location = useLocation();
   const current = locate(location.pathname)?.group.label;
@@ -51,11 +54,25 @@ export function Sidebar({
       hidden={mode === "drawer-closed" || undefined}
     >
       <div className="brand">
-        {rail ? (
-          <img src={iconUrl} alt="RisQit" className="brand-icon" />
-        ) : (
-          <img src={logoUrl} alt="RisQit" className="brand-logo" />
-        )}
+        <button
+          type="button"
+          className="brand-toggle"
+          aria-label="Mostrar u ocultar navegación"
+          aria-expanded={!rail}
+          onClick={onToggle}
+        >
+          {rail ? (
+            <img src={iconUrl} alt="" className="brand-icon" />
+          ) : (
+            <img src={logoUrl} alt="" className="brand-logo" />
+          )}
+          <span className="brand-chevron" aria-hidden="true">
+            {rail ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
+          </span>
+          <span className="brand-tip" aria-hidden="true">
+            {rail ? "Expandir menú" : mode === "drawer-open" ? "Cerrar menú" : "Contraer menú"}
+          </span>
+        </button>
         {!rail && <span className="brand-sub">Detección híbrida clásico-cuántica</span>}
       </div>
       <nav className="nav">

@@ -39,13 +39,23 @@ async function waitDone(page: Page, url: string) {
     .toBe("completado");
 }
 
-async function both(page: Page, name: string) {
-  await page.waitForTimeout(1200);
-  await page.screenshot({ path: `preview/${name}-claro.png`, fullPage: true });
-  await page.getByRole("button", { name: "Cambiar a tema oscuro" }).click();
-  await page.waitForTimeout(600);
-  await page.screenshot({ path: `preview/${name}-oscuro.png`, fullPage: true });
-  await page.getByRole("button", { name: "Cambiar a tema claro" }).click();
+const THEMES = [
+  ["claro", "light"],
+  ["oscuro", "dark"],
+] as const;
+
+/** Capture a screen in both themes. The theme is set through the stored preference and a
+ * reload, so menus or flyouts opened by `setup` stay open in the capture. */
+async function both(page: Page, name: string, setup: () => Promise<void> = async () => {}, fullPage = true) {
+  for (const [suffix, theme] of THEMES) {
+    await page.evaluate((t) => window.localStorage.setItem("risqit-theme", t), theme);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await setup();
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: `preview/${name}-${suffix}.png`, fullPage });
+  }
+  await page.evaluate(() => window.localStorage.setItem("risqit-theme", "light"));
 }
 
 test("capturas de vista previa del diseño", async ({ page }) => {
@@ -59,21 +69,48 @@ test("capturas de vista previa del diseño", async ({ page }) => {
   await page.waitForTimeout(6000);
 
   await page.goto("/panel");
-  await expect(page.getByRole("table", { name: "Matriz de confusión" })).toBeVisible();
-  await both(page, "panel");
+  const panelReady = () => expect(page.getByRole("table", { name: "Matriz de confusión" })).toBeVisible();
+  await both(page, "panel", panelReady);
 
   await page.goto("/simulacion");
-  await expect(page.getByRole("log", { name: "Feed de la simulación" }).locator(".line").first()).toBeVisible();
-  await both(page, "simulacion");
+  await both(page, "simulacion", () =>
+    expect(page.getByRole("log", { name: "Feed de la simulación" }).locator(".line").first()).toBeVisible({ timeout: 20_000 }),
+  );
   await page.request.post("/api/simulation/stop", { headers });
 
   await page.goto("/historial");
-  await expect(page.getByRole("button", { name: "Detalle" }).first()).toBeVisible();
-  await both(page, "historial");
+  await both(page, "historial", () => expect(page.getByRole("button", { name: "Detalle" }).first()).toBeVisible());
 
   await page.goto("/alertas");
-  await expect(page.getByRole("link", { name: /^Alerta \d+$/ }).first()).toBeVisible();
-  await both(page, "alertas");
+  await both(page, "alertas", () => expect(page.getByRole("link", { name: /^Alerta \d+$/ }).first()).toBeVisible());
+
+  // Shell states: icon rail, rail with a flyout, user menu (viewport only: they are about the frame).
+  await page.goto("/panel");
+  const toggle = page.getByRole("button", { name: "Mostrar u ocultar navegación" });
+  await panelReady();
+  await toggle.click(); // collapse to the rail (remembered across reloads)
+  await both(page, "barra-colapsada", panelReady, false);
+  await both(
+    page,
+    "barra-colapsada-desplegable",
+    async () => {
+      await panelReady();
+      await page.getByRole("button", { name: "Monitoreo", exact: true }).click();
+      await expect(page.getByRole("link", { name: "Simulación en vivo" })).toBeVisible();
+    },
+    false,
+  );
+  await page.getByRole("button", { name: "Mostrar u ocultar navegación" }).click(); // expand back
+  await both(
+    page,
+    "menu-usuario",
+    async () => {
+      await panelReady();
+      await page.getByRole("button", { name: /^Menú de / }).click();
+      await expect(page.getByRole("menuitem", { name: "Cerrar sesión" })).toBeVisible();
+    },
+    false,
+  );
 
   // Lab: synthetic training set → 4 models → synthetic labeled set → split comparison.
   const train = await upload(page, syntheticCsv(60, 7), "entrenamiento", "Sintético · vista previa");
@@ -90,6 +127,29 @@ test("capturas de vista previa del diseño", async ({ page }) => {
     })
     .toBe("completado");
   await page.goto(`/laboratorio/comparacion/${j.id}`);
-  await expect(page.getByRole("heading", { name: "Cuántico" })).toBeVisible();
-  await both(page, "comparacion");
+  await both(page, "comparacion", () => expect(page.getByRole("heading", { name: "Cuántico" })).toBeVisible());
+
+  // Narrow (mobile) view with the sidebar as an open drawer.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/panel");
+  await both(
+    page,
+    "movil-cajon-abierto",
+    async () => {
+      await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
+      await expect(page.locator(".sidebar-drawer-open")).toBeVisible();
+    },
+    false,
+  );
+});
+
+test("captura de vista previa del inicio de sesión", async ({ page }) => {
+  for (const [suffix, theme] of THEMES) {
+    await page.goto("/login");
+    await page.evaluate((t) => window.localStorage.setItem("risqit-theme", t), theme);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Iniciar sesión" })).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `preview/inicio-sesion-${suffix}.png` });
+  }
 });

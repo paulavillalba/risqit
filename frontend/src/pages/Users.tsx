@@ -26,6 +26,7 @@ export function UsersPage() {
             <thead>
               <tr>
                 <th>Usuario</th>
+                <th>Nombre completo</th>
                 <th>Perfil</th>
                 <th>Estado</th>
                 <th>Alta</th>
@@ -40,6 +41,9 @@ export function UsersPage() {
                     {u.locked_until && new Date(u.locked_until) > new Date() && (
                       <div className="small error-text">bloqueado hasta {dateTime(u.locked_until)}</div>
                     )}
+                  </td>
+                  <td>
+                    <FullNameCell user={u} />
                   </td>
                   <td>
                     <select
@@ -108,16 +112,58 @@ export function UsersPage() {
   );
 }
 
+/** Inline edit of a user's optional full name (audited by the API). */
+function FullNameCell({ user }: { user: Schemas["UserOut"] }) {
+  const qc = useQueryClient();
+  const [value, setValue] = useState(user.full_name ?? "");
+  const save = useMutation({
+    mutationFn: () =>
+      call(api.PATCH("/api/users/{user_id}", { params: { path: { user_id: user.id } }, body: { full_name: value.trim() || null } })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["users"] }),
+  });
+  const changed = value.trim() !== (user.full_name ?? "");
+  return (
+    <form
+      className="inline-form"
+      style={{ margin: 0 }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <input
+        aria-label={`Nombre completo de ${user.username}`}
+        maxLength={100}
+        value={value}
+        placeholder="—"
+        onChange={(e) => setValue(e.target.value)}
+      />
+      {changed && (
+        <button type="submit" className="small-button" disabled={save.isPending}>
+          Guardar
+        </button>
+      )}
+      <ErrorBox error={save.error} />
+    </form>
+  );
+}
+
 function NewUser({ profiles }: { profiles: Schemas["ProfileOut"][] }) {
   const qc = useQueryClient();
+  const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [profileId, setProfileId] = useState("");
   const create = useMutation({
     mutationFn: () =>
-      call(api.POST("/api/users", { body: { username, password, profile_id: Number(profileId) } })),
+      call(
+        api.POST("/api/users", {
+          body: { username, password, profile_id: Number(profileId), full_name: fullName.trim() || null },
+        }),
+      ),
     onSuccess: () => {
       setUsername("");
+      setFullName("");
       setPassword("");
       qc.invalidateQueries({ queryKey: ["users"] });
     },
@@ -132,6 +178,9 @@ function NewUser({ profiles }: { profiles: Schemas["ProfileOut"][] }) {
       <form onSubmit={submit} className="filters">
         <Field label="Usuario" hint="3 a 50: minúsculas, números, punto, guion y guion bajo">
           <input value={username} pattern="[a-z0-9._\-]{3,50}" onChange={(e) => setUsername(e.target.value.toLowerCase())} required />
+        </Field>
+        <Field label="Nombre completo (opcional)">
+          <input maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} />
         </Field>
         <Field label="Contraseña" hint="Mínimo 12 caracteres, no común">
           <input type="password" autoComplete="new-password" minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} required />

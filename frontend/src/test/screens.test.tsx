@@ -5,6 +5,7 @@ import { ScoreCell } from "../components/results";
 import { AlertDetailPage } from "../pages/Alerts";
 import { ClassifyPage } from "../pages/Classify";
 import { DatasetsPage, NewDatasetPage } from "../pages/Datasets";
+import { AccountPage } from "../pages/Account";
 import { HistoryPage } from "../pages/History";
 import { Route, Routes } from "react-router";
 import { mockApi, renderWith, reply, synthMe } from "./helpers";
@@ -219,4 +220,37 @@ describe("el perfil Auditor no ve ningún control de modificación", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Detalle" }));
     expect(await screen.findByRole("button", { name: "Guardar veredicto" })).toBeTruthy();
   });
+});
+
+test("historial: las tarjetas usan los conteos exactos y «Solo desacuerdos» filtra en el servidor", async () => {
+  const calls = mockApi({
+    "GET /api/auth/me": synthMe("Analista"),
+    "GET /api/history": { items: [request], total: 1, page: 1, page_size: 20 },
+    "GET /api/history/summary": { total: 1248, known_label: 1102, disagreements: 74, pending_qsvc: 2 },
+  });
+  renderWith(<HistoryPage />);
+  expect(await screen.findByText("1.248")).toBeTruthy();
+  expect(screen.getByText("1.102")).toBeTruthy();
+  expect(screen.getByText("74")).toBeTruthy();
+  expect(screen.getByText("5,9 % del total")).toBeTruthy();
+  await userEvent.selectOptions(screen.getByLabelText("Mostrar"), "si");
+  await userEvent.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+  await waitFor(() =>
+    expect(calls.some((c) => c.path === "/api/history/summary" && c.query?.includes("disagreement=true"))).toBe(true),
+  );
+  expect(calls.some((c) => c.path === "/api/history" && c.query?.includes("disagreement=true"))).toBe(true);
+  expect(screen.getByRole("button", { name: "Quitar filtro Solo desacuerdos" })).toBeTruthy();
+});
+
+test("mi cuenta: guardar el nombre completo lo manda a la API y actualiza el usuario", async () => {
+  const me = { ...synthMe("Analista"), full_name: null };
+  const calls = mockApi({
+    "GET /api/auth/me": me,
+    "PATCH /api/auth/me": (_u: URL, init: { body: unknown }) => ({ body: { ...me, ...(init.body as object) } }),
+  });
+  renderWith(<AccountPage />);
+  await userEvent.type(await screen.findByLabelText("Nombre completo"), "Ana Sintética");
+  await userEvent.click(screen.getByRole("button", { name: "Guardar nombre" }));
+  expect(await screen.findByText("Guardado")).toBeTruthy();
+  expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ full_name: "Ana Sintética" });
 });

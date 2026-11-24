@@ -1,9 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { Bell, LogOut, Moon, Sun, UserRound } from "lucide-react";
+import { Bell, LogOut, Menu, Moon, Sun, UserRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { api, call } from "../api/client";
-import iconUrl from "../assets/brand/risqit-icono.svg";
 import { useAuth } from "../lib/auth";
 import { int } from "../lib/format";
 import { P, locate, visibleNav } from "../lib/nav";
@@ -64,19 +63,27 @@ export function Layout() {
         Saltar al contenido
       </a>
       <div className={`shell shell-${narrow ? "narrow" : collapsed}`}>
-        <Sidebar groups={groups} mode={mode} onNavigate={() => setDrawer(false)} />
+        <Sidebar
+          groups={groups}
+          mode={mode}
+          onNavigate={() => setDrawer(false)}
+          onToggle={() => (narrow ? setDrawer(false) : setCollapsed((c) => (c === "expanded" ? "rail" : "expanded")))}
+        />
         {narrow && drawer && <div className="scrim" aria-hidden="true" onClick={() => setDrawer(false)} />}
         <div className="main">
           <header className="topbar">
-            <button
-              type="button"
-              className="icon-toggle no-print"
-              aria-label="Mostrar u ocultar navegación"
-              aria-expanded={narrow ? drawer : collapsed === "expanded"}
-              onClick={() => (narrow ? setDrawer((d) => !d) : setCollapsed((c) => (c === "expanded" ? "rail" : "expanded")))}
-            >
-              <img src={iconUrl} alt="" />
-            </button>
+            {narrow && (
+              // On narrow screens the sidebar is a drawer: this opens it (its logo closes it).
+              <button
+                type="button"
+                className="icon-button no-print"
+                aria-label="Abrir menú de navegación"
+                aria-expanded={drawer}
+                onClick={() => setDrawer(true)}
+              >
+                <Menu size={22} aria-hidden="true" />
+              </button>
+            )}
             <div className="topbar-title">
               <h1>{title}</h1>
               {description && (
@@ -179,6 +186,8 @@ function ThemeToggle() {
 }
 
 function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length > 1) return (words[0][0] + words[words.length - 1][0]).toUpperCase();
   const parts = name.split(/[._\-\s]+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? parts[0]?.[1] ?? "")).toUpperCase();
 }
@@ -221,14 +230,14 @@ function UserMenu() {
         className="user-button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Menú de ${me.username}`}
+        aria-label={`Menú de ${me.full_name || me.username}`}
         onClick={() => setOpen((o) => !o)}
       >
         <span className="avatar" aria-hidden="true">
-          {initials(me.username)}
+          {initials(me.full_name || me.username)}
         </span>
         <span className="user-text">
-          <span className="user-name">{me.username}</span>
+          <span className="user-name">{me.full_name || me.username}</span>
           <span className="badge tone-violet">{me.profile.name}</span>
         </span>
       </button>

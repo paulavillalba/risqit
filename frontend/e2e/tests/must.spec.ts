@@ -140,6 +140,38 @@ test("auditor: solo lectura, sin controles de modificación", async ({ page }) =
   await expect(page.getByText("No tenés permiso para ver esta pantalla.")).toBeVisible();
 });
 
+test("el logo de la barra lateral la contrae al riel y la vuelve a expandir", async ({ page }) => {
+  await login(page, ANALYST);
+  const nav = sidebar(page);
+  const toggle = nav.getByRole("button", { name: "Mostrar u ocultar navegación" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".topbar img")).toHaveCount(0); // the brand is no longer in the top bar
+  await toggle.hover();
+  await expect(toggle.locator(".brand-tip")).toHaveText("Contraer menú");
+  await toggle.click();
+  await expect(page.locator(".sidebar-rail")).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(nav.getByRole("link", { name: "Panel" })).toBeHidden(); // icon rail
+  await expect(toggle.locator(".brand-tip")).toHaveText("Expandir menú");
+  await toggle.focus();
+  await page.keyboard.press("Enter"); // keyboard works too
+  await expect(page.locator(".sidebar-expanded")).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Panel" })).toBeVisible();
+});
+
+test("historial: el filtro «Solo desacuerdos» se aplica en el servidor", async ({ page }) => {
+  await login(page, ANALYST);
+  await navTo(page, "Historial");
+  await page.getByRole("combobox", { name: /^Mostrar/ }).selectOption("si");
+  const response = page.waitForResponse((r) => r.url().includes("/api/history/summary") && r.url().includes("disagreement=true"));
+  await page.getByRole("button", { name: "Aplicar filtros" }).click();
+  expect((await response).status()).toBe(200);
+  await expect(page.getByRole("button", { name: "Quitar filtro Solo desacuerdos" })).toBeVisible();
+  const rows = page.locator("tbody tr:not(.detail-row)");
+  const n = await rows.count();
+  for (let i = 0; i < n; i++) await expect(rows.nth(i)).toHaveClass(/disagree/);
+});
+
 test("cerrar sesión revoca la sesión", async ({ page }) => {
   await login(page, ANALYST);
   await logout(page);

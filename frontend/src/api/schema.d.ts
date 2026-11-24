@@ -81,7 +81,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update Me
+         * @description Cambia los datos propios (por ahora, el nombre completo). Queda auditado.
+         */
+        patch: operations["update_me_api_auth_me_patch"];
         trace?: never;
     };
     "/api/auth/password": {
@@ -143,7 +147,7 @@ export interface paths {
         head?: never;
         /**
          * Update User
-         * @description Activa/desactiva, cambia el perfil o restablece la contraseña de un usuario.
+         * @description Activa/desactiva, cambia el perfil o el nombre completo, o restablece la contraseña.
          */
         patch: operations["update_user_api_users__user_id__patch"];
         trace?: never;
@@ -573,9 +577,31 @@ export interface paths {
          * @description Historial de solicitudes, de la más reciente a la más vieja.
          *
          *     `model` y `label` filtran por resultado: solicitudes en las que ese modelo (o cualquiera,
-         *     si no se indica) predijo esa clase.
+         *     si no se indica) predijo esa clase. `disagreement=true` deja solo los desacuerdos entre
+         *     modelos (los que ya respondieron predijeron clases distintas); `false`, solo los acuerdos.
          */
         get: operations["history_api_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/history/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * History Summary
+         * @description Conteos exactos para los mismos filtros del historial: total, con etiqueta real conocida
+         *     (flujos de prueba o simulación, o con veredicto), desacuerdos y QSVC pendientes.
+         */
+        get: operations["history_summary_api_history_summary_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1757,6 +1783,20 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
+        /**
+         * HistorySummary
+         * @description Exact counts for the same filters as the listing (summary tiles).
+         */
+        HistorySummary: {
+            /** Total */
+            total: number;
+            /** Known Label */
+            known_label: number;
+            /** Disagreements */
+            disagreements: number;
+            /** Pending Qsvc */
+            pending_qsvc: number;
+        };
         /** Importance */
         Importance: {
             /** Version */
@@ -1897,9 +1937,19 @@ export interface components {
             id: number;
             /** Username */
             username: string;
+            /** Full Name */
+            full_name: string | null;
             profile: components["schemas"]["ProfileRef"];
             /** Permissions */
             permissions: string[];
+        };
+        /** MeUpdate */
+        MeUpdate: {
+            /**
+             * Full Name
+             * @description Nombre completo; null o vacío lo borra.
+             */
+            full_name?: string | null;
         };
         /** MetricDetail */
         MetricDetail: {
@@ -2459,6 +2509,8 @@ export interface components {
             password: string;
             /** Profile Id */
             profile_id: number;
+            /** Full Name */
+            full_name?: string | null;
         };
         /** UserOut */
         UserOut: {
@@ -2466,6 +2518,8 @@ export interface components {
             id: number;
             /** Username */
             username: string;
+            /** Full Name */
+            full_name: string | null;
             /** Active */
             active: boolean;
             profile: components["schemas"]["UserProfile"];
@@ -2501,6 +2555,11 @@ export interface components {
             profile_id?: number | null;
             /** Password */
             password?: string | null;
+            /**
+             * Full Name
+             * @description Nombre completo: null o vacío lo borra; si se omite, no cambia.
+             */
+            full_name?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -2709,6 +2768,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    update_me_api_auth_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -4196,6 +4306,7 @@ export interface operations {
                 model?: components["schemas"]["ModelType"] | null;
                 origin?: components["schemas"]["FlowOrigin"] | null;
                 label?: components["schemas"]["TrafficClass"] | null;
+                disagreement?: boolean | null;
                 page?: number;
                 page_size?: number;
             };
@@ -4243,6 +4354,60 @@ export interface operations {
             };
         };
     };
+    history_summary_api_history_summary_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                model?: components["schemas"]["ModelType"] | null;
+                origin?: components["schemas"]["FlowOrigin"] | null;
+                label?: components["schemas"]["TrafficClass"] | null;
+                disagreement?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistorySummary"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     export_history_api_history_export_csv_get: {
         parameters: {
             query?: {
@@ -4251,6 +4416,7 @@ export interface operations {
                 model?: components["schemas"]["ModelType"] | null;
                 origin?: components["schemas"]["FlowOrigin"] | null;
                 label?: components["schemas"]["TrafficClass"] | null;
+                disagreement?: boolean | null;
             };
             header?: never;
             path?: never;
