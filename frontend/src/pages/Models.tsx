@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, call, type Schemas } from "../api/client";
+import { ModelParams } from "../components/ModelParams";
 import { ErrorBox, Field, Notice, PageHeader, QueryState } from "../components/ui";
 import { dateTime, int, pct, TASK_LABEL } from "../lib/format";
 
@@ -8,6 +9,7 @@ export function ModelsPage() {
   const qc = useQueryClient();
   const [task, setTask] = useState<Schemas["Task"]>("binaria");
   const [type, setType] = useState<string>("");
+  const [params, setParams] = useState<string | null>(null);
   const models = useQuery({
     queryKey: ["models", task, type],
     queryFn: () =>
@@ -59,6 +61,7 @@ export function ModelsPage() {
                 <th>Versión</th>
                 <th>Condición</th>
                 <th>Cargado</th>
+                <th />
               </tr>
             </thead>
             <tbody>
@@ -69,11 +72,24 @@ export function ModelsPage() {
                   <td className="small">{a.version ?? "—"}</td>
                   <td>{a.size ? `n = ${int(a.size)} · ${pct(a.attack_proportion, 0)}` : "—"}</td>
                   <td>{a.loaded ? "sí" : `no${a.unavailable_reason ? ` (${a.unavailable_reason})` : ""}`}</td>
+                  <td>
+                    {a.version && (
+                      <button type="button" className="link" onClick={() => setParams(params === a.version ? null : a.version!)}>
+                        {params === a.version ? "Ocultar parámetros" : "Parámetros"}
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </QueryState>
+        {params && (
+          <>
+            <h3>Parámetros de entrenamiento de {params}</h3>
+            <ModelParams version={params} />
+          </>
+        )}
       </section>
       <div className="filters">
         <Field label="Tarea">

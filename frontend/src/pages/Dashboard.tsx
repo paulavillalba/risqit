@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 import { api, call, type Schemas } from "../api/client";
+import { ModelParams } from "../components/ModelParams";
 import { ConfusionMatrix } from "../components/results";
 import { Field, PageHeader, PrintButton, QueryState } from "../components/ui";
 import { MODEL_COLOR } from "../lib/colors";
@@ -208,6 +209,8 @@ function ModelDetail({ version }: { version: string }) {
             </div>
           </div>
           {detail.data.recall_by_family && <RecallByFamily data={detail.data.recall_by_family} />}
+          <h3>Parámetros de entrenamiento (manifiesto)</h3>
+          <ModelParams version={version} />
           {detail.data.pr_curve && (
             <PrCurve curve={detail.data.pr_curve} color={MODEL_COLOR[detail.data.model.model_type]} label={detail.data.model.score_label} />
           )}

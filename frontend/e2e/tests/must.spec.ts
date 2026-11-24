@@ -27,6 +27,8 @@ test("panel: tabla de modelos, matriz de confusión y métricas por clase", asyn
   }
   await expect(page.getByRole("table", { name: "Matriz de confusión" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Métricas por clase" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Parámetros de entrenamiento (manifiesto)" })).toBeVisible();
+  await expect(page.getByText("Hiperparámetros elegidos")).toBeVisible();
   await page.getByLabel("Tarea").selectOption("multiclase");
   await expect(page.getByRole("heading", { name: /Multiclase/ })).toBeVisible();
 });
