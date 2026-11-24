@@ -97,3 +97,18 @@
 Las pruebas de contraste del inicio de sesión se repitieron 3 veces en cada navegador (37/37) por
 la carrera de redirecciones que se arregló en esta ronda. `make preview` regeneró
 `docs/design-preview/` (36 capturas).
+
+## Ajustes de la matriz de confusión (24/11, después de la ronda)
+
+- Porcentajes siempre con un decimal y cada fila suma exactamente 100,0 % (redondeo por mayor resto).
+- Colores con tono propio y piso visible en los dos temas: verde para los aciertos y rojo para los
+  errores (más intenso cuanto mayor; los errores crecen con √(3 × proporción) para distinguir 1 % de
+  10 %), borde del mismo tono y texto elegido por contraste (≥ 4,5:1, probado en todos los tonos).
+  **Decisión:** las celdas con 0 flujos son neutras («Sin flujos» en la leyenda, solo si hay alguna),
+  para que la 7×7 no se vea como una pared de errores. El mapa de calor arranca más claro en el tema
+  oscuro y tiene borde.
+- La oración usa el nombre completo del modelo («Random Forest», «XGBoost», «QSVC (simulado)»).
+- Leyenda: «Cada celda: porcentaje sobre el total de flujos de esa clase real, y cantidad de flujos».
+- Los títulos de los ejes van dentro de la tabla, pegados a los rótulos; la matriz queda centrada.
+- Suite: Vitest 48 ✓, Playwright 115 ✓ (6 omitidas) en los tres navegadores, lint limpio; capturas
+  regeneradas.

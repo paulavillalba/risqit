@@ -668,20 +668,22 @@ details summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; mar
 .setting-value { font: 600 1rem var(--font-title); font-variant-numeric: tabular-nums; }
 
 /* --- confusion matrix (Panel) ------------------------------------------------------------ */
-.cm { display: grid; grid-template-columns: auto auto 1fr; grid-template-rows: auto auto 1fr; gap: 0; width: 100%; }
-.cm-axis-x { grid-column: 3; grid-row: 1; text-align: center; font: 600 0.82rem var(--font-ui); color: var(--ink-2); padding-bottom: 6px; }
-.cm-axis-y {
-  grid-column: 1; grid-row: 3; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center;
-  font: 600 0.82rem var(--font-ui); color: var(--ink-2); padding-left: 6px;
-}
-.cm-table { grid-column: 2 / 4; grid-row: 2 / 4; width: 100%; border-collapse: separate; border-spacing: 4px; table-layout: fixed; }
-.cm-table th { font: 500 0.82rem var(--font-ui); color: var(--ink-2); text-transform: none; letter-spacing: 0; background: none; padding: 4px; border: 0; }
+.cm { width: 100%; }
+.cm-table { width: 100%; margin: 0 auto; border-collapse: separate; border-spacing: 4px; }
+.cm-binary { max-width: 640px; }
+.cm-table th { font: 500 0.82rem var(--font-ui); color: var(--ink-2); text-transform: none; letter-spacing: 0; background: none; padding: 2px 4px; border: 0; }
 .cm-table thead th { text-align: center; vertical-align: bottom; }
-.cm-table th[scope="row"] { text-align: right; }
-.cm-table th.cm-corner { width: 96px; }
-.cm-multi th { font-size: 0.76rem; overflow-wrap: anywhere; }
-.cm-table td { border-radius: 8px; text-align: center; vertical-align: middle; padding: 10px 6px; height: 84px; border: 1px solid var(--border); position: relative; }
+.cm-table th[scope="row"] { text-align: right; white-space: nowrap; padding: 0 4px 0 0; width: 1%; }
+.cm-table .cm-blank { width: 1%; padding: 0; border: 0; background: none; height: auto; }
+.cm-table .cm-corner { width: 1%; padding: 0; }
+.cm-table td.cm-axis-x { text-align: center; font: 600 0.82rem var(--font-ui); color: var(--ink-2); padding: 0 0 2px; border: 0; background: none; height: auto; }
+.cm-table td.cm-axis-y { width: 1%; padding: 0 2px 0 0; border: 0; background: none; height: auto; vertical-align: middle; }
+.cm-axis-y span { display: block; writing-mode: vertical-rl; transform: rotate(180deg); font: 600 0.82rem var(--font-ui); color: var(--ink-2); white-space: nowrap; margin: 0 auto; }
+.cm-multi th { font-size: 0.76rem; }
+.cm-multi thead th { overflow-wrap: anywhere; }
+.cm-table td { border-radius: 8px; text-align: center; vertical-align: middle; padding: 10px 6px; height: 84px; border: 1.5px solid var(--border); position: relative; }
 .cm-binary td { height: 120px; }
+.cm-table td.cm-zero { background: var(--surface-2); color: var(--ink-2); border-color: var(--border-strong); }
 .cm-multi td { height: 60px; padding: 6px 3px; }
 .cm-pct { display: block; font: 700 1.15rem/1.15 var(--font-title); font-variant-numeric: tabular-nums; }
 .cm-multi .cm-pct { font-size: 0.95rem; }
@@ -691,7 +693,8 @@ details summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; mar
 .cm-summary { margin: 14px 0 0; font-size: 0.95rem; color: var(--ink); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 14px; }
 .cm-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
 .cm-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.cm-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.cm-legend .cm-legend-zero { background: var(--surface-2); border-color: var(--border-strong); }
+.cm-legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; border: 1.5px solid transparent; }
 
 /* --- classify: attributes and result drawer ----------------------------------------------- */
 .attr-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 20px; }

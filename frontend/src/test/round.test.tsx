@@ -4,7 +4,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { ExportMenu } from "../components/overlays";
-import { ConfusionMatrix, confusionSummary } from "../components/results";
+import { ConfusionMatrix, confusionSummary, rowTenths } from "../components/results";
 import { Notice, PageHeader } from "../components/ui";
 import { LoginPage, RecoverPage, ResetPage } from "../pages/Login";
 import { SettingsPage } from "../pages/Settings";
@@ -125,17 +125,32 @@ test("usuarios: desactivar pide confirmación", async () => {
 test("matriz de confusión binaria: porcentaje y cantidad, nombre de cada celda y resumen en una oración", async () => {
   mockApi({ "GET /api/auth/me": synthMe("Analista") });
   const data = { labels: ["Benigno", "Ataque"], matrix: [[8117, 42], [202, 1639]] };
-  renderWith(<ConfusionMatrix data={data} model="el QSVC" />);
+  renderWith(<ConfusionMatrix data={data} model="QSVC (simulado)" />);
   const table = await screen.findByRole("table");
   for (const name of ["Verdaderos negativos", "Falsos positivos", "Falsos negativos", "Verdaderos positivos"]) {
     expect(within(table).getByText(name)).toBeTruthy();
   }
   expect(within(table).getByText("8.117 flujos")).toBeTruthy();
+  // One decimal everywhere; each row adds up to 100,0 %.
+  expect(within(table).getAllByText(/^\d+,\d %$/)).toHaveLength(4);
+  for (const v of ["99,5 %", "0,5 %", "11,0 %", "89,0 %"]) expect(within(table).getByText(v)).toBeTruthy();
+  expect(
+    screen.getByText("Cada celda: porcentaje sobre el total de flujos de esa clase real, y cantidad de flujos"),
+  ).toBeTruthy();
   expect(screen.getByText("Clase real")).toBeTruthy();
   expect(screen.getByText("Clase asignada")).toBeTruthy();
   expect(
-    screen.getByText("De 1.841 ataques, el QSVC detectó 1.639 y dejó pasar 202; marcó como ataque 42 de 8.159 flujos benignos."),
+    screen.getByText("De 1.841 ataques, QSVC (simulado) detectó 1.639 y dejó pasar 202; marcó como ataque 42 de 8.159 flujos benignos."),
   ).toBeTruthy();
+});
+
+test("porcentajes por fila: un decimal y suma exacta de 100,0 % (mayor resto)", () => {
+  expect(rowTenths([1, 1, 1])).toEqual([334, 333, 333]);
+  expect(rowTenths([8117, 42])).toEqual([995, 5]);
+  expect(rowTenths([0, 0])).toEqual([0, 0]);
+  // Synthetic rows: every one adds up to exactly 1000 tenths.
+  for (const row of [[7, 3, 1, 0, 2, 9, 5], [1, 2, 3], [9999, 1], [123, 456, 789, 1011]])
+    expect(rowTenths(row).reduce((a, b) => a + b, 0)).toBe(1000);
 });
 
 test("matriz de confusión multiclase: resumen con aciertos, ataques que pasan y la confusión más frecuente", () => {

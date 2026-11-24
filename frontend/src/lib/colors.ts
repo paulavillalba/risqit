@@ -5,6 +5,13 @@ import { MODEL_COLORS } from "./theme";
 export const MODEL_COLOR = MODEL_COLORS.light;
 export const MODEL_ORDER = ["rf", "xgb", "qsvc", "svm"] as const;
 export const MODEL_SHORT: Record<string, string> = { rf: "RF", xgb: "XGBoost", qsvc: "QSVC", svm: "SVM" };
+/** Full names for sentences (the switches use the short ones). */
+export const MODEL_FULL: Record<string, string> = {
+  rf: "Random Forest",
+  xgb: "XGBoost",
+  qsvc: "QSVC (simulado)",
+  svm: "SVM clásico (control)",
+};
 
 /** sRGB relative luminance (WCAG 2) of "#rrggbb". */
 export function luminance(hex: string): number {
@@ -55,4 +62,31 @@ export function accessibleShade(shade: (t: number) => string, t: number): { back
   }
   const bg = shade(t);
   return { background: bg, color: readableOn(bg) };
+}
+
+// --- cell scales (confusion matrix and heatmap) ------------------------------------------------
+// Saturated hues with a visible floor: on the dark theme the lightest value is already clearly
+// red / green / violet against the navy surface (mixing with the surface gave a maroon almost
+// identical to it). t = 0 is the weakest value, t = 1 the strongest.
+
+const HUE = { good: 158, bad: 350 } as const;
+export type CellKind = keyof typeof HUE;
+
+export function matrixShade(kind: CellKind, dark: boolean): (t: number) => string {
+  const h = HUE[kind];
+  return (t) => (dark ? hslToHex(h, 72, 30 + t * 32) : hslToHex(h, 75, 93 - t * 50));
+}
+
+/** Border of a matrix cell: the hue itself, visible on both themes. */
+export function matrixBorder(kind: CellKind, dark: boolean): string {
+  return hslToHex(HUE[kind], 80, dark ? 60 : 33);
+}
+
+/** Heatmap (F1 macro): single violet hue; on the dark theme it starts clearly above the surface. */
+export function heatShade(dark: boolean): (t: number) => string {
+  return (t) => (dark ? hslToHex(258, 70, 30 + t * 42) : hslToHex(258, 75, 95 - t * 57));
+}
+
+export function heatBorder(dark: boolean): string {
+  return hslToHex(258, 70, dark ? 62 : 55);
 }

@@ -28,7 +28,7 @@ import {
   QueryState,
   Segmented,
 } from "../components/ui";
-import { MODEL_SHORT } from "../lib/colors";
+import { MODEL_FULL, MODEL_SHORT } from "../lib/colors";
 import { dateTime, int, meanSd, num, pct, seconds, TASK_LABEL } from "../lib/format";
 import { useTheme } from "../lib/theme";
 
@@ -146,7 +146,7 @@ export function DashboardPage() {
                   {detailOf(selectedRow?.model.model_type ?? "rf") ? (
                     <ConfusionMatrix
                       data={detailOf(selectedRow!.model.model_type)!.confusion_matrix}
-                      model={`el ${MODEL_SHORT[selectedRow!.model.model_type]}`}
+                      model={MODEL_FULL[selectedRow!.model.model_type]}
                       title={`Matriz de confusión de ${selectedRow!.model.display_name}`}
                     />
                   ) : (
