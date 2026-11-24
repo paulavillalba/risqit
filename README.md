@@ -41,10 +41,18 @@ make up                   # construye y levanta todo: https://localhost
 make create-admin         # primer usuario, con el perfil Administrador (pide la contraseña)
 ```
 
-`make up` equivale a `docker compose up -d --build`. Servicios: `db` (PostgreSQL 16), `migrate`
-(Alembic, corre y termina), `api` (FastAPI), `worker` (cola del QSVC, caché del kernel y purga
-diaria), `trainer` (entrenamientos del laboratorio) y `web` (nginx + la interfaz). Solo `web`
-publica puertos (443, y 80 que redirige a 443).
+`make up` copia el conjunto de prueba común (`make testset`: solo `test.parquet` y `schema.json`
+de `data/processed/` a `data/testset/`) y después hace `docker compose up -d --build`. Servicios:
+`db` (PostgreSQL 16), `migrate` (Alembic, corre y termina), `api` (FastAPI), `worker` (cola del
+QSVC, caché del kernel y purga diaria), `trainer` (entrenamientos del laboratorio), `mailpit`
+(correo local de prueba) y `web` (nginx + la interfaz). Solo `web` publica puertos (443, y 80 que
+redirige a 443).
+
+El conjunto de prueba se monta **de solo lectura** en `api` (nunca el pool de entrenamiento) y se
+verifica contra las huellas de los manifiestos de los modelos activos antes de mostrar un valor:
+así la pantalla Clasificar muestra los 68 atributos de cada flujo de prueba y la exportación de la
+retroalimentación los incluye. Si falta, la aplicación funciona igual y avisa que los atributos no
+están disponibles.
 
 Para generar secretos: `openssl rand -hex 32`. `PUBLIC_ORIGIN` tiene que ser la dirección con la
 que se abre la aplicación (por defecto `https://localhost`); el servicio rechaza los pedidos que
@@ -66,6 +74,59 @@ Los permisos se agrupan en perfiles editables desde **Administración → Perfil
 
 Siempre tiene que quedar al menos un usuario activo que pueda gestionar perfiles (lo controlan el
 servicio y la base de datos).
+
+### Correo (recuperación de contraseña)
+
+«¿Olvidaste tu contraseña?» manda un correo con **un enlace y un código de 6 dígitos** (vencen en
+30 minutos, sirven una vez). El enlace solo abre en la computadora donde corre RisQit
+(`https://localhost`); el código se puede leer en el teléfono y escribir en la pantalla
+«Restablecer contraseña». Para eso cada usuario necesita un correo cargado (Usuarios → Editar, o
+Mi cuenta).
+
+`MAIL_MODE` en `.env` elige cómo se envía:
+
+- **`mailpit`** (por defecto, sin internet): los correos quedan en el Mailpit local, que se lee en
+  `https://localhost/mailpit/` con el usuario y la contraseña de `MAILPIT_UI_AUTH`
+  (`usuario:clave`). Sirve para probar y como respaldo si no hay red.
+- **`smtp`**: correo real. Con una cuenta de Gmail:
+
+1. Entrá a <https://myaccount.google.com> con la cuenta que va a enviar los correos.
+2. **Seguridad → Verificación en dos pasos**: activala (Google no da contraseñas de aplicación sin
+   ella).
+3. Abrí <https://myaccount.google.com/apppasswords> (o buscá «Contraseñas de aplicaciones» en la
+   cuenta). Escribí un nombre, por ejemplo `RisQit`, y tocá **Crear**.
+4. Google muestra una contraseña de **16 letras** (en grupos de 4). Copiala: no se vuelve a ver.
+   No es la contraseña de la cuenta.
+5. En el archivo `.env` (nunca en el repositorio), completá:
+
+   ```ini
+   MAIL_MODE=smtp
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_STARTTLS=true
+   SMTP_USER=tu.cuenta@gmail.com
+   SMTP_PASSWORD=abcd efgh ijkl mnop   # la contraseña de aplicación (con o sin espacios)
+   MAIL_FROM=tu.cuenta@gmail.com       # con Gmail, la misma cuenta
+   MAIL_FROM_NAME=RisQit
+   MAILPIT_UI_AUTH=risqit:una-clave-larga
+   ```
+
+6. `make up` (reinicia la API con la configuración nueva).
+7. Cargá tu correo en **Mi cuenta** y tocá **Administración → Configuración → Probar envío de
+   correo**. Si falla, la pantalla dice por qué en castellano (por ejemplo, «rechazó el usuario o
+   la contraseña»: revisá la contraseña de aplicación).
+
+El envío ocurre fuera del pedido, con hasta 3 intentos, así que un servidor lento nunca traba la
+pantalla. Cada envío y cada falla quedan en Auditoría. Para volver al modo local, `MAIL_MODE=mailpit`
+y `make up`.
+
+### Exportaciones
+
+Historial, Alertas, Retroalimentación, el resumen del Panel y la comparación del laboratorio se
+exportan desde el menú **Exportar**: **CSV** para Excel en castellano (UTF-8 con BOM, separador
+`;`, coma decimal, fechas `dd/mm/aaaa` y etiquetas en lugar de códigos) o **PDF** generado en el
+servidor (logo, filtros, quién y cuándo, encabezado repetido en cada página y «Página X de Y»).
+Cada exportación queda auditada.
 
 ## 3. Registrar modelos
 
@@ -176,7 +237,10 @@ Argon2id; contraseñas de 12 caracteres o más contrastadas con una lista local 
 comunes, sin reglas de composición; 5 fallos seguidos bloquean 15 minutos con un mensaje genérico.
 Sesión del lado del servidor (en la base solo el hash del token), cookie `HttpOnly; Secure;
 SameSite=Strict` firmada, vencimiento a los 30 minutos de inactividad, cierre de sesión que la
-revoca. Verificación de `Origin` en los métodos que modifican. nginx agrega CSP estricta, HSTS,
+revoca. Verificación de `Origin` en los métodos que modifican. Recuperación de contraseña: respuesta
+siempre igual (no revela si la cuenta existe), en la base solo el hash del enlace y un HMAC del
+código, 5 intentos de código, límite de 3 pedidos por cuenta y 10 por dirección IP cada 15 minutos,
+y al restablecer se cierran todas las sesiones. nginx agrega CSP estricta, HSTS,
 `nosniff`, `X-Frame-Options`/`frame-ancestors`, `Referrer-Policy` y `Permissions-Policy`.
 
 ## 10. Limitaciones conocidas

@@ -1,6 +1,6 @@
 # Esquema de la base de datos (incrementos 4–6 y ampliación 6B)
 
-**Fecha:** 23/11/2026 · **Estado:** contrato 2.3.0 (secciones 17 y 18, migraciones `0003` y `0004`). Partes 1–7 **aprobadas el 23/11/2026** e implementadas (incrementos 4–6). **La parte II (ampliación 6B) fue aprobada el 23/11** con las respuestas de la sección 16; se implementa en el incremento 6B. Partes 1–7: aprobadas con tres cambios (tabla `flujo` → `solicitud`, columnas de fecha con prefijo `fecha`, sección de excepciones a la 1FN) y las respuestas de la sección 7. Se implementa en el incremento 4.
+**Fecha:** 23/11/2026 · **Estado:** contrato 2.4.0 (secciones 17 a 19, migraciones `0003` a `0005`). Partes 1–7 **aprobadas el 23/11/2026** e implementadas (incrementos 4–6). **La parte II (ampliación 6B) fue aprobada el 23/11** con las respuestas de la sección 16; se implementa en el incremento 6B. Partes 1–7: aprobadas con tres cambios (tabla `flujo` → `solicitud`, columnas de fecha con prefijo `fecha`, sección de excepciones a la 1FN) y las respuestas de la sección 7. Se implementa en el incremento 4.
 
 PostgreSQL 16 · SQLAlchemy 2 · Alembic. Reemplaza la lista de 10 tablas de la especificación (`usuarios`, `sesiones`, `auditoria`, `versiones_modelo`, `modelo_activo`, `metricas`, `predicciones_prueba`, `lotes`, `clasificaciones`, `resultados_clasificacion`) por **11 tablas**: las del punto de partida del 23/11, sin agregar ninguna. Dónde quedó cada tabla vieja: sección 6.
 
@@ -125,6 +125,11 @@ Notación: **PK** clave primaria · **FK** clave foránea · **NN** `NOT NULL` �
 | `intentosFallidosUsuario` | smallint | ✓ | `0`; `ck`: ≥ 0 |
 | `fechaFinBloqueoUsuario` | timestamptz |  | `NULL` = sin bloqueo |
 | `fechaAltaUsuario` | timestamptz | ✓ | `now()` |
+| `correoUsuario` | text |  | Opcional (contrato 2.4.0, `0005`); guardado en minúsculas; **UQ**; `ck`: 3–254 caracteres, forma `nombre@dominio.ext` |
+| `hashTokenRecuperacionUsuario` | char(64) |  | SHA-256 del enlace de recuperación; **UQ**; `ck`: hex de 64 |
+| `hashCodigoRecuperacionUsuario` | char(64) |  | HMAC-SHA256 del código de 6 dígitos (clave `SESSION_SECRET`) |
+| `fechaVencimientoRecuperacionUsuario` | timestamptz |  | Vencimiento (emisión + 30 min) |
+| `intentosRecuperacionUsuario` | smallint | ✓ | `0`; `ck`: 0–5 |
 
 - Índice `ix_usuario_idPerfil`.
 - **Un perfil por usuario.** Contador de fallos y bloqueo como columnas (no hay tabla de intentos): el 5.º fallo consecutivo pone `fechaFinBloqueoUsuario = now() + 15 min` y el contador en 0; un inicio correcto lo vuelve a 0.
@@ -885,3 +890,33 @@ Cambios aditivos: no se quita ni se renombra nada del contrato anterior.
 
 Resultado: 63 operaciones (eran 61).
 
+
+## 19. Cambios del contrato 2.4.0 (24/11): correo y recuperación de contraseña
+
+Migración `0005`. Cambios aditivos: no se quita ni se renombra nada.
+
+1. **Correo del usuario** (`usuario.correoUsuario`): opcional, se guarda recortado y en
+   minúsculas, así que la restricción única `uq_usuario_correoUsuario` no distingue mayúsculas.
+   `ck_usuario_correo`: 3–254 caracteres y la forma `nombre@dominio.ext`. Lo edita un administrador
+   (Usuarios) o el propio usuario (Mi cuenta); cada cambio queda en `modificacion_usuario`.
+2. **Recuperación de contraseña, como columnas de `usuario` y sin tabla nueva.** Un usuario tiene
+   como máximo una recuperación vigente (un pedido nuevo reemplaza la anterior), así que los cuatro
+   datos dependen solo de `idUsuario` y la 3FN no cambia: `hashTokenRecuperacionUsuario` (SHA-256
+   del enlace, único porque se busca por él), `hashCodigoRecuperacionUsuario` (HMAC-SHA256 del
+   código con `SESSION_SECRET`: con la base sola no se pueden probar los 10⁶ códigos),
+   `fechaVencimientoRecuperacionUsuario` e `intentosRecuperacionUsuario` (0–5; al quinto código
+   incorrecto se borra la recuperación). `ck_usuario_recuperacion` exige que los tres primeros estén
+   todos presentes o todos ausentes. Un restablecimiento correcto los borra, desbloquea la cuenta y
+   revoca todas las sesiones. **Nunca se guardan el enlace ni el código en claro**: solo viajan en el
+   correo, que se arma en memoria.
+3. **Límites calculados, no guardados:** 3 pedidos por cuenta y 10 por dirección IP cada 15 minutos
+   se cuentan en `registroEvento` (tipo `solicitud_recuperacion`, con `idUsuario` e
+   `ipRegistroEvento`, ya indexados por tipo y fecha). Guardar contadores sería un dato derivado.
+4. **Envío de correos sin tabla de cola:** el correo se envía en un hilo de fondo de la API, con
+   3 intentos. Una tabla de cola obligaría a guardar el código en claro hasta enviarlo, que es
+   justo lo que se evita. Si la API se reinicia en medio de un envío, el usuario pide otro.
+5. **`enumTipoEvento`** suma `solicitud_recuperacion`, `restablecimiento_contrasena`, `envio_correo`
+   y `fallo_envio_correo` (en bloque autocommit, como `0002`). El `downgrade` reconstruye el tipo y
+   se niega si el registro ya usa los valores nuevos.
+
+Resultado: 20 tablas (sin cambios), 78 operaciones en el contrato (eran 63).

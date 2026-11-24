@@ -13,3 +13,10 @@ claro (`-claro`) y en el oscuro (`-oscuro`), sobre una copia descartable de la a
   lateral como cajón). `inicio-sesion` es la pantalla de ingreso, navy en los dos temas.
 - **Comparación:** un conjunto **sintético** (`synthetic: true`, 120 filas aleatorias para
   entrenar y 80 para clasificar). Sus métricas no son resultados del experimento.
+
+**Ronda del 24/11 (contrato 2.4.0):** `recuperar` y `restablecer` (pantallas públicas de
+recuperación, con datos sintéticos escritos en los campos), `matriz-confusion-binaria` y
+`matriz-confusion-multiclase` (solo la tarjeta del Panel, métricas reales del experimento),
+`clasificar-panel` (panel lateral con el resultado de los tres modelos y los atributos de un flujo
+de prueba), `usuarios` y `usuarios-panel` (tabla de solo lectura y panel «Nuevo usuario») y
+`configuracion` (tarjeta de correo y parámetros).

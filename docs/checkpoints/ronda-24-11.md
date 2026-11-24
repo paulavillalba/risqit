@@ -1,0 +1,99 @@
+# Punto de control — ronda del 24/11 antes de las capturas de la tesis (contrato 2.4.0)
+
+**Fecha:** 24/11/2026 · **Estado:** terminada y publicada. Contrato **2.4.0** (78 operaciones, eran
+63; solo agregados), migración **`0005`** (`db-schema.md`, sección 19).
+
+## Qué quedó
+
+1. **Contraste de los avisos.** El aviso «Tu sesión venció» del inicio de sesión tomaba los colores
+   del tema claro dentro de la tarjeta oscura (fondo crema con texto casi blanco). Ahora cada tono
+   (información, éxito, advertencia, error) tiene fondo, borde y texto propios en cada tema, con
+   texto de 7:1 o más; las pantallas públicas usan siempre los tokens del tema oscuro. axe-core
+   (reglas WCAG 2.0/2.1 A y AA) corre en Playwright sobre el inicio de sesión con el aviso y con un
+   error, la recuperación con error, Mi cuenta con error, el registro manual con errores, Usuarios,
+   Configuración y el Panel, en los dos temas y en los tres navegadores.
+2. **Recuperación de contraseña por correo.** Correo del usuario (único, sin distinguir
+   mayúsculas), «¿Olvidaste tu contraseña?» con respuesta siempre igual, correo en castellano (HTML
+   + texto, con el logo incrustado) con **enlace y código de 6 dígitos**, 30 minutos, un solo uso,
+   5 intentos de código, solo hashes en la base, límites por cuenta (3) y por IP (10) cada 15
+   minutos calculados desde la auditoría, sesiones revocadas al restablecer. Envío fuera del pedido
+   con 3 intentos; SMTP real (Gmail con contraseña de aplicación) o Mailpit según `MAIL_MODE`.
+   «Probar envío de correo» en Configuración y «Enviar correo de recuperación» en Usuarios.
+3. **Barra lateral:** sin el lema bajo el logo.
+4. **Matriz de confusión:** ejes «Clase real» y «Clase asignada», cada celda con el porcentaje de su
+   fila y la cantidad, nombres de las cuatro celdas en la binaria, una oración que la resume y
+   celdas que llenan la tarjeta (en la multiclase, la matriz ocupa el ancho completo).
+5. **Clasificar:** el clic sí funcionaba (la API respondía 201), pero el resultado aparecía debajo
+   de la tabla de 10 flujos, fuera de la vista. Ahora abre un panel lateral con los tres modelos (el
+   QSVC «procesando…» hasta que responde), la etiqueta real y los 68 atributos agrupados.
+   «Modificar y reclasificar» copia los atributos al formulario del registro manual, que ahora es un
+   formulario por atributo (agrupado y validado), con la fila CSV como alternativa. El conjunto de
+   prueba común (solo `test.parquet` y `schema.json`) se monta de solo lectura en `api` y se
+   verifica contra las huellas de los manifiestos de los modelos activos.
+6. **Usuarios** (y el mismo patrón en Perfiles, Configuración y Modelos): tabla de solo lectura,
+   acciones en el menú ⋯, formularios en un panel lateral y confirmación para desactivar o activar.
+7. **Exportaciones:** CSV para Excel en castellano y PDF generado en el servidor (reportlab 5.1.0)
+   para historial, alertas, retroalimentación (ahora con los atributos de los flujos de prueba y
+   simulados), la comparación del laboratorio y el resumen del Panel, desde un menú «Exportar».
+   Todas auditadas.
+8. **Revisión de la interfaz por perfil:** ver la lista de abajo.
+9. **Tema oscuro:** la barra lateral y la barra superior son un panel más claro (#0D1330) con borde
+   navy 800 y sombra; en el riel, el ícono es el botón y el chevrón aparece en su lugar al pasar el
+   cursor, alineado con la barra superior.
+10. **Título de la pestaña:** «RisQit · <pantalla>» en cada ruta, también en el inicio de sesión, la
+    recuperación y la página inexistente.
+
+## Encontrado y arreglado en la revisión
+
+- El aviso «Tu sesión venció» se perdía: cuando varios pedidos respondían 401 a la vez, una segunda
+  redirección (la de la guarda de rutas) borraba el estado. Ahora la marca vive fuera de la
+  navegación y solo cuenta si había una sesión (antes también aparecía al entrar por primera vez).
+- Celdas de la matriz y del mapa de calor por debajo de 4,5:1 en tonos medios (en el tema oscuro, la
+  matriz elegía entre dos colores de texto claros). Ahora el texto se elige por contraste real y los
+  tonos que no llegan se corren al más cercano que sí; una prueba recorre todos los tonos.
+- El botón del menú de usuario tenía un nombre accesible distinto del texto visible (WCAG 2.5.3).
+- Las ayudas de los campos se leían como parte del nombre del campo; ahora se asocian con
+  `aria-describedby`.
+- Una región con desplazamiento del Panel no era accesible con el teclado (se quitó el
+  desplazamiento innecesario).
+- Historial tenía dos botones de exportación que hacían saltar de línea la barra superior: ahora es
+  un único menú con dos secciones.
+- La matriz multiclase cortaba las clases («Beni…») y «FuerzaBruta» se superponía con «Web».
+- «98,0 %» podía partirse entre líneas (espacio no separable).
+- Configuración, Modelos y Perfiles tenían edición dentro de la tabla; la página inexistente y la
+  falta de permiso no tenían título ni el estilo de aviso.
+- El logo del correo llegaba como adjunto; ahora va incrustado.
+
+## Decisiones tomadas (avisame si preferís otra cosa)
+
+1. **Sin tabla nueva para la recuperación:** a lo sumo una recuperación vigente por usuario, en
+   columnas de `usuario`; los límites se cuentan en la auditoría.
+2. **El envío de correos es un hilo de fondo de la API, no una cola en la base:** una cola obligaría
+   a guardar el código en claro hasta enviarlo.
+3. **El correo se guarda en minúsculas** (la restricción única queda insensible a mayúsculas).
+4. **Mailpit siempre corre** (es liviano) y se ve en `https://localhost/mailpit/` con su propio
+   usuario y contraseña (`MAILPIT_UI_AUTH`); `make up` lo exige en el `.env`.
+5. **El conjunto de prueba se copia a `data/testset/`** con `make testset` (lo llama `make up`): un
+   montaje de un solo archivo falla en Docker Desktop + WSL, y montar `data/processed/` expondría el
+   pool.
+6. **El PDF de la comparación del laboratorio es el resumen por modelo**; las filas una por una
+   están en el CSV. El PDF del historial deja los puntajes y estados por modelo para el CSV.
+7. **«Vista imprimible»** queda en el Panel (gráficos) y en las pantallas sin PDF del servidor.
+8. **Agregué tu bloque de correo al `.env`** con `MAIL_MODE=mailpit` y una contraseña aleatoria
+   para Mailpit (copia del anterior en el directorio temporal de la sesión), para que `make up` siga
+   funcionando.
+
+## Suite completa (24/11)
+
+| Suite | Resultado |
+|---|---:|
+| Experimental (`make test-exp`) | 150 ✓ |
+| Servicio en Docker (`make test-backend`) | 250 ✓ (eran 213) |
+| Vitest (`make test-frontend`) | 45 ✓ (eran 29) |
+| Playwright × Chromium, Firefox y Edge (`make e2e`) | 115 ✓ (6 omitidas: las capturas, solo con `make preview`) |
+| `make smoke-real` | OK (QSVC del trabajador idéntico al experimento en 100/100 flujos reales) |
+| `make lint` | limpio |
+
+Las pruebas de contraste del inicio de sesión se repitieron 3 veces en cada navegador (37/37) por
+la carrera de redirecciones que se arregló en esta ronda. `make preview` regeneró
+`docs/design-preview/` (36 capturas).

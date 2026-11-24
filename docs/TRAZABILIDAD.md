@@ -1,6 +1,6 @@
 # Trazabilidad de requisitos → pruebas
 
-**Fecha:** 23/11/2026 · Cada requisito funcional (RF) y no funcional (RNF) de la especificación, y
+**Fecha:** 24/11/2026 · Cada requisito funcional (RF) y no funcional (RNF) de la especificación, y
 cada requisito del alcance ampliado del 23/11 (incremento 6B y contrato 2.1.0), con la prueba que
 lo verifica. Todos los datos de prueba son sintéticos salvo donde se indica "artefactos reales"
 (`make smoke-real` y `make e2e`, que leen los modelos del experimento sin modificarlos).
@@ -89,6 +89,20 @@ el total de cada suite.
 | Nombre completo opcional, editable en Usuarios y en Mi cuenta, auditado, con restricción en la base | `srv/test_profiles.py::test_full_name_is_optional_editable_and_audited`; `srv/test_migration.py` (ida y vuelta hasta `0004`, convención de nombres); `ui/screens.test.tsx` («mi cuenta: guardar el nombre completo…»); `ui/nav.test.tsx` («el menú de usuario muestra el nombre completo…») |
 | La barra lateral se contrae y se expande con el logo (nombre accesible, tooltip, teclado) | `ui/nav.test.tsx` («el logo de la barra la contrae al riel…»); `e2e/must.spec.ts` («el logo de la barra lateral la contrae al riel y la vuelve a expandir») × 3 navegadores |
 | Arranque en frío a la primera (`make up`) | Imagen del servicio construida una sola vez (`migrate`); verificado con `make down && make up` dos veces y `scripts/clean_clone_check.sh` (sección 4) |
+
+## 3c. Cambios del contrato 2.4.0 (24/11)
+
+| Requisito | Pruebas |
+|---|---|
+| Correo del usuario: opcional, único sin distinguir mayúsculas, validado, en Usuarios y Mi cuenta, auditado | `srv/test_recovery_mail.py::test_email_is_optional_unique_case_insensitive_and_audited`, `::test_own_email_in_my_account`; `srv/test_migration.py` (ida y vuelta hasta `0005`, convención de nombres); `ui/screens.test.tsx` («mi cuenta: guardar el nombre y el correo…») |
+| Recuperación: respuesta genérica, enlace + código de 6 dígitos, 30 min, un uso, 5 intentos, solo hashes, límites por cuenta e IP, sesiones revocadas, auditada | `srv/test_recovery_mail.py` (`test_recovery_answer_is_generic…`, `test_rate_limits_per_account_and_per_ip`, `test_reset_with_the_code_revokes_sessions_and_is_single_use`, `test_reset_with_the_link_clears_the_lockout`, `test_five_wrong_codes_invalidate_the_recovery`, `test_an_expired_recovery_is_rejected`); `ui/round.test.tsx`; `e2e/round.spec.ts` («recuperar la contraseña con el código del correo y después con el enlace», con Mailpit) × 3 navegadores |
+| Envío fuera del pedido, con reintentos, errores SMTP en castellano, auditado; Mailpit en pruebas; «Probar envío de correo» | `srv/test_recovery_mail.py` (`test_test_email_button`, `test_a_failing_server_is_retried_and_explained_in_spanish`, `test_smtp_errors_are_explained_in_spanish`, `test_message_has_text_html_and_the_inline_logo`); `ui/round.test.tsx` («configuración: probar el envío…»); `e2e/round.spec.ts` («configuración: «Probar envío de correo»…») |
+| Conjunto de prueba montado de solo lectura y verificado contra los manifiestos; atributos del flujo; exportación de la retroalimentación con atributos | `srv/test_exports_testset.py` (`test_fingerprint_is_the_experiments`, `test_flow_detail_shows_the_verified_attributes`, `test_a_test_set_that_does_not_match_the_manifests_is_not_shown` × 3); `srv/test_alerts_feedback.py::test_feedback_export_can_be_uploaded_again_for_retraining` |
+| Clasificar: el clic abre el panel con los 3 modelos y la etiqueta real; «Modificar y reclasificar»; formulario por atributo | `ui/screens.test.tsx` (3 pruebas de clasificación); `e2e/must.spec.ts` («clasificar un flujo de prueba: panel…»); `e2e/round.spec.ts` («modificar y reclasificar…») |
+| Exportaciones CSV (Excel en castellano) y PDF, auditadas | `srv/test_exports_testset.py` (`test_every_export_in_both_formats_is_audited`, `test_pdf_has_the_header_on_every_page_and_page_x_of_y`, `test_dashboard_summary_csv_is_readable`); `srv/test_alerts_feedback.py::test_csv_cells_are_safe`; `e2e/round.spec.ts` («exportar el historial en PDF») |
+| Contraste WCAG AA en los dos temas (avisos, errores, matriz, mapa de calor) | `e2e/round.spec.ts` (axe-core, 4 pruebas); `ui/contrast.test.ts` |
+| Usuarios, Perfiles, Configuración y Modelos sin edición en la tabla (menú ⋯, panel lateral, confirmación) | `ui/round.test.tsx` (2 de usuarios); `e2e/round.spec.ts` («usuarios: panel de alta…») |
+| Título de la pestaña «RisQit · <pantalla>»; recorrido de cada pantalla por perfil sin errores de consola, CSP ni pedidos | `e2e/round.spec.ts` («título de la pestaña…», «recorrido: …» × 3 perfiles) |
 
 ## 4. Verificación de RNF-05 (clon limpio)
 

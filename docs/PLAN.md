@@ -190,6 +190,15 @@ Diseño: `docs/db-schema.md`, parte II. Toda la interfaz y la documentación, en
 | 9.3 RNF-05: clon limpio + `docker compose up --build` ☑ (`scripts/clean_clone_check.sh`) | Ejecutado y documentado |
 | 9.4 ☑ `docs/TRAZABILIDAD.md` (cada RF/RNF y cada requisito del alcance ampliado → prueba) + resumen final (cantidad de pruebas, duración, limitaciones: TLS autofirmado, lista local de contraseñas, simulación sin ruido) + sección de protección de datos (Ley 25.326) | Entregado |
 
+## Ronda del 24/11 — antes de las capturas de la tesis (contrato 2.4.0) ☑
+
+Contraste de avisos (WCAG AA con axe-core), recuperación de contraseña por correo (Gmail o Mailpit,
+migración `0005`, `db-schema.md` §19), barra lateral sin lema y con jerarquía de superficies en el
+tema oscuro, matriz de confusión rediseñada, Clasificar con panel de resultado, atributos y
+«Modificar y reclasificar», Usuarios/Perfiles/Configuración/Modelos con menú ⋯ y paneles,
+exportaciones CSV y PDF, revisión de cada pantalla por perfil y título de pestaña. Detalle:
+`docs/checkpoints/ronda-24-11.md`.
+
 ---
 
 ## Calendario orientativo (entrega 30/11)
