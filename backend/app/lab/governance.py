@@ -50,6 +50,23 @@ _URL = re.compile(r"^[a-z][a-z0-9+.-]*://\S+$", re.I)
 _HOST = re.compile(r"^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$", re.I)
 
 
+# Port columns (by name): src_port, dst_port, sport, dport, "Destination Port", puerto_origen...
+# Not personal data, but a shortcut the experiment also removed (Destination Port; Engelen et
+# al., 2021; Arp et al., 2022): the port identifies the service, not the behavior.
+_PORT = re.compile(
+    r"(^|_)(s|d|src|dst|source|dest|destination|origen|destino|l4_src|l4_dst)?_?"
+    r"(port|puerto)s?(_|$)|(^|_)(puerto|port)_?(origen|destino|src|dst)(_|$)"
+)
+PORT_REASON = (
+    "Atajo: identifica el servicio, no el comportamiento (Engelen et al., 2021; Arp et al., 2022)."
+)
+
+
+def is_port(name: str) -> bool:
+    """True if the column name looks like a transport-layer port."""
+    return bool(_PORT.search(_normalize(name)))
+
+
 def _normalize(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", name.strip().lower()).strip("_")
 

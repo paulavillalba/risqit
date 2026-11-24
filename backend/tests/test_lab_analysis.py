@@ -127,8 +127,52 @@ def test_personal_data_detection(name, values, kind):
 
 
 def test_regular_attributes_are_not_flagged():
-    for name in ("Flow Duration", "Destination Port", "Fwd IAT Mean", "Init_Win_bytes_forward"):
+    for name in ("Flow Duration", "Fwd IAT Mean", "Init_Win_bytes_forward"):
         assert governance.detect(name, ["1", "2.5"]) is None
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Destination Port",
+        "Source Port",
+        "port",
+        "puerto",
+        "Puerto destino",
+        "puerto_origen",
+        "sport",
+        "dport",
+        "src_port",
+        "dst_port",
+        "srcPort",
+        "DstPort",
+        "L4_DST_PORT",
+        "ports",
+    ],
+)
+def test_port_names_are_detected(name):
+    assert governance.is_port(name)
+
+
+@pytest.mark.parametrize(
+    "name", ["transport_bytes", "report", "support", "PortScan_count", "Flow Duration", "passport"]
+)
+def test_non_port_names_are_not_detected(name):
+    assert not governance.is_port(name)
+
+
+def test_port_columns_are_excluded_with_the_shortcut_reason():
+    rows, header = synthetic()
+    header = ["Destination Port", "sport", *header]
+    rows = [[80, 40000 + i, *r] for i, r in enumerate(rows)]
+    result = run(make_csv(rows, header))
+    assert result.report.ok
+    for name in ("Destination Port", "sport"):
+        col = next(c for c in result.report.columns if c.name == name)
+        assert col.role == "excluida" and col.personal_data is None
+        assert col.reason.startswith("Atajo: identifica el servicio, no el comportamiento")
+    assert result.report.attributes == ["a", "b", "c"]
+    assert "Destination Port" not in result.frame.columns and "sport" not in result.frame.columns
 
 
 def test_personal_columns_are_excluded_by_default_and_pseudonymized_on_request():

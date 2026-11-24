@@ -174,6 +174,11 @@ def analyze(
                     )
                 )
             continue
+        if governance.is_port(name):
+            report.columns.append(
+                ColumnInfo(name=name, role="excluida", reason=governance.PORT_REASON)
+            )
+            continue
         if name.startswith(RESERVED_PREFIX):
             report.columns.append(
                 ColumnInfo(
