@@ -1,5 +1,8 @@
 import type { Schemas } from "../api/client";
 import { int, seconds } from "../lib/format";
+import { Notice } from "./ui";
+
+const SHORTCUT = "Atajo: identifica el servicio, no el comportamiento";
 
 const ROLE_LABEL: Record<string, string> = {
   atributo: "Atributo",
@@ -13,13 +16,26 @@ export function DatasetReportView({
   report,
   pseudonymize,
   onTogglePseudo,
+  keepPorts,
+  onToggleKeepPort,
 }: {
   report: Schemas["DatasetReport"];
   pseudonymize?: Set<string>;
   onTogglePseudo?: (column: string) => void;
+  keepPorts?: Set<string>;
+  onToggleKeepPort?: (column: string) => void;
 }) {
+  const editable = !!onTogglePseudo || !!onToggleKeepPort;
   return (
     <div className="report">
+      {report.ports_kept.length > 0 && (
+        <Notice kind="warn">
+          <strong>{SHORTCUT}.</strong> Se incluyen como atributos, a pedido del analista, columnas de puertos que por
+          defecto se excluyen: {report.ports_kept.join(", ")}. El modelo puede aprender qué servicio es en lugar de cómo
+          se comporta el tráfico (Engelen et al., 2021; Arp et al., 2022). Queda registrado en la ficha y en la
+          auditoría.
+        </Notice>
+      )}
       <h3>Checklist</h3>
       <ul className="checklist" aria-label="Checklist de validación">
         {report.checklist.map((c) => (
@@ -69,7 +85,7 @@ export function DatasetReportView({
             <th>Columna</th>
             <th>Uso</th>
             <th>Motivo</th>
-            {onTogglePseudo && <th>Seudonimizar</th>}
+            {editable && <th>Opciones</th>}
           </tr>
         </thead>
         <tbody>
@@ -80,15 +96,27 @@ export function DatasetReportView({
               </td>
               <td>{ROLE_LABEL[c.role] ?? c.role}</td>
               <td className="small">{c.reason ?? ""}</td>
-              {onTogglePseudo && (
+              {editable && (
                 <td>
-                  {c.personal_data && (
-                    <input
-                      type="checkbox"
-                      aria-label={`Seudonimizar ${c.name}`}
-                      checked={pseudonymize?.has(c.name) ?? false}
-                      onChange={() => onTogglePseudo(c.name)}
-                    />
+                  {c.personal_data && onTogglePseudo && (
+                    <label className="check small">
+                      <input
+                        type="checkbox"
+                        checked={pseudonymize?.has(c.name) ?? false}
+                        onChange={() => onTogglePseudo(c.name)}
+                      />
+                      Seudonimizar {c.name}
+                    </label>
+                  )}
+                  {c.port && onToggleKeepPort && (
+                    <label className="check small">
+                      <input
+                        type="checkbox"
+                        checked={keepPorts?.has(c.name) ?? false}
+                        onChange={() => onToggleKeepPort(c.name)}
+                      />
+                      Incluir {c.name} igualmente
+                    </label>
                   )}
                 </td>
               )}

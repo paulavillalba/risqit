@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api, call, rawRequest, type Schemas } from "../api/client";
 import { DatasetReportView } from "../components/DatasetReport";
@@ -99,6 +99,7 @@ export function NewDatasetPage() {
   const [file, setFile] = useState<File | null>(null);
   const [label, setLabel] = useState("");
   const [pseudo, setPseudo] = useState<Set<string>>(new Set());
+  const [keepPorts, setKeepPorts] = useState<Set<string>>(new Set());
   const [report, setReport] = useState<Schemas["DatasetReport"] | null>(null);
 
   const query = (extra: Record<string, string | undefined> = {}, labelColumn = label) => {
@@ -106,6 +107,7 @@ export function NewDatasetPage() {
     q.set("purpose", purpose);
     if (labelColumn) q.set("label_column", labelColumn);
     for (const c of pseudo) q.append("pseudonymize", c);
+    for (const c of keepPorts) q.append("keep_ports", c);
     for (const [k, v] of Object.entries(extra)) if (v) q.set(k, v);
     return q.toString();
   };
@@ -137,6 +139,14 @@ export function NewDatasetPage() {
       ),
     onSuccess: (d) => navigate(`/laboratorio/conjuntos/${d.id}`),
   });
+  // Changing an option inside the report (label, pseudonymize, keep a port) re-runs the analysis.
+  const [rerun, setRerun] = useState(false);
+  useEffect(() => {
+    if (rerun && file) {
+      setRerun(false);
+      analyze.mutate(label);
+    }
+  }, [rerun, file, label, analyze]);
   const allOk = !!report && report.checklist.every((c) => c.ok) && report.ok;
   const stale = () => setReport(null);
   const lim = limits.data;
@@ -196,6 +206,7 @@ export function NewDatasetPage() {
                   setFile(e.target.files?.[0] ?? null);
                   setLabel("");
                   setPseudo(new Set());
+                  setKeepPorts(new Set());
                   stale();
                 }}
               />
@@ -220,7 +231,7 @@ export function NewDatasetPage() {
                 value={label}
                 onChange={(e) => {
                   setLabel(e.target.value);
-                  setReport(null);
+                  setRerun(true);
                 }}
               >
                 <option value="">{purpose === "clasificacion" ? "Sin etiqueta" : "Elegí…"}</option>
@@ -240,7 +251,15 @@ export function NewDatasetPage() {
               if (next.has(c)) next.delete(c);
               else next.add(c);
               setPseudo(next);
-              setReport(null);
+              setRerun(true);
+            }}
+            keepPorts={keepPorts}
+            onToggleKeepPort={(c) => {
+              const next = new Set(keepPorts);
+              if (next.has(c)) next.delete(c);
+              else next.add(c);
+              setKeepPorts(next);
+              setRerun(true);
             }}
           />
           <div className="actions">
@@ -253,7 +272,7 @@ export function NewDatasetPage() {
           <ErrorBox error={confirm.error} />
         </section>
       )}
-      {!report && file && (analyze.isSuccess || label || pseudo.size > 0) && (
+      {!report && file && (analyze.isSuccess || label || pseudo.size > 0 || keepPorts.size > 0) && (
         <Notice kind="warn">Cambiaste una opción: volvé a analizar el archivo.</Notice>
       )}
     </>

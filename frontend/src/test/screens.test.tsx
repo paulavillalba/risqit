@@ -46,12 +46,12 @@ const report = (ok: boolean) => ({
   rows_raw: 30, columns_raw: 4,
   columns: [
     { name: "a", role: "atributo", reason: null, personal_data: null },
-    { name: "Destination Port", role: "excluida", reason: "Atajo: identifica el servicio, no el comportamiento.", personal_data: null },
+    { name: "Destination Port", role: "excluida", reason: "Atajo: identifica el servicio, no el comportamiento.", personal_data: null, port: true },
     { name: "clase", role: "etiqueta", reason: null, personal_data: null },
   ],
   label_options: [{ name: "clase", distinct_values: 2, suggested: true }], label_column: "clase", task: "binaria",
   classes: [], cleaning: [], constant_columns_removed: [], attributes: ["a"], rows_final: 30, subsample: null,
-  components: 2, estimate: [], estimate_note: null,
+  components: 2, estimate: [], estimate_note: null, ports_kept: [] as string[],
   checklist: [
     { item: "CSV legible", ok: true, reason: null },
     { item: "Atributos suficientes", ok, reason: ok ? null : "Hay 1 atributo; el mínimo es 2." },
@@ -145,6 +145,30 @@ test("confirmar reenvía el mismo archivo con la huella del análisis", async ()
     .map((c) => (c[0] instanceof Request ? c[0].url : String(c[0])))
     .find((u) => u.includes("/api/datasets?"));
   expect(url).toContain(`raw_sha256=${"a".repeat(64)}`);
+});
+
+test("puertos: el analista puede volver a incluir una columna; se reanaliza y se ve la advertencia", async () => {
+  const calls = mockApi({
+    "GET /api/auth/me": synthMe("Analista"),
+    "GET /api/datasets/limits": limits,
+    "POST /api/datasets/analyze": (url: URL) => {
+      const kept = url.searchParams.getAll("keep_ports");
+      return { body: { ...report(true), ports_kept: kept } };
+    },
+  });
+  renderWith(<NewDatasetPage />);
+  await userEvent.type(await screen.findByLabelText("Nombre del conjunto"), "sintético");
+  await userEvent.upload(screen.getByLabelText("Archivo CSV"), new File(["a,clase\n1,x\n"], "s.csv", { type: "text/csv" }));
+  await userEvent.click(screen.getByRole("button", { name: /Analizar/ }));
+  expect(screen.queryByText(/a pedido del analista/)).toBeNull(); // excluded by default
+  await userEvent.click(await screen.findByLabelText("Incluir Destination Port igualmente"));
+  expect(await screen.findByText(/a pedido del analista/)).toBeTruthy();
+  const last = (globalThis.fetch as unknown as { mock: { calls: [unknown][] } }).mock.calls
+    .map((c) => (c[0] instanceof Request ? c[0].url : String(c[0])))
+    .filter((u) => u.includes("/api/datasets/analyze"))
+    .pop();
+  expect(last).toContain("keep_ports=Destination+Port");
+  expect(calls.length).toBeGreaterThan(0);
 });
 
 describe("el perfil Auditor no ve ningún control de modificación", () => {

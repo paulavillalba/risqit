@@ -885,7 +885,9 @@ export interface paths {
         /**
          * Analyze Dataset
          * @description Validación previa (no guarda nada): columnas, limpieza, clases, submuestreo, estimación
-         *     del tiempo de entrenamiento y checklist. El cuerpo es el CSV (`text/csv`).
+         *     del tiempo de entrenamiento y checklist. El cuerpo es el CSV (`text/csv`). Las columnas de
+         *     puertos se excluyen salvo las que se nombren en `keep_ports` (atajo: identifican el servicio,
+         *     no el comportamiento).
          */
         post: operations["analyze_dataset_api_datasets_analyze_post"];
         delete?: never;
@@ -1355,6 +1357,11 @@ export interface components {
             reason?: string | null;
             /** Personal Data */
             personal_data?: string | null;
+            /**
+             * Port
+             * @default false
+             */
+            port: boolean;
         };
         /** CommentCreate */
         CommentCreate: {
@@ -1637,6 +1644,11 @@ export interface components {
             estimate: components["schemas"]["Estimate"][];
             /** Estimate Note */
             estimate_note?: string | null;
+            /**
+             * Ports Kept
+             * @default []
+             */
+            ports_kept: string[];
             /**
              * Checklist
              * @default []
@@ -4998,6 +5010,7 @@ export interface operations {
                 purpose: components["schemas"]["DatasetPurpose"];
                 label_column?: string | null;
                 pseudonymize?: string[];
+                keep_ports?: string[];
             };
             header?: never;
             path?: never;
@@ -5114,6 +5127,7 @@ export interface operations {
                 raw_sha256: string;
                 label_column?: string | null;
                 pseudonymize?: string[];
+                keep_ports?: string[];
             };
             header?: never;
             path?: never;
