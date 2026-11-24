@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
 import { api, call, withQuery, type Schemas } from "../api/client";
 import { RequestSummary, ResultsTable } from "../components/results";
 import { Badge, ErrorBox, ExportLink, Field, PageHeader, Pager, PrintButton, QueryState } from "../components/ui";
@@ -13,7 +13,13 @@ const PAGE = 20;
 const STATES: Schemas["AlertState"][] = ["nueva", "en_revision", "confirmada", "falso_positivo"];
 
 export function AlertsPage() {
-  const [state, setState] = useState("");
+  // The top bar's bell links here with ?estado=nueva.
+  const [params] = useSearchParams();
+  const [state, setState] = useState(params.get("estado") ?? "");
+  useEffect(() => {
+    const fromUrl = params.get("estado");
+    if (fromUrl !== null) setState(fromUrl);
+  }, [params]);
   const [severity, setSeverity] = useState("");
   const [assignee, setAssignee] = useState("");
   const [from, setFrom] = useState("");
@@ -43,14 +49,14 @@ export function AlertsPage() {
   };
   return (
     <>
-      <PageHeader title="Alertas">
+      <PageHeader
+        title="Alertas"
+        description="Flujos que algún modelo clasificó como ataque, con su severidad y seguimiento"
+        info="Severidad, sobre los modelos que ya respondieron: alta si todos predicen ataque, media si la mayoría, baja si uno solo."
+      >
         <ExportLink href={withQuery("/api/alerts/export.csv", filters)} />
         <PrintButton />
       </PageHeader>
-      <p className="muted small">
-        Se genera una alerta cuando algún modelo predice ataque. Severidad (sobre los modelos que ya respondieron): alta
-        si todos predicen ataque, media si la mayoría, baja si uno solo.
-      </p>
       <div className="filters no-print">
         <Field label="Estado">
           <select value={state} onChange={(e) => reset(setState)(e.target.value)}>
@@ -106,10 +112,10 @@ export function AlertsPage() {
           <tbody>
             {alerts.data?.items.map((a) => (
               <tr key={a.id}>
-                <td>
+                <td className="nowrap">
                   <Link to={`/alertas/${a.id}`}>Alerta {a.id}</Link>
                 </td>
-                <td>{dateTime(a.created_at)}</td>
+                <td className="nowrap">{dateTime(a.created_at)}</td>
                 <td>
                   <Badge value={a.severity} />
                 </td>
@@ -149,7 +155,7 @@ export function AlertDetailPage() {
   };
   return (
     <>
-      <PageHeader title={`Alerta ${id}`}>
+      <PageHeader title={`Alerta ${id}`} description="Detalle, seguimiento y veredicto">
         <Link className="button secondary" to="/alertas">
           Volver a la lista
         </Link>

@@ -15,11 +15,11 @@ export function ClassifyPage() {
   const [requestId, setRequestId] = useState<number | null>(null);
   return (
     <>
-      <PageHeader title="Clasificar flujos" />
-      <p className="muted">
-        RF y XGBoost responden al instante; el QSVC (simulado) se calcula en el trabajador cuántico y aparece cuando
-        termina. La clasificación usa los modelos activos de la tarea.
-      </p>
+      <PageHeader
+        title="Clasificar flujos"
+        description="Un flujo de prueba, un registro propio o un lote CSV, con los modelos activos"
+        info="RF y XGBoost responden al instante; el QSVC (simulado) se calcula en el trabajador cuántico y aparece cuando termina."
+      />
       <div className="filters">
         <Field label="Tarea">
           <select

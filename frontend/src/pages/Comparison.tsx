@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router";
 import { api, call, type Schemas } from "../api/client";
 import { ConfusionMatrix } from "../components/results";
 import { Badge, ErrorBox, ExportLink, PageHeader, Pager, PrintButton, QueryState } from "../components/ui";
-import { MODEL_COLOR } from "../lib/colors";
+import { useTheme } from "../lib/theme";
 import { dateTime, int, num } from "../lib/format";
 
 const ACTIVE = new Set(["pendiente", "en_proceso"]);
@@ -17,11 +17,11 @@ export function ComparisonPage() {
   });
   return (
     <>
-      <PageHeader title="Comparación" />
-      <p className="muted small">
-        Clasificaciones de conjuntos con los 4 modelos de un entrenamiento, en pantalla partida: clásicos (RF, XGBoost y el
-        SVM clásico de control) frente al cuántico (QSVC simulado). Para lanzar una, abrí un entrenamiento completado.
-      </p>
+      <PageHeader
+        title="Comparación"
+        description="Clásicos frente al cuántico sobre un conjunto clasificado"
+        info="Clasificaciones de conjuntos con los 4 modelos de un entrenamiento, en pantalla partida: clásicos (RF, XGBoost y el SVM clásico de control) frente al cuántico (QSVC simulado). Para lanzar una, abrí un entrenamiento completado."
+      />
       <QueryState query={list} empty={list.data?.length === 0}>
         <section className="card">
           <table className="table">
@@ -77,7 +77,7 @@ export function ComparisonDetailPage() {
   });
   return (
     <>
-      <PageHeader title={`Comparación — clasificación ${id}`}>
+      <PageHeader title={`Comparación — clasificación ${id}`} description="Clásicos a la izquierda, el cuántico (QSVC) a la derecha">
         {done && <ExportLink href={`/api/dataset-classifications/${id}/export.csv`} />}
         <PrintButton />
       </PageHeader>
@@ -127,14 +127,24 @@ function Split({ d }: { d: Schemas["DatasetClassificationDetail"] }) {
         </dl>
       </section>
       <div className="split">
-        <section className="card">
-          <h2>Clásicos</h2>
+        <section className="card split-classic" aria-label="Modelos clásicos">
+          <header className="card-header">
+            <div className="card-titles">
+              <h2>Clásicos</h2>
+              <span className="card-subtitle">Random Forest · XGBoost · SVM clásico (control)</span>
+            </div>
+          </header>
           {d.classical.map((m) => (
             <ResultCard key={m.model_type} m={m} />
           ))}
         </section>
-        <section className="card">
-          <h2>Cuántico</h2>
+        <section className="card split-quantum" aria-label="Modelo cuántico">
+          <header className="card-header">
+            <div className="card-titles">
+              <h2>Cuántico</h2>
+              <span className="card-subtitle">QSVC (simulado)</span>
+            </div>
+          </header>
           {d.quantum.map((m) => (
             <ResultCard key={m.model_type} m={m} />
           ))}
@@ -146,10 +156,11 @@ function Split({ d }: { d: Schemas["DatasetClassificationDetail"] }) {
 }
 
 function ResultCard({ m }: { m: Schemas["ModelResultSummary"] }) {
+  const { modelColor } = useTheme();
   return (
     <article className="model-card">
       <h3>
-        <span className="swatch" style={{ background: MODEL_COLOR[m.model_type] }} aria-hidden="true" />
+        <span className={m.model_type === "svm" ? "swatch dashed" : "swatch"} style={{ background: m.model_type === "svm" ? undefined : modelColor[m.model_type], borderColor: modelColor[m.model_type] }} aria-hidden="true" />
         {m.display_name}
       </h3>
       <dl className="facts">

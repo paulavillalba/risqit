@@ -34,15 +34,15 @@ export function ModelsPage() {
   });
   return (
     <>
-      <PageHeader title="Modelos">
+      <PageHeader
+        title="Modelos"
+        description="Artefactos registrados y modelo activo por algoritmo y tarea"
+        info="Se leen de /artifacts (solo lectura); la huella SHA-256 se verifica antes de cargar. El SVM clásico (control) se registra para el panel pero no clasifica."
+      >
         <button type="button" className="secondary" disabled={scan.isPending} onClick={() => scan.mutate()}>
           {scan.isPending ? "Escaneando…" : "Escanear artefactos"}
         </button>
       </PageHeader>
-      <p className="muted small">
-        Modelos registrados desde <code>/artifacts</code> (solo lectura; la huella SHA-256 se verifica antes de cargar).
-        El SVM clásico (control) se registra para el tablero pero no clasifica.
-      </p>
       {scan.data && (
         <Notice kind="ok">
           Escaneo: {scan.data.registered.length} nuevos, {scan.data.rejected.length} rechazados,{" "}
@@ -131,7 +131,7 @@ export function ModelsPage() {
                   <td>{dateTime(m.registered_at)}</td>
                   <td>
                     {m.active ? (
-                      <span className="badge badge-ok">activo</span>
+                      <span className="badge tone-ok">activo</span>
                     ) : m.model_type === "svm" ? (
                       <span className="muted small">control (no clasifica)</span>
                     ) : (

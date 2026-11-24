@@ -18,7 +18,7 @@ export function SystemStatusPage() {
   const s = status.data;
   return (
     <>
-      <PageHeader title="Estado del sistema">
+      <PageHeader title="Estado del sistema" description="Colas, trabajadores, modelos cargados y tiempos; se refresca cada 5 s">
         <PrintButton />
       </PageHeader>
       <QueryState query={status}>
@@ -69,7 +69,7 @@ export function SystemStatusPage() {
                   {s.workers.map((w) => (
                     <tr key={w.name}>
                       <td>{w.name}</td>
-                      <td>{w.alive ? <Badge value="vivo" kind="ok" /> : <Badge value="caído" kind="fallido" />}</td>
+                      <td>{w.alive ? <Badge value="vivo" kind="ok" /> : <Badge value="caído" kind="bad" />}</td>
                       <td>{dateTime(w.started_at)}</td>
                       <td>{dateTime(w.last_heartbeat)}</td>
                     </tr>

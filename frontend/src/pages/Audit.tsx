@@ -32,10 +32,9 @@ export function AuditPage() {
   });
   return (
     <>
-      <PageHeader title="Auditoría">
+      <PageHeader title="Auditoría" description="Registro de solo agregado de lo que pasó en el sistema" info="Ningún evento se puede modificar ni borrar: la base de datos lo impide con un disparador.">
         <PrintButton />
       </PageHeader>
-      <p className="muted small">Registro de solo agregado: ningún evento se puede modificar ni borrar.</p>
       <div className="filters no-print">
         <Field label="Desde">
           <input type="datetime-local" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />

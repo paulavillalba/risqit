@@ -27,19 +27,21 @@ export function DatasetsPage() {
   });
   return (
     <>
-      <PageHeader title="Conjuntos de datos">
+      <PageHeader
+        title="Conjuntos de datos"
+        description={
+          can(P.VIEW_ALL_DATASETS)
+            ? "Ves los conjuntos de todos los usuarios, con su ficha y su linaje"
+            : "Ves solo los conjuntos que subiste, con sus entrenamientos y clasificaciones"
+        }
+        info="Los modelos del laboratorio nunca se mezclan con los del experimento."
+      >
         <Can anyOf={[P.MANAGE_DATASETS]}>
           <Link className="button" to="/laboratorio/conjuntos/nuevo">
             Subir conjunto
           </Link>
         </Can>
       </PageHeader>
-      <p className="muted small">
-        {can(P.VIEW_ALL_DATASETS)
-          ? "Ves los conjuntos de todos los usuarios."
-          : "Ves solo los conjuntos que subiste, con sus entrenamientos y clasificaciones."}{" "}
-        Los modelos del laboratorio nunca se mezclan con los del experimento.
-      </p>
       <div className="filters">
         <Field label="Propósito">
           <select value={purpose} onChange={(e) => setPurpose(e.target.value)}>
@@ -72,7 +74,7 @@ export function DatasetsPage() {
                 <tr key={d.id} className={d.deleted_at ? "muted-row" : undefined}>
                   <td>
                     <Link to={`/laboratorio/conjuntos/${d.id}`}>{d.name}</Link>
-                    {d.deleted_at && <span className="badge badge-fallido">eliminado</span>}
+                    {d.deleted_at && <span className="badge tone-bad">eliminado</span>}
                   </td>
                   <td>{PURPOSE_LABEL[d.purpose]}</td>
                   <td>{d.owner}</td>
@@ -152,7 +154,7 @@ export function NewDatasetPage() {
   const lim = limits.data;
   return (
     <>
-      <PageHeader title="Subir un conjunto de datos" />
+      <PageHeader title="Subir un conjunto de datos" description="Análisis previo sin guardar nada, y confirmación solo si el checklist pasa entero" />
       <QueryState query={limits}>
         {lim && (
           <section className="card" aria-label="Límites">
@@ -303,7 +305,7 @@ export function DatasetDetailPage() {
   const canDelete = !!ds && !ds.deleted_at && can(P.MANAGE_DATASETS) && (ds.owner === me?.username || can(P.EDIT_SETTINGS));
   return (
     <>
-      <PageHeader title={ds ? `Conjunto «${ds.name}»` : "Conjunto"}>
+      <PageHeader title={ds ? `Conjunto «${ds.name}»` : "Conjunto"} description="Ficha, linaje e informe aprobado">
         <Link className="button secondary" to="/laboratorio/conjuntos">
           Volver
         </Link>

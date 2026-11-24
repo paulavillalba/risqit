@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, call, type Schemas } from "../api/client";
-import { ErrorBox, Field, Notice, PageHeader } from "../components/ui";
-import { dateTime, int, STATE_LABEL, TASK_LABEL } from "../lib/format";
+import { Card, ErrorBox, Field, Notice, PageHeader } from "../components/ui";
+import { dateTime, int, num, STATE_LABEL, TASK_LABEL } from "../lib/format";
 
 const KEEP = 100;
 
@@ -71,12 +71,12 @@ export function SimulationPage() {
   const s = status.data;
   return (
     <>
-      <PageHeader title="Simulación en vivo" />
-      <p className="muted">
-        Reproduce el conjunto de prueba común en un orden mezclado fijo (semilla 42), como si llegara tráfico de red,
-        y lo clasifica por el camino normal (origen «Simulación»). Genera alertas. Una simulación a la vez.
-      </p>
-      <section className="card">
+      <PageHeader
+        title="Simulación en vivo"
+        description="Reproduce el conjunto de prueba como tráfico en tiempo real y lo clasifica"
+        info="Recorre el conjunto de prueba común en un orden mezclado fijo (semilla 42), como si llegara tráfico de red, y lo clasifica por el camino normal (origen «Simulación»). Genera alertas. Una simulación a la vez."
+      />
+      <Card title="Control">
         {running ? (
           <Notice kind="ok">
             En curso: {TASK_LABEL[s!.task ?? "binaria"]}, {s!.rate} flujos/s, iniciada por {s!.username} el{" "}
@@ -119,56 +119,53 @@ export function SimulationPage() {
           </button>
         </div>
         <ErrorBox error={start.error ?? stop.error} />
-      </section>
-      <section className="card">
-        <h2>Flujos clasificados (últimos {KEEP})</h2>
-        {feed.length === 0 ? (
-          <p className="muted">{running ? "Esperando flujos…" : "Sin flujos todavía."}</p>
-        ) : (
-          <table className="table compact" aria-live="polite">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Hora</th>
-                <th>Flujo</th>
-                <th>Real</th>
-                <th>RF</th>
-                <th>XGBoost</th>
-                <th>QSVC</th>
-                <th>Alerta</th>
-              </tr>
-            </thead>
-            <tbody>
-              {feed.map((c) => {
-                const pred = (t: string) => {
-                  const r = c.results.find((x) => x.model_type === t);
-                  return r?.predicted_class ?? (r ? STATE_LABEL[r.state] : "—");
-                };
-                return (
-                  <tr key={c.request_id} className={c.alert ? "attack-row" : undefined}>
-                    <td>{c.request_id}</td>
-                    <td>{new Date(c.requested_at).toLocaleTimeString("es-AR")}</td>
-                    <td>{c.test_flow_id}</td>
-                    <td>{c.true_label}</td>
-                    <td>{pred("rf")}</td>
-                    <td>{pred("xgb")}</td>
-                    <td>{pred("qsvc")}</td>
-                    <td>
-                      {c.alert ? (
-                        <Link to={`/alertas/${c.alert.id}`}>
-                          {c.alert.id} ({STATE_LABEL[c.alert.severity] ?? c.alert.severity})
-                        </Link>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </section>
+      </Card>
+      <Card title="Feed en vivo" subtitle={`últimos ${KEEP} flujos`}>
+        <div className="terminal" role="log" aria-live="polite" aria-label="Feed de la simulación">
+          {feed.length === 0 ? (
+            <div className="empty-line">{running ? "$ esperando flujos…" : "$ sin flujos todavía"}</div>
+          ) : (
+            feed.map((c) => <FeedLine key={c.request_id} c={c} />)
+          )}
+        </div>
+      </Card>
     </>
+  );
+}
+
+const SHORT: Record<string, string> = { rf: "RF", xgb: "XGB", qsvc: "QSVC" };
+
+/** One terminal line per classified flow: time, OK/ALERT, flow, real label, each model's class
+ * and score, and the classical latency. */
+function FeedLine({ c }: { c: Schemas["ClassificationOut"] }) {
+  const done = c.results.filter((r) => r.state === "completado" && r.time_ms !== null && r.time_ms !== undefined);
+  const latency = done.filter((r) => r.model_type !== "qsvc").reduce((m, r) => Math.max(m, r.time_ms ?? 0), 0);
+  return (
+    <div className="line">
+      <span className="t">{new Date(c.requested_at).toLocaleTimeString("es-AR", { hourCycle: "h23" })}</span>
+      {c.alert ? <span className="alert">ALERT</span> : <span className="ok">OK</span>}
+      <span>{`TEST-${String(c.test_flow_id ?? 0).padStart(6, "0")}`}</span>
+      <span>
+        real={c.true_label}
+        {c.alert && (
+          <>
+            {" "}
+            <Link to={`/alertas/${c.alert.id}`}>
+              alerta {c.alert.id} ({STATE_LABEL[c.alert.severity] ?? c.alert.severity})
+            </Link>
+          </>
+        )}
+      </span>
+      <span>
+        {c.results.map((r, i) => (
+          <span key={r.model_type} className={r.state === "completado" ? undefined : "pending"}>
+            {i > 0 && " │ "}
+            {SHORT[r.model_type] ?? r.model_type}{" "}
+            {r.state === "completado" ? `${r.predicted_class} ${num(r.score, 2)}` : STATE_LABEL[r.state].toLowerCase()}
+          </span>
+        ))}
+      </span>
+      <span className="t">{latency ? `${num(latency, 2)} ms` : "—"}</span>
+    </div>
   );
 }

@@ -7,11 +7,11 @@ export function SettingsPage() {
   const settings = useQuery({ queryKey: ["settings"], queryFn: () => call(api.GET("/api/config/settings")) });
   return (
     <>
-      <PageHeader title="Configuración" />
-      <p className="muted small">
-        Parámetros de la aplicación. Los de seguridad (30 min de inactividad, 5 intentos, 15 min de bloqueo, 60 s y 3
-        intentos del trabajador) son fijos y no se pueden cambiar desde acá. Cada cambio queda auditado.
-      </p>
+      <PageHeader
+        title="Configuración"
+        description="Parámetros de la aplicación; cada cambio queda auditado"
+        info="Los de seguridad (30 min de inactividad, 5 intentos, 15 min de bloqueo, 60 s y 3 intentos del trabajador) son fijos y no se pueden cambiar desde acá."
+      />
       <QueryState query={settings}>
         <section className="card">
           <table className="table">

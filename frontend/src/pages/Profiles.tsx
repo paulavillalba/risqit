@@ -11,15 +11,15 @@ export function ProfilesPage() {
   const [editing, setEditing] = useState<number | "new" | null>(null);
   return (
     <>
-      <PageHeader title="Perfiles">
+      <PageHeader
+        title="Perfiles"
+        description="Conjuntos de permisos asignables a los usuarios"
+        info="Los permisos son un catálogo fijo. Siempre tiene que quedar al menos un usuario activo con «Gestionar perfiles»."
+      >
         <button type="button" onClick={() => setEditing("new")}>
           Nuevo perfil
         </button>
       </PageHeader>
-      <p className="muted small">
-        Cada perfil es un conjunto de permisos del catálogo fijo. Siempre tiene que quedar al menos un usuario activo con
-        «Gestionar perfiles».
-      </p>
       {editing !== null && permissions.data && (
         <ProfileForm
           key={String(editing)}

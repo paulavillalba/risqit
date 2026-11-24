@@ -18,7 +18,7 @@ export function UsersPage() {
   const [reset, setReset] = useState<{ id: number; password: string } | null>(null);
   return (
     <>
-      <PageHeader title="Usuarios" />
+      <PageHeader title="Usuarios" description="Altas, perfiles, activación y contraseñas" />
       <NewUser profiles={profiles.data ?? []} />
       <section className="card">
         <QueryState query={users}>

@@ -27,7 +27,7 @@ export function AccountPage() {
   const screens = NAV.flatMap((g) => g.items).filter((i) => hasAny(me?.permissions ?? [], i.anyOf));
   return (
     <>
-      <PageHeader title="Mi cuenta" />
+      <PageHeader title="Mi cuenta" description="Tu usuario, tu perfil y el cambio de contraseña" />
       <section className="card">
         <dl className="facts">
           <dt>Usuario</dt>

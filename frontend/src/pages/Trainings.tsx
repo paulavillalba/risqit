@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { api, call, type Schemas } from "../api/client";
 import { Badge, ErrorBox, ExportLink, Field, PageHeader, PrintButton, QueryState } from "../components/ui";
 import { Can } from "../lib/auth";
-import { MODEL_COLOR } from "../lib/colors";
+import { useTheme } from "../lib/theme";
 import { dateTime, num, seconds } from "../lib/format";
 import { P } from "../lib/nav";
 
@@ -18,11 +18,11 @@ export function TrainingsPage() {
   });
   return (
     <>
-      <PageHeader title="Entrenamientos" />
-      <p className="muted small">
-        Cada entrenamiento ajusta RF, XGBoost, QSVC (simulado) y el SVM clásico (control) con el mismo pipeline, pliegues y
-        búsqueda de hiperparámetros del experimento. Para lanzar uno, abrí un conjunto de entrenamiento.
-      </p>
+      <PageHeader
+        title="Entrenamientos"
+        description="Los 4 modelos entrenados con el protocolo del experimento sobre tus conjuntos"
+        info="Cada entrenamiento ajusta RF, XGBoost, QSVC (simulado) y el SVM clásico (control) con el mismo pipeline, pliegues y búsqueda de hiperparámetros del experimento. Para lanzar uno, abrí un conjunto de entrenamiento."
+      />
       <QueryState query={list} empty={list.data?.length === 0}>
         <section className="card">
           <TrainingTable rows={list.data ?? []} />
@@ -86,7 +86,7 @@ export function TrainingDetailPage() {
   const d = t.data;
   return (
     <>
-      <PageHeader title={`Entrenamiento ${id}`}>
+      <PageHeader title={`Entrenamiento ${id}`} description="Clásicos frente al cuántico: F1 de CV, tiempos e hiperparámetros elegidos">
         <ExportLink href={`/api/trainings/${id}/export.csv`} />
         <PrintButton />
       </PageHeader>
@@ -120,12 +120,22 @@ export function TrainingDetailPage() {
             {d.state === "completado" && (
               <>
                 <div className="split">
-                  <section className="card">
-                    <h2>Clásicos</h2>
+                  <section className="card split-classic" aria-label="Modelos clásicos">
+                    <header className="card-header">
+                      <div className="card-titles">
+                        <h2>Clásicos</h2>
+                        <span className="card-subtitle">Random Forest · XGBoost · SVM clásico (control)</span>
+                      </div>
+                    </header>
                     <ModelCards models={d.classical} />
                   </section>
-                  <section className="card">
-                    <h2>Cuántico</h2>
+                  <section className="card split-quantum" aria-label="Modelo cuántico">
+                    <header className="card-header">
+                      <div className="card-titles">
+                        <h2>Cuántico</h2>
+                        <span className="card-subtitle">QSVC (simulado)</span>
+                      </div>
+                    </header>
                     <ModelCards models={d.quantum} />
                   </section>
                 </div>
@@ -142,14 +152,15 @@ export function TrainingDetailPage() {
 }
 
 function ModelCards({ models }: { models: Schemas["ModelSummary"][] }) {
+  const { modelColor } = useTheme();
   return (
     <>
       {models.map((m) => (
         <article key={m.id} className="model-card">
           <h3>
-            <span className="swatch" style={{ background: MODEL_COLOR[m.model_type] }} aria-hidden="true" />
+            <span className={m.model_type === "svm" ? "swatch dashed" : "swatch"} style={{ background: m.model_type === "svm" ? undefined : modelColor[m.model_type], borderColor: modelColor[m.model_type] }} aria-hidden="true" />
             {m.display_name}
-            {m.deleted && <span className="badge badge-fallido">archivo eliminado</span>}
+            {m.deleted && <span className="badge tone-bad">archivo eliminado</span>}
           </h3>
           <dl className="facts">
             <dt>F1 macro (CV)</dt>
