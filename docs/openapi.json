@@ -3,7 +3,7 @@
   "info": {
     "title": "RisQit API",
     "description": "Detección de intrusiones híbrida clásico-cuántica sobre CIC-IDS2017.",
-    "version": "2.3.0"
+    "version": "2.4.0"
   },
   "paths": {
     "/api/health": {
@@ -164,7 +164,7 @@
           "auth"
         ],
         "summary": "Update Me",
-        "description": "Cambia los datos propios (por ahora, el nombre completo). Queda auditado.",
+        "description": "Cambia los datos propios (nombre completo y correo). Queda auditado.",
         "operationId": "update_me_api_auth_me_patch",
         "requestBody": {
           "content": {
@@ -199,6 +199,143 @@
           },
           "403": {
             "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual (nombre repetido o último gestor de perfiles).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/recovery": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Request Recovery",
+        "description": "«¿Olvidaste tu contraseña?»: con un nombre de usuario o un correo. La respuesta es siempre\nla misma, exista o no la cuenta. Si corresponde, se envía (fuera del pedido) un correo con un\nenlace y un código de 6 dígitos, válidos por 30 minutos y de un solo uso. Límite: 3 pedidos\npor cuenta y 10 por dirección IP cada 15 minutos. Queda auditado.",
+        "operationId": "request_recovery_api_auth_recovery_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryAccepted"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/reset": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Reset Password",
+        "description": "Restablece la contraseña con el enlace (`token`) o con el código (`identifier` + `code`).\nCinco códigos incorrectos invalidan la recuperación. Misma política de contraseñas; al\nterminar se cierran todas las sesiones del usuario. Queda auditado.",
+        "operationId": "reset_password_api_auth_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Pedido incorrecto.",
             "content": {
               "application/json": {
                 "schema": {
@@ -291,7 +428,7 @@
           "users"
         ],
         "summary": "List Users",
-        "description": "Usuarios con su perfil.",
+        "description": "Usuarios con su perfil, su correo y su último acceso.",
         "operationId": "list_users_api_users_get",
         "responses": {
           "200": {
@@ -473,6 +610,89 @@
           },
           "409": {
             "description": "Conflicto con el estado actual (nombre repetido o último gestor de perfiles).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{user_id}/recovery": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Send Recovery",
+        "description": "Envía al usuario el correo de recuperación (enlace + código), como si lo hubiera pedido\nél. Necesita un usuario activo con correo; respeta el límite por cuenta. Queda auditado.",
+        "operationId": "send_recovery_api_users__user_id__recovery_post",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoverySent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiados pedidos en poco tiempo.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1333,6 +1553,163 @@
         }
       }
     },
+    "/api/config/mail": {
+      "get": {
+        "tags": [
+          "config"
+        ],
+        "summary": "Mail Status",
+        "description": "Cómo se envían los correos (MAIL_MODE del .env), sin mostrar secretos.",
+        "operationId": "mail_status_api_config_mail_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/config/mail/test": {
+      "post": {
+        "tags": [
+          "config"
+        ],
+        "summary": "Mail Test",
+        "description": "«Probar envío de correo»: manda un correo de prueba al usuario que lo pide. El envío\nocurre fuera del pedido (con reintentos); la interfaz consulta el resultado con\n`GET /api/config/mail/test/{job_id}`. El resultado queda en el registro de eventos.",
+        "operationId": "mail_test_api_config_mail_test_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailTestJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/config/mail/test/{job_id}": {
+      "get": {
+        "tags": [
+          "config"
+        ],
+        "summary": "Mail Test Status",
+        "description": "Estado del correo de prueba: enviando (con el intento actual), enviado o fallido (con el\nerror del servidor explicado en español).",
+        "operationId": "mail_test_status_api_config_mail_test__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailTestJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/metrics/conditions": {
       "get": {
         "tags": [
@@ -1466,6 +1843,219 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/metrics/summary/export.csv": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Export Summary",
+        "description": "Resumen del Panel (los modelos de una condición) en CSV para Excel.",
+        "operationId": "export_summary_api_metrics_summary_export_csv_get",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Task"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Size"
+            }
+          },
+          {
+            "name": "prop",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": 0,
+              "title": "Prop"
+            }
+          },
+          {
+            "name": "avg",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "macro",
+                "micro"
+              ],
+              "type": "string",
+              "default": "macro",
+              "title": "Avg"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Archivo CSV para Excel en español (UTF-8 con BOM, separador «;», coma decimal).",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/metrics/summary/export.pdf": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Export Summary Pdf",
+        "description": "Resumen del Panel (los modelos de una condición) en PDF.",
+        "operationId": "export_summary_pdf_api_metrics_summary_export_pdf_get",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Task"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Size"
+            }
+          },
+          {
+            "name": "prop",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": 0,
+              "title": "Prop"
+            }
+          },
+          {
+            "name": "avg",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "macro",
+                "micro"
+              ],
+              "type": "string",
+              "default": "macro",
+              "title": "Avg"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reporte PDF (logo, filtros, autor y fecha, «Página X de Y»).",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -1894,6 +2484,169 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TestFlowPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Los modelos necesarios no están disponibles (no cargados o fallaron la verificación).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/test-flows/{flow_id}": {
+      "get": {
+        "tags": [
+          "classify"
+        ],
+        "summary": "Test Flow Detail",
+        "description": "Un flujo de prueba con sus 68 atributos, leídos del conjunto de prueba común (montado\nde solo lectura y verificado contra las huellas de los manifiestos de los modelos activos).",
+        "operationId": "test_flow_detail_api_test_flows__flow_id__get",
+        "parameters": [
+          {
+            "name": "flow_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Flow Id"
+            }
+          },
+          {
+            "name": "task",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Task"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestFlowDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Los modelos necesarios no están disponibles (no cargados o fallaron la verificación).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/classify/attributes": {
+      "get": {
+        "tags": [
+          "classify"
+        ],
+        "summary": "Classify Attributes",
+        "description": "Nombres de los atributos que esperan los modelos activos (formulario del registro\nmanual), en el orden del esquema.",
+        "operationId": "classify_attributes_api_classify_attributes_get",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Task"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttributeList"
                 }
               }
             }
@@ -2583,7 +3336,7 @@
           "history"
         ],
         "summary": "Export History",
-        "description": "Historial filtrado en CSV (hasta 50.000 filas).",
+        "description": "Historial filtrado en CSV para Excel (hasta 50.000 filas).",
         "operationId": "export_history_api_history_export_csv_get",
         "parameters": [
           {
@@ -2687,11 +3440,164 @@
         ],
         "responses": {
           "200": {
-            "description": "Archivo CSV (UTF-8 con BOM).",
+            "description": "Archivo CSV para Excel en español (UTF-8 con BOM, separador «;», coma decimal).",
             "content": {
               "text/csv": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/history/export.pdf": {
+      "get": {
+        "tags": [
+          "history"
+        ],
+        "summary": "Export History Pdf",
+        "description": "Historial filtrado en PDF (hasta 2.000 filas; el CSV tiene todas).",
+        "operationId": "export_history_pdf_api_history_export_pdf_get",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ModelType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FlowOrigin"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          },
+          {
+            "name": "label",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TrafficClass"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Label"
+            }
+          },
+          {
+            "name": "disagreement",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Disagreement"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reporte PDF (logo, filtros, autor y fecha, «Página X de Y»).",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -2818,15 +3724,58 @@
           "history"
         ],
         "summary": "Export Feedback",
-        "description": "Retroalimentación como CSV etiquetado para reentrenar: los atributos de los registros\nmanuales y de lote; para los flujos de prueba y simulados, solo su `flow_id` (conjunto\npúblico). Las columnas de identificación son texto, así que al volver a subir el archivo\ncomo conjunto de datos quedan excluidas automáticamente y no se usan como atributos.",
+        "description": "Retroalimentación como CSV etiquetado para reentrenar, con los atributos de cada flujo:\nlos de los registros manuales y de lote, y los de los flujos de prueba y simulados (leídos\ndel conjunto de prueba verificado). Las columnas de identificación son texto, así que al\nvolver a subir el archivo como conjunto de datos quedan excluidas automáticamente.",
         "operationId": "export_feedback_api_feedback_export_csv_get",
         "responses": {
           "200": {
-            "description": "Archivo CSV (UTF-8 con BOM).",
+            "description": "Archivo CSV para Excel en español (UTF-8 con BOM, separador «;», coma decimal).",
             "content": {
               "text/csv": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/feedback/export.pdf": {
+      "get": {
+        "tags": [
+          "history"
+        ],
+        "summary": "Export Feedback Pdf",
+        "description": "Retroalimentación en PDF (sin los atributos, que están en el CSV).",
+        "operationId": "export_feedback_pdf_api_feedback_export_pdf_get",
+        "responses": {
+          "200": {
+            "description": "Reporte PDF (logo, filtros, autor y fecha, «Página X de Y»).",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -3065,7 +4014,7 @@
           "alerts"
         ],
         "summary": "Export Alerts",
-        "description": "Alertas filtradas en CSV.",
+        "description": "Alertas filtradas en CSV para Excel.",
         "operationId": "export_alerts_api_alerts_export_csv_get",
         "parameters": [
           {
@@ -3153,11 +4102,148 @@
         ],
         "responses": {
           "200": {
-            "description": "Archivo CSV (UTF-8 con BOM).",
+            "description": "Archivo CSV para Excel en español (UTF-8 con BOM, separador «;», coma decimal).",
             "content": {
               "text/csv": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/alerts/export.pdf": {
+      "get": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Export Alerts Pdf",
+        "description": "Alertas filtradas en PDF.",
+        "operationId": "export_alerts_pdf_api_alerts_export_pdf_get",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AlertState"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Severity"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          },
+          {
+            "name": "assignee_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assignee Id"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reporte PDF (logo, filtros, autor y fecha, «Página X de Y»).",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -4497,7 +5583,7 @@
           "lab"
         ],
         "summary": "Export Training",
-        "description": "Comparación del entrenamiento en CSV.",
+        "description": "Comparación del entrenamiento en CSV para Excel.",
         "operationId": "export_training_api_trainings__training_id__export_csv_get",
         "parameters": [
           {
@@ -4512,11 +5598,85 @@
         ],
         "responses": {
           "200": {
-            "description": "Archivo CSV (UTF-8 con BOM).",
+            "description": "Archivo CSV para Excel en español (UTF-8 con BOM, separador «;», coma decimal).",
             "content": {
               "text/csv": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trainings/{training_id}/export.pdf": {
+      "get": {
+        "tags": [
+          "lab"
+        ],
+        "summary": "Export Training Pdf",
+        "description": "Comparación del entrenamiento en PDF.",
+        "operationId": "export_training_pdf_api_trainings__training_id__export_pdf_get",
+        "parameters": [
+          {
+            "name": "training_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Training Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reporte PDF (logo, filtros, autor y fecha, «Página X de Y»).",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -4905,7 +6065,7 @@
           "lab"
         ],
         "summary": "Export Dataset Classification",
-        "description": "Resultado por fila en CSV (clase y puntaje de cada modelo).",
+        "description": "Resultado por fila en CSV para Excel (clase y puntaje de cada modelo).",
         "operationId": "export_dataset_classification_api_dataset_classifications__job_id__export_csv_get",
         "parameters": [
           {
@@ -4920,11 +6080,105 @@
         ],
         "responses": {
           "200": {
-            "description": "Archivo CSV (UTF-8 con BOM).",
+            "description": "Archivo CSV para Excel en español (UTF-8 con BOM, separador «;», coma decimal).",
             "content": {
               "text/csv": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual (nombre repetido o último gestor de perfiles).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Los modelos necesarios no están disponibles (no cargados o fallaron la verificación).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dataset-classifications/{job_id}/export.pdf": {
+      "get": {
+        "tags": [
+          "lab"
+        ],
+        "summary": "Export Dataset Classification Pdf",
+        "description": "Comparación clásicos vs. cuántico en PDF: por modelo, F1, precisión y recall (si el\nconjunto tiene etiqueta), tiempo por flujo y cantidad por clase predicha.",
+        "operationId": "export_dataset_classification_pdf_api_dataset_classifications__job_id__export_pdf_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reporte PDF (logo, filtros, autor y fecha, «Página X de Y»).",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -5334,6 +6588,45 @@
         },
         "type": "object",
         "title": "AlertUpdate"
+      },
+      "AttributeList": {
+        "properties": {
+          "task": {
+            "$ref": "#/components/schemas/Task"
+          },
+          "features": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Features",
+            "description": "Atributos que esperan los modelos activos, en orden."
+          }
+        },
+        "type": "object",
+        "required": [
+          "task",
+          "features"
+        ],
+        "title": "AttributeList"
+      },
+      "AttributeValue": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "AttributeValue"
       },
       "AuditEventOut": {
         "properties": {
@@ -6720,7 +8013,11 @@
           "retroalimentacion",
           "inicio_simulacion",
           "fin_simulacion",
-          "exportacion"
+          "exportacion",
+          "solicitud_recuperacion",
+          "restablecimiento_contrasena",
+          "envio_correo",
+          "fallo_envio_correo"
         ],
         "title": "EventType"
       },
@@ -7271,6 +8568,117 @@
         ],
         "title": "LoginRequest"
       },
+      "MailStatus": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "title": "Mode"
+          },
+          "server": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server"
+          },
+          "sender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender"
+          },
+          "configured": {
+            "type": "boolean",
+            "title": "Configured"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "mailpit_ui": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mailpit Ui"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "server",
+          "sender",
+          "configured",
+          "problem",
+          "mailpit_ui"
+        ],
+        "title": "MailStatus"
+      },
+      "MailTestJob": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "to": {
+            "type": "string",
+            "title": "To"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "to",
+          "state",
+          "attempt",
+          "attempts",
+          "error"
+        ],
+        "title": "MailTestJob"
+      },
       "ManualRequest": {
         "properties": {
           "task": {
@@ -7318,6 +8726,17 @@
             ],
             "title": "Full Name"
           },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
           "profile": {
             "$ref": "#/components/schemas/ProfileRef"
           },
@@ -7352,7 +8771,20 @@
               }
             ],
             "title": "Full Name",
-            "description": "Nombre completo; null o vacío lo borra."
+            "description": "Nombre completo; null o vacío lo borra; si se omite, no cambia."
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 320
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email",
+            "description": "Correo (para recuperar la contraseña); null o vacío lo borra; si se omite, no cambia."
           }
         },
         "type": "object",
@@ -8306,6 +9738,100 @@
         ],
         "title": "QueueStatus"
       },
+      "RecoveryAccepted": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "RecoveryAccepted"
+      },
+      "RecoveryRequest": {
+        "properties": {
+          "identifier": {
+            "type": "string",
+            "maxLength": 320,
+            "minLength": 1,
+            "title": "Identifier",
+            "description": "Nombre de usuario o correo."
+          }
+        },
+        "type": "object",
+        "required": [
+          "identifier"
+        ],
+        "title": "RecoveryRequest"
+      },
+      "RecoverySent": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "RecoverySent"
+      },
+      "ResetRequest": {
+        "properties": {
+          "new_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "New Password"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          },
+          "identifier": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 320
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identifier"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "new_password"
+        ],
+        "title": "ResetRequest",
+        "description": "Con el enlace (`token`) o con el código de 6 dígitos (`identifier` + `code`)."
+      },
       "ScanOut": {
         "properties": {
           "registered": {
@@ -8791,6 +10317,55 @@
         ],
         "title": "TestFlow"
       },
+      "TestFlowDetail": {
+        "properties": {
+          "flow_id": {
+            "type": "integer",
+            "title": "Flow Id"
+          },
+          "true_label": {
+            "$ref": "#/components/schemas/TrafficClass"
+          },
+          "family": {
+            "type": "string",
+            "title": "Family"
+          },
+          "attributes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AttributeValue"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attributes",
+            "description": "Los 68 atributos en el orden del esquema; null si el conjunto de prueba no está disponible (ver `attributes_unavailable`)."
+          },
+          "attributes_unavailable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attributes Unavailable"
+          }
+        },
+        "type": "object",
+        "required": [
+          "flow_id",
+          "true_label",
+          "family",
+          "attributes"
+        ],
+        "title": "TestFlowDetail"
+      },
       "TestFlowPage": {
         "properties": {
           "items": {
@@ -9159,6 +10734,18 @@
               }
             ],
             "title": "Full Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 320
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
           }
         },
         "type": "object",
@@ -9190,6 +10777,17 @@
             ],
             "title": "Full Name"
           },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
           "active": {
             "type": "boolean",
             "title": "Active"
@@ -9213,6 +10811,19 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Login At",
+            "description": "Inicio de la última sesión (null si nunca inició sesión)."
           }
         },
         "type": "object",
@@ -9317,6 +10928,19 @@
             ],
             "title": "Full Name",
             "description": "Nombre completo: null o vacío lo borra; si se omite, no cambia."
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 320
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email",
+            "description": "Correo: null o vacío lo borra; si se omite, no cambia."
           }
         },
         "type": "object",
