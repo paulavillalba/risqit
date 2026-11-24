@@ -150,8 +150,8 @@ function FeedLine({ c }: { c: Schemas["ClassificationOut"] }) {
         {c.alert && (
           <>
             {" "}
-            <Link to={`/alertas/${c.alert.id}`}>
-              alerta {c.alert.id} ({STATE_LABEL[c.alert.severity] ?? c.alert.severity})
+            <Link to={`/alertas/${c.alert.id}`} aria-label={`Alerta ${c.alert.id}, severidad ${STATE_LABEL[c.alert.severity] ?? c.alert.severity}`}>
+              #{c.alert.id} {STATE_LABEL[c.alert.severity] ?? c.alert.severity}
             </Link>
           </>
         )}
