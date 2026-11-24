@@ -16,7 +16,7 @@ vector de estado, sin ruido), con un **SVM clásico (control)** que separa "mét
 laboratorio entrena modelos de usuario aislados en el volumen `lab`.
 
 Documentación: plan y decisiones en `docs/PLAN.md`; esquema de la base en `docs/db-schema.md`;
-contrato de la API en `docs/openapi.json` (2.1.0); versiones en `docs/VERSIONES.md`; trazabilidad
+contrato de la API en `docs/openapi.json` (2.2.0); versiones en `docs/VERSIONES.md`; trazabilidad
 de requisitos en `docs/TRAZABILIDAD.md`; puntos de control de cada incremento en `docs/checkpoints/`.
 
 ---
@@ -143,8 +143,10 @@ el mismo pipeline, pliegues y búsqueda de hiperparámetros del experimento, o p
 entrenamiento existente. Antes de elegir el archivo se muestran los límites. El análisis previo no
 guarda nada: informa columnas usadas y excluidas con el motivo, limpieza por regla y por clase,
 tarea, qubits, submuestreo y un checklist. Solo se puede confirmar si el checklist pasa entero.
-**Las columnas de puertos se excluyen siempre**: son un atajo que identifica el servicio y no el
-comportamiento, igual que `Destination Port` en el experimento (Engelen et al., 2021; Arp et al., 2022).
+**Las columnas de puertos se excluyen por defecto**: son un atajo que identifica el servicio y no
+el comportamiento, igual que `Destination Port` en el experimento (Engelen et al., 2021; Arp et al.,
+2022). El analista puede volver a incluir cada una desde el informe previo. En ese caso se muestra una
+advertencia, y la decisión queda en la ficha del conjunto y en la auditoría.
 
 ## 8. Protección de datos personales (Ley 25.326)
 

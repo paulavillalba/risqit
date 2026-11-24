@@ -172,14 +172,14 @@ Diseño: `docs/db-schema.md`, parte II. Toda la interfaz y la documentación, en
 | 7.4d Reportes: botones de exportación CSV y vista imprimible (guardar como PDF desde el navegador) de comparación, historial, alertas y retroalimentación ☑ | Se ven bien impresos (CSS de impresión) |
 | 7.5 Playwright: funciones Must en Chromium, Firefox y Edge (P13) ☑ | Los 3 navegadores en verde: 46 pruebas (15 × 3 + preparación), más 7 de encabezados de seguridad por navegador desde el 9.2. Edge se instala dentro de la imagen de Playwright (sin `sudo` en WSL): P13 resuelto sin contingencia |
 
-## Incremento 8 — Should y Could (RF-CLA-02, RF-TAB-02, RF-TAB-03)
+## Incremento 8 — Should y Could (RF-CLA-02, RF-TAB-02, RF-TAB-03) ☑ (23/11; `docs/checkpoints/7-9-cierre.md`, anexo)
 
 | Tarea | Criterio de finalización |
 |---|---|
 | 8.1 Lote CSV: límite de tamaño, resumen estadístico, tope configurable de filas para el QSVC — **servicio hecho en el 6; pantalla (pestaña "Lote CSV") hecha en el 7** ☑ | Tests: archivo excedido → 413; filas inválidas informadas |
-| 8.2 Curvas de F1 macro vs. tamaño y vs. desbalance | Se ven en el tablero |
-| 8.3 Importancia por permutación: top 15 con desvío + aclaración sobre atributos correlacionados | Se ve en el tablero (solo RF y XGB) |
-| 8.4 Mapa de calor tamaño × proporción (solo binaria) | Se ve en el tablero |
+| 8.2 Curvas de F1 macro vs. tamaño y vs. desbalance ☑ | Se ven en el tablero |
+| 8.3 Importancia por permutación: top 15 con desvío + aclaración sobre atributos correlacionados ☑ | Se ve en el tablero (solo RF y XGB) |
+| 8.4 Mapa de calor tamaño × proporción (solo binaria) ☑ | Se ve en el tablero |
 
 ## Incremento 9 — Cierre ☑ (23/11; `docs/checkpoints/7-9-cierre.md`)
 
@@ -209,7 +209,7 @@ Diseño: `docs/db-schema.md`, parte II. Toda la interfaz y la documentación, en
 | 25/11 | 7.4b–7.4d (alertas, simulación, estado, laboratorio, comparación, reportes) |
 | 26/11 | 7.5 Playwright en Chromium, Firefox y Edge; 8.2–8.4 en el tablero |
 | 27/11 | 9 (README con Ley 25.326, encabezados de seguridad, RNF-05 en un clon limpio, trazabilidad, resumen final) |
-| 23/11 (noche, adelantado) | Contrato 2.1.0 aprobado; 7 ☑ y 9 ☑. **Queda: 8.2–8.4 (pantallas de curvas, importancia y mapa de calor; servicio ya hecho) si lo pedís** |
+| 23/11 (noche, adelantado) | Contrato 2.1.0 aprobado; 7 ☑ y 9 ☑. 7 y 9 aprobados; 8.2–8.4 ☑ y puertos a pedido (contrato 2.2.0) |
 | 28–29/11 | Margen |
 | 30/11 | Entrega (sin trabajo planificado) |
 

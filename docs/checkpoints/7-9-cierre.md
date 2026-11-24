@@ -99,3 +99,35 @@ datos sintéticos aleatorios: no son resultados del experimento.
   la interfaz nueva y la migración `0003` aplicada.
 - **Incremento 8:** si lo querés, son las pantallas de curvas de F1, la importancia (top 15) y el
   mapa de calor. El servicio ya está.
+
+---
+
+## Anexo (23/11, después de la aprobación de 7 y 9)
+
+Se aprobaron los incrementos 7 y 9 y las decisiones 2 y 3. Después llegaron dos pedidos más:
+
+1. **Inclusión de puertos a pedido (contrato 2.2.0).** Las columnas de puertos siguen excluidas por
+   defecto, pero el analista puede volver a incluir cada una desde el informe previo ("Incluir
+   … igualmente"). El análisis se vuelve a correr solo. La columna pasa a ser un atributo y se
+   muestra la advertencia "Atajo: identifica el servicio, no el comportamiento", que también queda
+   visible en la ficha.
+   - La decisión se guarda en `informeConjuntoDatos` (`ports_kept`, `columns[].port`) y en el evento
+     `carga_conjunto` (`puertosIncluidos`). No hay columnas ni migración nuevas.
+   - Nombrar una columna que no es un puerto hace fallar el checklist.
+   - Parámetro `keep_ports` en `POST /api/datasets/analyze` y `POST /api/datasets`; la versión pasó a
+     2.2.0 (siguen siendo 61 operaciones).
+   - Si un entrenamiento incluyó un puerto, el conjunto a clasificar también tiene que incluirlo. Si
+     no, se rechaza con la lista de atributos faltantes (regla existente).
+2. **Incremento 8 en el Panel:**
+   - **8.2:** curvas de F1 macro vs. tamaño (50 % de ataque) y vs. proporción de ataque (n = 2.000),
+     con la media ± desvío de las 5 repeticiones.
+   - **8.3:** importancia por permutación, top 15 con desvío y la aclaración sobre atributos
+     correlacionados, solo para RF y XGBoost.
+   - **8.4:** mapa de calor tamaño × proporción, uno por modelo, solo en la binaria.
+   - Los cuatro colores por modelo se validaron para daltonismo. Dos tienen poco contraste con el
+     fondo, así que cada gráfico tiene una vista de tabla, y el SVM de control va en línea punteada.
+   - El eje vertical de las curvas no empieza en 0 (se aclara en la pantalla): con 0–1 las curvas
+     quedaban superpuestas.
+
+**Suite al cierre del anexo:** experimental 150 ✓ · servicio 211 ✓ · Vitest 20 ✓ · Playwright 70 ✓
+(23 × 3 navegadores + preparación) · `smoke-real` OK · lint limpio. **Total: 451.**
