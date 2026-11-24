@@ -70,7 +70,7 @@ def events(db, kind: EventType) -> list[AuditEvent]:
 # --- email -------------------------------------------------------------------------------
 
 
-def test_email_is_optional_unique_case_insensitive_and_audited(db):
+def test_email_is_required_on_create_unique_case_insensitive_and_audited(db):
     admin = logged_in(db, "synthetic-admin")
     address = synthetic_address()
     r = admin.post(

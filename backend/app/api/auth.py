@@ -34,6 +34,11 @@ class Me(BaseModel):
     email: str | None = None
     profile: ProfileRef
     permissions: list[str]
+    must_change_password: bool = Field(
+        default=False,
+        description="La contraseña la puso un administrador: hasta cambiarla, solo se permiten "
+        "GET /api/auth/me, POST /api/auth/password y POST /api/auth/logout.",
+    )
 
 
 class MeUpdate(BaseModel):
@@ -81,6 +86,7 @@ def _me(ctx: AuthContext) -> Me:
         email=ctx.user.email,
         profile=ProfileRef(id=profile.id, name=profile.name, active=profile.active),
         permissions=sorted(ctx.permissions),
+        must_change_password=ctx.user.must_change_password,
     )
 
 
@@ -206,17 +212,30 @@ def reset_password(body: ResetRequest, request: Request, db: DB) -> None:
     db.commit()
 
 
-@router.post("/password", status_code=status.HTTP_204_NO_CONTENT, responses=errors(400))
+@router.post("/password", status_code=status.HTTP_204_NO_CONTENT, responses=errors(400, 422))
 def change_password(body: PasswordChange, request: Request, ctx: CurrentSession, db: DB) -> None:
-    """Cambia la contraseña propia y revoca las demás sesiones del usuario."""
+    """Cambia la contraseña propia y revoca las demás sesiones del usuario. También es el cambio
+    obligatorio del primer ingreso (o después de un restablecimiento por un administrador)."""
     user = db.merge(ctx.user)
     if not passwords.verify_password(user.password_hash, body.current_password):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "La contraseña actual no es correcta.")
+    if body.new_password == body.current_password:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "La contraseña nueva tiene que ser distinta de la actual.",
+        )
     try:
         passwords.check_policy(body.new_password, user.username)
     except passwords.PasswordPolicyError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    forced = user.must_change_password
     user.password_hash = passwords.hash_password(body.new_password)
+    user.must_change_password = False
     auth.revoke_user_sessions(db, user.id, keep_session_id=ctx.session.id)
-    audit.record(db, EventType.PASSWORD_CHANGED, user_id=user.id, request=request)
+    audit.record(
+        db,
+        EventType.FORCED_PASSWORD_CHANGE if forced else EventType.PASSWORD_CHANGED,
+        user_id=user.id,
+        request=request,
+    )
     db.commit()

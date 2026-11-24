@@ -40,6 +40,11 @@ class UserOut(BaseModel):
     last_login_at: datetime | None = Field(
         default=None, description="Inicio de la última sesión (null si nunca inició sesión)."
     )
+    must_change_password: bool = Field(
+        default=False,
+        description="Tiene que elegir su contraseña en el próximo ingreso (la puso un "
+        "administrador).",
+    )
 
 
 class RecoverySent(BaseModel):
@@ -51,7 +56,11 @@ class UserCreate(BaseModel):
     password: str = Field(min_length=1, max_length=passwords.MAX_LENGTH)
     profile_id: int
     full_name: str | None = Field(default=None, max_length=200)
-    email: str | None = Field(default=None, max_length=320)
+    email: str = Field(
+        min_length=1,
+        max_length=320,
+        description="Obligatorio desde el contrato 2.5.0 (lo necesita la recuperación).",
+    )
 
 
 class UserUpdate(BaseModel):
@@ -81,6 +90,7 @@ def _out(user: User, last_login: datetime | None = None) -> UserOut:
         locked_until=user.locked_until,
         created_at=user.created_at,
         last_login_at=last_login,
+        must_change_password=user.must_change_password,
     )
 
 
@@ -133,12 +143,19 @@ def create_user(body: UserCreate, request: Request, ctx: CanManageUsers, db: DB)
         email = emailaddr.normalize(body.email)
     except (fullname.FullNameError, emailaddr.EmailError) as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    if email is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "El correo es obligatorio: lo necesita la recuperación de contraseña.",
+        )
     user = User(
         username=username,
         full_name=full_name,
         email=email,
         password_hash=passwords.hash_password(body.password),
         profile_id=profile.id,
+        # The administrator knows this password: the user must choose their own on first login.
+        must_change_password=True,
     )
     db.add(user)
     try:
@@ -207,6 +224,7 @@ def update_user(
         user.password_hash = passwords.hash_password(body.password)
         user.failed_attempts = 0
         user.locked_until = None
+        user.must_change_password = True  # chosen by the administrator: change on next login
         changes["contrasena"] = "restablecida"
     if "full_name" in body.model_fields_set:
         try:

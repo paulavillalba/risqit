@@ -1,7 +1,10 @@
 """Password policy and hashing (RF-AUT-01).
 
-Policy: at least 12 characters, not in the local list of common passwords, no composition rules
-(NIST SP 800-63B). Hashing: Argon2id with argon2-cffi's defaults (RFC 9106 low-memory profile).
+Policy: at least 12 characters, not in the local list of common passwords, not the username, and
+no composition rules (NIST SP 800-63B-4, 2025, "Password Verifiers" item 5 and Appendix A). The
+frontend shows the same checks live (frontend/src/components/password.tsx) with a copy of the list
+in frontend/public/common-passwords.txt, which a Vitest test keeps identical.
+Hashing: Argon2id with argon2-cffi's defaults (RFC 9106 low-memory profile).
 """
 
 from functools import lru_cache

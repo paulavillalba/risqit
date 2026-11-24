@@ -3,7 +3,7 @@
   "info": {
     "title": "RisQit API",
     "description": "Detección de intrusiones híbrida clásico-cuántica sobre CIC-IDS2017.",
-    "version": "2.4.0"
+    "version": "2.5.0"
   },
   "paths": {
     "/api/health": {
@@ -61,7 +61,7 @@
             "description": "Usuario o contraseña incorrectos."
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -106,7 +106,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -148,7 +148,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -198,7 +198,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -270,7 +270,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -325,7 +325,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -363,7 +363,7 @@
           "auth"
         ],
         "summary": "Change Password",
-        "description": "Cambia la contraseña propia y revoca las demás sesiones del usuario.",
+        "description": "Cambia la contraseña propia y revoca las demás sesiones del usuario. También es el cambio\nobligatorio del primer ingreso (o después de un restablecimiento por un administrador).",
         "operationId": "change_password_api_auth_password_post",
         "requestBody": {
           "content": {
@@ -390,7 +390,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -410,11 +410,11 @@
             }
           },
           "422": {
-            "description": "Validation Error",
+            "description": "Los datos no son válidos (el mensaje dice cuál).",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorOut"
                 }
               }
             }
@@ -456,7 +456,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -506,7 +506,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -589,7 +589,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -672,7 +672,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -748,7 +748,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -794,7 +794,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -844,7 +844,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -927,7 +927,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1090,7 +1090,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1180,7 +1180,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1243,7 +1243,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1305,7 +1305,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1351,7 +1351,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1405,7 +1405,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1481,7 +1481,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1531,7 +1531,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1583,7 +1583,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1625,7 +1625,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1678,7 +1678,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1762,7 +1762,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1858,7 +1858,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1964,7 +1964,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2071,7 +2071,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2161,7 +2161,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2240,7 +2240,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2303,7 +2303,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2388,7 +2388,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2499,7 +2499,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2580,7 +2580,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2662,7 +2662,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2734,7 +2734,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2816,7 +2816,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2888,7 +2888,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2971,7 +2971,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3156,7 +3156,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3308,7 +3308,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3460,7 +3460,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3613,7 +3613,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3686,7 +3686,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3748,7 +3748,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3791,7 +3791,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3940,7 +3940,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3996,7 +3996,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4122,7 +4122,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4259,7 +4259,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4322,7 +4322,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4403,7 +4403,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4486,7 +4486,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4548,7 +4548,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4600,7 +4600,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4672,7 +4672,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4749,7 +4749,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4801,7 +4801,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4843,7 +4843,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4940,7 +4940,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5089,7 +5089,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5202,7 +5202,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5265,7 +5265,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5336,7 +5336,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5412,7 +5412,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5462,7 +5462,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5545,7 +5545,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5618,7 +5618,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5692,7 +5692,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5758,7 +5758,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5808,7 +5808,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5891,7 +5891,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -6007,7 +6007,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -6100,7 +6100,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -6194,7 +6194,7 @@
             }
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
             "content": {
               "application/json": {
                 "schema": {
@@ -7955,6 +7955,18 @@
           "detail": {
             "type": "string",
             "title": "Detail"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "Código estable para la interfaz; hoy solo «cambio_contrasena_requerido» (403 mientras el usuario no eligió su contraseña)."
           }
         },
         "type": "object",
@@ -8017,7 +8029,8 @@
           "solicitud_recuperacion",
           "restablecimiento_contrasena",
           "envio_correo",
-          "fallo_envio_correo"
+          "fallo_envio_correo",
+          "cambio_contrasena_obligatorio"
         ],
         "title": "EventType"
       },
@@ -8746,6 +8759,12 @@
             },
             "type": "array",
             "title": "Permissions"
+          },
+          "must_change_password": {
+            "type": "boolean",
+            "title": "Must Change Password",
+            "description": "La contraseña la puso un administrador: hasta cambiarla, solo se permiten GET /api/auth/me, POST /api/auth/password y POST /api/auth/logout.",
+            "default": false
           }
         },
         "type": "object",
@@ -10736,23 +10755,19 @@
             "title": "Full Name"
           },
           "email": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 320
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email"
+            "type": "string",
+            "maxLength": 320,
+            "minLength": 1,
+            "title": "Email",
+            "description": "Obligatorio desde el contrato 2.5.0 (lo necesita la recuperación)."
           }
         },
         "type": "object",
         "required": [
           "username",
           "password",
-          "profile_id"
+          "profile_id",
+          "email"
         ],
         "title": "UserCreate"
       },
@@ -10824,6 +10839,12 @@
             ],
             "title": "Last Login At",
             "description": "Inicio de la última sesión (null si nunca inició sesión)."
+          },
+          "must_change_password": {
+            "type": "boolean",
+            "title": "Must Change Password",
+            "description": "Tiene que elegir su contraseña en el próximo ingreso (la puso un administrador).",
+            "default": false
           }
         },
         "type": "object",

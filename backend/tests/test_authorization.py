@@ -7,7 +7,7 @@ from app.api.deps import GUARD_MARK, PUBLIC_ROUTES
 from app.db.enums import EventType
 from app.db.models import AuditEvent, Profile
 from app.main import API_PREFIX, ROUTERS, app
-from tests.conftest import ORIGIN, logged_in, make_user, new_client
+from tests.conftest import ORIGIN, logged_in, login, make_user, new_client
 
 
 def _guards(dependant) -> list:
@@ -187,6 +187,7 @@ def test_auditor_is_read_only(db_url, db):
                 "username": "x-user",
                 "password": "a long synthetic phrase",
                 "profile_id": 1,
+                "email": "x-user@example.test",
             },
         ).status_code
         == 403
@@ -215,3 +216,32 @@ def test_every_setting_has_bounds():
     from app.db.enums import SettingKey
 
     assert set(SETTING_BOUNDS) == set(SettingKey)
+
+
+def test_pending_password_change_blocks_every_route_but_three(db_url, db):
+    """Contract 2.5.0: while debeCambiarContrasenaUsuario is set, every guarded route answers
+    403 cambio_contrasena_requerido except GET /me, POST /password and POST /logout."""
+    from app.api.deps import ALLOWED_WHILE_FORCED, PASSWORD_CHANGE_REQUIRED
+
+    user = make_user(db, "synthetic-forced")  # Administrador: every permission
+    user.must_change_password = True
+    db.commit()
+    c = new_client()
+    assert login(c, "synthetic-forced").status_code == 200
+    walked = {(m, p) for m, p, _ in _api_routes()}
+    assert ALLOWED_WHILE_FORCED <= walked
+    checked = 0
+    for method, path, _ in sorted(_api_routes(), key=lambda r: (r[1], r[0])):
+        if (method, path) in PUBLIC_ROUTES or (method, path) in ALLOWED_WHILE_FORCED:
+            continue
+        concrete = path
+        while "{" in concrete:
+            start = concrete.index("{")
+            concrete = concrete[:start] + "1" + concrete[concrete.index("}") + 1 :]
+        r = c.request(method, concrete, json={})
+        assert r.status_code == 403, (method, path, r.status_code)
+        assert r.json()["code"] == PASSWORD_CHANGE_REQUIRED, (method, path)
+        checked += 1
+    assert checked > 60
+    assert c.get("/api/auth/me").status_code == 200
+    assert c.post("/api/auth/logout").status_code == 204

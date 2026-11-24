@@ -4,7 +4,8 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.api import (
@@ -22,6 +23,7 @@ from app.api import (
     profiles,
     users,
 )
+from app.api.deps import PasswordChangeRequiredError
 from app.api.errors import errors
 from app.config import get_settings
 from app.db.session import get_engine
@@ -69,7 +71,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="RisQit API",
-    version="2.4.0",  # frozen contract (docs/openapi.json)
+    version="2.5.0",  # frozen contract (docs/openapi.json)
     description="Detección de intrusiones híbrida clásico-cuántica sobre CIC-IDS2017.",
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
@@ -90,6 +92,13 @@ ROUTERS = (
 )
 
 origin.install(app)
+
+
+@app.exception_handler(PasswordChangeRequiredError)
+async def _password_change_required(_: Request, exc: PasswordChangeRequiredError) -> JSONResponse:
+    return JSONResponse({"detail": exc.detail, "code": exc.code}, status_code=exc.status_code)
+
+
 for router in ROUTERS:
     # Every non-public route can answer 401 (no session) and 403 (permission or Origin).
     common = {} if router is health.router else errors(401, 403)

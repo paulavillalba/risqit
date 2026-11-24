@@ -203,6 +203,11 @@ class User(Base):
     recovery_attempts: Mapped[int] = mapped_column(
         "intentosRecuperacionUsuario", SmallInteger, nullable=False, server_default=text("0")
     )
+    # Contract 2.5.0 (migration 0006): the password was set by an administrator; until the user
+    # chooses their own, only the password change, /api/auth/me and logout are allowed.
+    must_change_password: Mapped[bool] = mapped_column(
+        "debeCambiarContrasenaUsuario", Boolean, nullable=False, server_default=text("false")
+    )
 
     profile: Mapped[Profile] = relationship(lazy="joined", innerjoin=True)
 

@@ -3,7 +3,7 @@
 from typing import Any
 
 from fastapi import HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.db.enums import EventType
@@ -34,12 +34,18 @@ def guarded_commit(db: Session, request: Request, ctx: AuthContext, detail: dict
 
 class ErrorOut(BaseModel):
     detail: str
+    code: str | None = Field(
+        default=None,
+        description="Código estable para la interfaz; hoy solo «cambio_contrasena_requerido» "
+        "(403 mientras el usuario no eligió su contraseña).",
+    )
 
 
 _DESCRIPTIONS = {
     400: "Pedido incorrecto.",
     401: "Sin sesión, o la sesión venció o fue revocada.",
-    403: "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+    403: "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario "
+    "todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
     404: "El recurso no existe.",
     409: "Conflicto con el estado actual (nombre repetido o último gestor de perfiles).",
     413: "El archivo supera el tamaño máximo configurado.",

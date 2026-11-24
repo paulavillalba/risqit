@@ -209,6 +209,8 @@ def reset_password(
     user.password_hash = passwords.hash_password(new_password)
     user.failed_attempts = 0
     user.locked_until = None
+    # The user chose this password themselves: a pending forced change no longer applies.
+    user.must_change_password = False
     clear(user)
     auth.revoke_user_sessions(db, user.id)
     audit.record(

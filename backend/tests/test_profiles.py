@@ -100,6 +100,7 @@ def test_full_name_is_optional_editable_and_audited(db_url, db):
             "password": PASSWORD,
             "profile_id": analyst_profile,
             "full_name": "  Ana   Sintética ",
+            "email": "synthetic.named@example.test",
         },
     ).json()
     assert created["full_name"] == "Ana Sintética"  # trimmed, inner spaces collapsed
@@ -113,8 +114,12 @@ def test_full_name_is_optional_editable_and_audited(db_url, db):
     assert admin.patch(f"/api/users/{uid}", json={"full_name": "a\tb\x07"}).status_code == 422
 
     # the user edits their own name in "Mi cuenta"; the menu reads it from /api/auth/me
+    # (after choosing their own password: an admin-created account must change it first)
     me = new_client()
     assert login(me, "synthetic.named").status_code == 200
+    assert me.patch("/api/auth/me", json={"full_name": "Ana S."}).status_code == 403
+    changed = {"current_password": PASSWORD, "new_password": "frase propia sintetica 9"}
+    assert me.post("/api/auth/password", json=changed).status_code == 204
     assert me.get("/api/auth/me").json()["full_name"] == "Ana María Sintética"
     assert me.patch("/api/auth/me", json={"full_name": "Ana S."}).json()["full_name"] == "Ana S."
     assert me.patch("/api/auth/me", json={"full_name": ""}).json()["full_name"] is None  # cleared
@@ -154,29 +159,58 @@ def test_create_user_validates_and_audits(db_url, db):
     analyst = profile_id(db, "Analista")
     ok = admin.post(
         "/api/users",
-        json={"username": "Synthetic.New", "password": PASSWORD, "profile_id": analyst},
+        json={
+            "username": "Synthetic.New",
+            "password": PASSWORD,
+            "profile_id": analyst,
+            "email": "synthetic.new@example.test",
+        },
     )
     assert ok.status_code == 201 and ok.json()["username"] == "synthetic.new"
     assert (
         admin.post(
             "/api/users",
-            json={"username": "synthetic.new", "password": PASSWORD, "profile_id": analyst},
+            json={
+                "username": "synthetic.new",
+                "password": PASSWORD,
+                "profile_id": analyst,
+                "email": "synthetic.other@example.test",
+            },
         ).status_code
         == 409
     )
     assert (
         admin.post(
-            "/api/users", json={"username": "ab", "password": PASSWORD, "profile_id": analyst}
+            "/api/users",
+            json={
+                "username": "ab",
+                "password": PASSWORD,
+                "profile_id": analyst,
+                "email": "synthetic.ab@example.test",
+            },
         ).status_code
         == 422
     )
     assert (
         admin.post(
             "/api/users",
-            json={"username": "synthetic-weak", "password": "qwerty123456", "profile_id": analyst},
+            json={
+                "username": "synthetic-weak",
+                "password": "qwerty123456",
+                "profile_id": analyst,
+                "email": "synthetic.weak@example.test",
+            },
         ).status_code
         == 422
     )
+    # Contract 2.5.0: the email is required when creating a user (recovery needs it).
+    for missing in ({}, {"email": ""}, {"email": "   "}):
+        r = admin.post(
+            "/api/users",
+            json={"username": "synthetic-nomail", "password": PASSWORD, "profile_id": analyst}
+            | missing,
+        )
+        assert r.status_code == 422, missing
     assert "alta_usuario" in event_types(db)
     assert login(new_client(), "synthetic.new").status_code == 200
 
@@ -223,6 +257,7 @@ def test_user_manager_cannot_escalate_privileges(db_url, db):
                 "username": "synthetic-evil",
                 "password": PASSWORD,
                 "profile_id": profile_id(db, "Administrador"),
+                "email": "synthetic.evil@example.test",
             },
         ).status_code
         == 403

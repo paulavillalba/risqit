@@ -30,6 +30,25 @@ PUBLIC_ROUTES = {
 GUARD_MARK = "__risqit_guard__"
 
 UNAUTHENTICATED = "Tenés que iniciar sesión."
+PASSWORD_CHANGE_REQUIRED = "cambio_contrasena_requerido"
+PASSWORD_CHANGE_MESSAGE = "Tenés que elegir tu contraseña antes de seguir."
+# The only routes a user with a password set by an administrator can reach (contract 2.5.0).
+ALLOWED_WHILE_FORCED = {
+    ("GET", "/api/auth/me"),
+    ("POST", "/api/auth/password"),
+    ("POST", "/api/auth/logout"),
+}
+
+
+class PasswordChangeRequiredError(HTTPException):
+    """403 with `code` = cambio_contrasena_requerido (see app.main's handler)."""
+
+    code = PASSWORD_CHANGE_REQUIRED
+
+    def __init__(self) -> None:
+        super().__init__(status.HTTP_403_FORBIDDEN, PASSWORD_CHANGE_MESSAGE)
+
+
 FORBIDDEN = "No tenés permiso para esta acción."
 
 
@@ -56,6 +75,22 @@ def require_session(request: Request, db: DB) -> AuthContext:
     db.commit()  # persists the refreshed activity, or the revocation of an idle session
     if ctx is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, UNAUTHENTICATED)
+    if ctx.user.must_change_password and (
+        (request.method, request.url.path) not in ALLOWED_WHILE_FORCED
+    ):
+        audit.record(
+            db,
+            EventType.ACCESS_DENIED,
+            user_id=ctx.user.id,
+            request=request,
+            detail={
+                "motivo": PASSWORD_CHANGE_REQUIRED,
+                "metodo": request.method,
+                "ruta": request.url.path,
+            },
+        )
+        db.commit()
+        raise PasswordChangeRequiredError()
     return ctx
 
 
