@@ -6,7 +6,7 @@ import { ConfirmDialog, RowMenu, SidePanel } from "../components/overlays";
 import { Badge, ErrorBox, Field, Notice, PageHeader, QueryState } from "../components/ui";
 import { useAuth } from "../lib/auth";
 import { dateTime } from "../lib/format";
-import { PASSWORD_POLICY } from "./Login";
+import { NewPasswordFields, useNewPassword } from "../components/password";
 
 type User = Schemas["UserOut"];
 type Action =
@@ -61,7 +61,13 @@ export function UsersPage() {
                   <tr key={u.id}>
                     <td className="mono">{u.username}</td>
                     <td>{u.full_name ?? <span className="muted">—</span>}</td>
-                    <td>{u.email ?? <span className="muted">sin correo</span>}</td>
+                    <td>
+                      {u.email ?? (
+                        <Badge value="sin-correo" kind="warn">
+                          Sin correo
+                        </Badge>
+                      )}
+                    </td>
                     <td>
                       <Badge value={u.profile.name} kind={u.profile.active ? "violet" : "neutral"}>
                         {u.profile.name}
@@ -76,6 +82,10 @@ export function UsersPage() {
                       ) : locked(u) ? (
                         <Badge value="bloqueado" kind="warn">
                           Bloqueado hasta las {new Date(u.locked_until!).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
+                        </Badge>
+                      ) : u.must_change_password ? (
+                        <Badge value="cambio-pendiente" kind="info">
+                          Debe elegir contraseña
                         </Badge>
                       ) : (
                         <Badge value="activo" kind="ok">
@@ -145,7 +155,8 @@ function UserForm({
   const [fullName, setFullName] = useState(user?.full_name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
   const [profileId, setProfileId] = useState(user ? String(user.profile.id) : "");
-  const [password, setPassword] = useState("");
+  const pw = useNewPassword(username);
+  const password = pw.password;
   const save = useMutation({
     mutationFn: () => {
       const common = { full_name: fullName.trim() || null, email: email.trim() || null };
@@ -154,7 +165,9 @@ function UserForm({
         if (Number(profileId) !== user.profile.id) body.profile_id = Number(profileId);
         return call(api.PATCH("/api/users/{user_id}", { params: { path: { user_id: user.id } }, body }));
       }
-      return call(api.POST("/api/users", { body: { ...common, username, password, profile_id: Number(profileId) } }));
+      return call(
+        api.POST("/api/users", { body: { ...common, email: email.trim(), username, password, profile_id: Number(profileId) } }),
+      );
     },
     onSuccess: (u) => {
       qc.invalidateQueries({ queryKey: ["users"] });
@@ -164,7 +177,7 @@ function UserForm({
   const id = "user-form";
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate();
+    if (user || pw.ready) save.mutate();
   }
   return (
     <SidePanel
@@ -177,7 +190,7 @@ function UserForm({
           <button type="button" className="secondary" onClick={onClose}>
             Cancelar
           </button>
-          <button type="submit" form={id} disabled={save.isPending}>
+          <button type="submit" form={id} disabled={save.isPending || (!user && (!pw.ready || !email.trim()))}>
             {save.isPending ? "Guardando…" : user ? "Guardar cambios" : "Crear usuario"}
           </button>
         </>
@@ -198,8 +211,18 @@ function UserForm({
         <Field label="Nombre completo (opcional)">
           <input maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} />
         </Field>
-        <Field label="Correo (opcional)" hint="Para recuperar la contraseña por correo. No puede repetirse entre usuarios.">
-          <input type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
+        <Field
+          label={user ? "Correo" : "Correo (obligatorio)"}
+          hint="Para recuperar la contraseña por correo. No puede repetirse entre usuarios."
+        >
+          <input
+            type="email"
+            maxLength={254}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="off"
+            required={!user}
+          />
         </Field>
         <Field label="Perfil">
           <select value={profileId} onChange={(e) => setProfileId(e.target.value)} required>
@@ -215,11 +238,11 @@ function UserForm({
           </select>
         </Field>
         {!user && (
-          <Field label="Contraseña inicial">
-            <input type="password" autoComplete="new-password" minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} required />
-          </Field>
+          <>
+            <NewPasswordFields {...pw.fields} label="Contraseña inicial" />
+            <Notice kind="info">En el primer ingreso el usuario va a tener que elegir su propia contraseña.</Notice>
+          </>
         )}
-        {!user && <p className="hint">{PASSWORD_POLICY}</p>}
         {user && Number(profileId) !== user.profile.id && (
           <Notice kind="warn">Al cambiar el perfil se cierran las sesiones abiertas del usuario.</Notice>
         )}
@@ -231,11 +254,10 @@ function UserForm({
 
 function PasswordForm({ user, onClose, onDone }: { user: User; onClose: () => void; onDone: (m: string) => void }) {
   const qc = useQueryClient();
-  const [password, setPassword] = useState("");
-  const [repeat, setRepeat] = useState("");
-  const mismatch = repeat.length > 0 && password !== repeat;
+  const pw = useNewPassword(user.username);
   const save = useMutation({
-    mutationFn: () => call(api.PATCH("/api/users/{user_id}", { params: { path: { user_id: user.id } }, body: { password } })),
+    mutationFn: () =>
+      call(api.PATCH("/api/users/{user_id}", { params: { path: { user_id: user.id } }, body: { password: pw.password } })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["users"] });
       onDone(`Contraseña de ${user.username} restablecida; sus sesiones se cerraron.`);
@@ -245,14 +267,14 @@ function PasswordForm({ user, onClose, onDone }: { user: User; onClose: () => vo
     <SidePanel
       open
       title={`Restablecer la contraseña de ${user.username}`}
-      subtitle="Elegís vos la contraseña nueva y se la comunicás al usuario. Para que la elija él, usá «Enviar correo de recuperación»."
+      subtitle="Elegís vos una contraseña provisoria y se la comunicás al usuario. Para que la elija directamente, usá «Enviar correo de recuperación»."
       onClose={onClose}
       footer={
         <>
           <button type="button" className="secondary" onClick={onClose}>
             Cancelar
           </button>
-          <button type="submit" form="password-form" disabled={save.isPending || mismatch}>
+          <button type="submit" form="password-form" disabled={save.isPending || !pw.ready}>
             Guardar contraseña
           </button>
         </>
@@ -262,18 +284,14 @@ function PasswordForm({ user, onClose, onDone }: { user: User; onClose: () => vo
         id="password-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!mismatch) save.mutate();
+          if (pw.ready) save.mutate();
         }}
       >
-        <Field label="Contraseña nueva">
-          <input type="password" autoComplete="new-password" minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} required />
-        </Field>
-        <p className="hint">{PASSWORD_POLICY}</p>
-        <Field label="Repetí la contraseña nueva">
-          <input type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} required />
-        </Field>
-        {mismatch && <Notice kind="error">Las contraseñas no coinciden.</Notice>}
-        <Notice kind="info">Se desbloquea la cuenta y se cierran todas sus sesiones.</Notice>
+        <NewPasswordFields {...pw.fields} />
+        <Notice kind="info">
+          Se desbloquea la cuenta y se cierran todas sus sesiones. En el próximo ingreso va a tener que elegir su propia
+          contraseña.
+        </Notice>
         <ErrorBox error={save.error} />
       </form>
     </SidePanel>

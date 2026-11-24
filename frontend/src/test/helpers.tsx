@@ -68,6 +68,8 @@ export function mockApi(routes: Record<string, unknown | Handler>) {
     else if (entry !== undefined) out = { body: entry };
     const status = out?.status ?? (out ? 200 : 404);
     const payload = out ? out.body : { detail: "No existe." };
+    if (url.pathname.endsWith(".txt") && typeof payload === "string")
+      return new Response(payload, { status, headers: { "Content-Type": "text/plain" } });
     return new Response(status === 204 ? null : JSON.stringify(payload), {
       status,
       headers: { "Content-Type": "application/json" },
@@ -76,8 +78,8 @@ export function mockApi(routes: Record<string, unknown | Handler>) {
   return calls;
 }
 
-export function renderWith(ui: ReactNode, { path = "/" }: { path?: string } = {}) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+export function renderWith(ui: ReactNode, { path = "/", client: given }: { path?: string; client?: QueryClient } = {}) {
+  const client = given ?? new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>

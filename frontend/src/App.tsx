@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from "react-router";
-import { ApiError, setUnauthorizedHandler } from "./api/client";
+import { ApiError, setPasswordChangeRequiredHandler, setUnauthorizedHandler } from "./api/client";
 import { Layout } from "./components/Layout";
 import { Loading, Notice, PageHeader } from "./components/ui";
 import { AuthProvider, markSessionExpired, useAuth } from "./lib/auth";
@@ -15,7 +15,7 @@ import { ComparisonDetailPage, ComparisonPage } from "./pages/Comparison";
 import { DashboardPage } from "./pages/Dashboard";
 import { DatasetDetailPage, DatasetsPage, NewDatasetPage } from "./pages/Datasets";
 import { HistoryPage } from "./pages/History";
-import { LoginPage, RecoverPage, ResetPage } from "./pages/Login";
+import { FORCED_CHANGE_PATH, ForcedChangePage, LoginPage, RecoverPage, ResetPage } from "./pages/Login";
 import { ModelsPage } from "./pages/Models";
 import { ProfilesPage } from "./pages/Profiles";
 import { SettingsPage } from "./pages/Settings";
@@ -50,6 +50,13 @@ function SessionWatcher({ client }: { client: QueryClient }) {
       client.setQueryData(["me"], null);
       navigate("/login");
     });
+    // The password was set by an administrator: the API only allows the change. Refresh "me"
+    // (it carries must_change_password) and show the "Elegí tu contraseña" screen.
+    setPasswordChangeRequiredHandler(() => {
+      if (window.location.pathname === FORCED_CHANGE_PATH) return;
+      client.invalidateQueries({ queryKey: ["me"] });
+      navigate(FORCED_CHANGE_PATH, { replace: true });
+    });
   }, [client, navigate]);
   return null;
 }
@@ -69,6 +76,8 @@ function RequireAuth({ children }: { children: ReactNode }) {
   const { me, loading } = useAuth();
   if (loading) return <Loading what="Verificando la sesión…" />;
   if (!me) return <Navigate to="/login" replace />;
+  // Nothing else (no sidebar, no screens) until the user chooses their own password.
+  if (me.must_change_password) return <Navigate to={FORCED_CHANGE_PATH} replace />;
   return <>{children}</>;
 }
 
@@ -98,6 +107,7 @@ export function AppRoutes({ client }: { client: QueryClient }) {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/recuperar" element={<RecoverPage />} />
         <Route path="/restablecer" element={<ResetPage />} />
+        <Route path={FORCED_CHANGE_PATH} element={<ForcedChangePage />} />
         <Route
           element={
             <RequireAuth>

@@ -1,7 +1,9 @@
 import { expect, test as setup } from "@playwright/test";
-import { ADMIN, ANALYST, AUDITOR } from "./users";
+import { ADMIN, ANALYST, AUDITOR, INITIAL_PASSWORD } from "./users";
 
-// Creates the synthetic analyst and auditor through the API, as the bootstrap admin.
+// Creates the synthetic analyst and auditor through the API, as the bootstrap admin. Since
+// contract 2.5.0 an account created by an administrator must choose its own password on the
+// first login: each user logs in once with the initial password and changes it to PASSWORD.
 setup("crear usuarios sintéticos", async ({ playwright, baseURL }) => {
   const api = await playwright.request.newContext({
     baseURL,
@@ -15,8 +17,19 @@ setup("crear usuarios sintéticos", async ({ playwright, baseURL }) => {
     [ANALYST, "Analista"],
     [AUDITOR, "Auditor"],
   ] as const) {
-    const r = await api.post("/api/users", { data: { ...user, profile_id: id(profile) } });
+    const r = await api.post("/api/users", {
+      data: { ...user, password: INITIAL_PASSWORD, profile_id: id(profile), email: `${user.username}@ejemplo.test` },
+    });
     expect([201, 409]).toContain(r.status()); // 409: already created by a previous browser run
+    if (r.status() !== 201) continue;
+    const own = await playwright.request.newContext({ baseURL, ignoreHTTPSErrors: true, extraHTTPHeaders: { Origin: baseURL! } });
+    const first = await own.post("/api/auth/login", { data: { username: user.username, password: INITIAL_PASSWORD } });
+    expect((await first.json()).must_change_password).toBe(true);
+    const changed = await own.post("/api/auth/password", {
+      data: { current_password: INITIAL_PASSWORD, new_password: user.password },
+    });
+    expect(changed.status()).toBe(204);
+    await own.dispose();
   }
   await api.dispose();
 });

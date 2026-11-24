@@ -4,7 +4,7 @@ import { api, call } from "../api/client";
 import { ErrorBox, Field, Notice, PageHeader } from "../components/ui";
 import { useAuth } from "../lib/auth";
 import { NAV, hasAny } from "../lib/nav";
-import { PASSWORD_POLICY } from "./Login";
+import { NewPasswordFields, PasswordInput, useNewPassword } from "../components/password";
 
 export function AccountPage() {
   const { me } = useAuth();
@@ -22,21 +22,18 @@ export function AccountPage() {
   });
   const dataChanged = fullName.trim() !== (me?.full_name ?? "") || email.trim().toLowerCase() !== (me?.email ?? "");
   const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
-  const [repeat, setRepeat] = useState("");
+  const pw = useNewPassword(me?.username ?? null, current);
   const change = useMutation({
     mutationFn: () =>
-      call(api.POST("/api/auth/password", { body: { current_password: current, new_password: next } })),
+      call(api.POST("/api/auth/password", { body: { current_password: current, new_password: pw.password } })),
     onSuccess: () => {
       setCurrent("");
-      setNext("");
-      setRepeat("");
+      pw.reset();
     },
   });
-  const mismatch = repeat.length > 0 && next !== repeat;
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (!mismatch) change.mutate();
+    if (pw.ready && current) change.mutate();
   }
   const screens = NAV.flatMap((g) => g.items).filter((i) => hasAny(me?.permissions ?? [], i.anyOf));
   return (
@@ -82,23 +79,13 @@ export function AccountPage() {
       </section>
       <section className="card">
         <h2>Cambiar contraseña</h2>
-        <p className="muted small">
-          {PASSWORD_POLICY} Al cambiarla se cierran tus otras sesiones.
-        </p>
+        <p className="muted small">Al cambiarla se cierran tus otras sesiones.</p>
         <form onSubmit={submit} className="form-narrow">
-          <Field label="Contraseña actual">
-            <input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
-          </Field>
-          <Field label="Contraseña nueva">
-            <input type="password" autoComplete="new-password" minLength={12} value={next} onChange={(e) => setNext(e.target.value)} required />
-          </Field>
-          <Field label="Repetí la contraseña nueva">
-            <input type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} required />
-          </Field>
-          {mismatch && <Notice kind="error">Las contraseñas no coinciden.</Notice>}
+          <PasswordInput label="Contraseña actual" autoComplete="current-password" value={current} onChange={setCurrent} required />
+          <NewPasswordFields {...pw.fields} />
           <ErrorBox error={change.error} />
-          {change.isSuccess && <Notice kind="ok">Contraseña actualizada.</Notice>}
-          <button type="submit" disabled={change.isPending || mismatch}>
+          {change.isSuccess && !pw.password && <Notice kind="ok">Contraseña actualizada.</Notice>}
+          <button type="submit" disabled={change.isPending || !pw.ready || !current}>
             Cambiar contraseña
           </button>
         </form>

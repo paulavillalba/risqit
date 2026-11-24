@@ -14,6 +14,10 @@ export default defineConfig({
   server: {
     // Local development outside Docker: forward /api to a locally running backend.
     proxy: { "/api": "http://localhost:8000" },
+    // Vitest only: a test compares public/common-passwords.txt with the backend's list.
+    ...((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.VITEST
+      ? { fs: { allow: [".."] } }
+      : {}),
   },
   test: {
     environment: "jsdom",

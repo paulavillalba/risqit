@@ -187,7 +187,16 @@ test("capturas de vista previa del diseño", async ({ page }) => {
   );
 });
 
-test("captura de vista previa del inicio de sesión y de la recuperación", async ({ page }) => {
+test("captura de vista previa del inicio de sesión y de la recuperación", async ({ page, playwright, baseURL }) => {
+  // An account created by the administrator, for the "Elegí tu contraseña" screen.
+  const admin = await playwright.request.newContext({ baseURL, ignoreHTTPSErrors: true, extraHTTPHeaders: { Origin: baseURL! } });
+  expect((await admin.post("/api/auth/login", { data: ADMIN })).status()).toBe(200);
+  const profiles = (await (await admin.get("/api/profiles")).json()) as { id: number; name: string }[];
+  const initial = "frase inicial sintetica vista";
+  await admin.post("/api/users", {
+    data: { username: "e2e-vista-nueva", password: initial, email: "e2e-vista-nueva@ejemplo.test", profile_id: profiles.find((p) => p.name === "Analista")!.id },
+  });
+  await admin.dispose();
   for (const [suffix, theme] of THEMES) {
     await page.goto("/login");
     await page.evaluate((t) => window.localStorage.setItem("risqit-theme", t), theme);
@@ -202,6 +211,20 @@ test("captura de vista previa del inicio de sesión y de la recuperación", asyn
     await page.goto("/restablecer?usuario=analista%40ejemplo.test");
     await page.getByLabel("Código de 6 dígitos").fill("482 913");
     await page.waitForTimeout(300);
-    await page.screenshot({ path: `preview/restablecer-${suffix}.png` });
+    await page.getByLabel("Contraseña nueva", { exact: true }).fill("una frase sintetica");
+    await page.getByLabel("Repetí la contraseña nueva").fill("una frase sintetica");
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `preview/restablecer-${suffix}.png`, fullPage: true });
+    await page.goto("/login");
+    await page.getByLabel("Usuario").fill("e2e-vista-nueva");
+    await page.getByLabel("Contraseña", { exact: true }).fill(initial);
+    await page.getByRole("button", { name: "Iniciar sesión" }).click();
+    await expect(page).toHaveURL(/\/elegir-contrasena$/);
+    await page.getByLabel("Contraseña actual", { exact: true }).fill(initial);
+    await page.getByLabel("Contraseña nueva", { exact: true }).fill("mi frase propia sintetica");
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `preview/elegir-contrasena-${suffix}.png`, fullPage: true });
+    await page.getByRole("button", { name: "Cerrar sesión" }).click();
+    await expect(page).toHaveURL(/\/login$/);
   }
 });

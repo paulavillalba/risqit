@@ -24,6 +24,13 @@ export function setUnauthorizedHandler(handler: () => void) {
   onUnauthorized = handler;
 }
 
+let onPasswordChangeRequired: () => void = () => {};
+/** Called when a request answers 403 with code «cambio_contrasena_requerido». */
+export function setPasswordChangeRequiredHandler(handler: () => void) {
+  onPasswordChangeRequired = handler;
+}
+export const PASSWORD_CHANGE_REQUIRED = "cambio_contrasena_requerido";
+
 const GENERIC: Record<number, string> = {
   400: "El pedido no es válido.",
   401: "Tenés que iniciar sesión.",
@@ -64,6 +71,13 @@ export const api = createClient<paths>({
 api.use({
   async onResponse({ response, request }) {
     if (response.status === 401 && !request.url.endsWith("/api/auth/login")) onUnauthorized();
+    if (response.status === 403) {
+      const body = (await response
+        .clone()
+        .json()
+        .catch(() => null)) as { code?: string } | null;
+      if (body?.code === PASSWORD_CHANGE_REQUIRED) onPasswordChangeRequired();
+    }
     return response;
   },
 });

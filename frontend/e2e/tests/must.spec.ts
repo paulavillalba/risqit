@@ -6,7 +6,7 @@ import { ADMIN, ANALYST, AUDITOR, expandNav, login, logout, navTo, sidebar } fro
 test("inicio de sesión fallido muestra un mensaje genérico", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Usuario").fill("e2e-nadie");
-  await page.getByLabel("Contraseña").fill("contraseña-incorrecta");
+  await page.getByLabel("Contraseña", { exact: true }).fill("contraseña-incorrecta");
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);

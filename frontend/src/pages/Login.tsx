@@ -4,9 +4,17 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react
 import { api, call } from "../api/client";
 import logoUrl from "../assets/brand/risqit-logo-transparente-para-fondos-oscuros.svg";
 import { useDocumentTitle } from "../components/chrome";
+import { NewPasswordFields, PasswordInput, useNewPassword } from "../components/password";
 import { ErrorBox, Notice, Segmented } from "../components/ui";
 import { clearSessionExpired, sessionExpired, useAuth } from "../lib/auth";
 import { homePath } from "../lib/nav";
+
+export const FORCED_CHANGE_PATH = "/elegir-contrasena";
+
+/** Where a logged-in user lands: the forced change first, if pending. */
+export function landingPath(me: { permissions: string[]; must_change_password?: boolean }): string {
+  return me.must_change_password ? FORCED_CHANGE_PATH : homePath(me.permissions);
+}
 
 export const PASSWORD_POLICY =
   "Mínimo 12 caracteres, sin reglas de composición; no puede ser una contraseña común ni igual al nombre de usuario.";
@@ -38,7 +46,7 @@ export function LoginPage() {
   const state = location.state as { expired?: boolean; reset?: boolean } | null;
   // Stays until the next login: redirects to this screen can race and remount it.
   const expired = !me && (sessionExpired() || !!state?.expired);
-  if (me) return <Navigate to={homePath(me.permissions)} replace />;
+  if (me) return <Navigate to={landingPath(me)} replace />;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -48,7 +56,7 @@ export function LoginPage() {
       const user = await call(api.POST("/api/auth/login", { body: { username, password } }));
       clearSessionExpired();
       qc.setQueryData(["me"], user);
-      navigate(homePath(user.permissions), { replace: true });
+      navigate(landingPath(user), { replace: true });
     } catch (err) {
       setError(err);
     } finally {
@@ -65,16 +73,7 @@ export function LoginPage() {
           <span className="field-label">Usuario</span>
           <input autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
         </label>
-        <label className="field">
-          <span className="field-label">Contraseña</span>
-          <input
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </label>
+        <PasswordInput label="Contraseña" autoComplete="current-password" value={password} onChange={setPassword} required />
         <ErrorBox error={error} />
         <button type="submit" disabled={busy}>
           {busy ? "Ingresando…" : "Iniciar sesión"}
@@ -166,15 +165,16 @@ export function ResetPage() {
   const [method, setMethod] = useState<"codigo" | "enlace">(token ? "enlace" : "codigo");
   const [identifier, setIdentifier] = useState(params.get("usuario") ?? "");
   const [code, setCode] = useState("");
-  const [password, setPassword] = useState("");
-  const [repeat, setRepeat] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const mismatch = repeat.length > 0 && password !== repeat;
   const useLink = method === "enlace" && !!token;
+  // The username is known only when it was typed (not an email address, not the link).
+  const knownUser = !useLink && identifier.trim() && !identifier.includes("@") ? identifier.trim() : null;
+  const pw = useNewPassword(knownUser);
+  const password = pw.password;
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (mismatch) return;
+    if (!pw.ready) return;
     setBusy(true);
     setError(null);
     try {
@@ -239,39 +239,76 @@ export function ResetPage() {
             </div>
           </>
         )}
-        <label className="field">
-          <span className="field-label">Contraseña nueva</span>
-          <input
-            type="password"
-            autoComplete="new-password"
-            minLength={12}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            aria-describedby="policy"
-            required
-          />
-        </label>
-        <p id="policy" className="policy">
-          {PASSWORD_POLICY}
-        </p>
-        <label className="field">
-          <span className="field-label">Repetí la contraseña nueva</span>
-          <input
-            type="password"
-            autoComplete="new-password"
-            value={repeat}
-            onChange={(e) => setRepeat(e.target.value)}
-            required
-          />
-        </label>
-        {mismatch && <Notice kind="error">Las contraseñas no coinciden.</Notice>}
+        <NewPasswordFields {...pw.fields} />
         <ErrorBox error={error} />
-        <button type="submit" disabled={busy || mismatch}>
+        <button type="submit" disabled={busy || !pw.ready}>
           {busy ? "Guardando…" : "Guardar contraseña"}
         </button>
         <p className="link-row">
           <Link to="/login">Volver a iniciar sesión</Link>
           <Link to="/recuperar">Pedir otro código</Link>
+        </p>
+      </form>
+    </AuthCard>
+  );
+}
+
+/** Forced change on first login (or after an administrator reset the password): the only
+ * screen available until the user chooses their own password. The API answers 403
+ * cambio_contrasena_requerido to everything else. */
+export function ForcedChangePage() {
+  useDocumentTitle("Elegí tu contraseña");
+  const { me, loading, logout } = useAuth();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [current, setCurrent] = useState("");
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const pw = useNewPassword(me?.username ?? null, current);
+  if (loading) return null;
+  if (!me) return <Navigate to="/login" replace />;
+  if (!me.must_change_password) return <Navigate to={homePath(me.permissions)} replace />;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!pw.ready || !current) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await call(api.POST("/api/auth/password", { body: { current_password: current, new_password: pw.password } }));
+      const fresh = await call(api.GET("/api/auth/me"));
+      qc.setQueryData(["me"], fresh);
+      navigate(homePath(fresh.permissions), { replace: true });
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <AuthCard label="Elegí tu contraseña">
+      <h2>Elegí tu contraseña</h2>
+      <p className="muted small">
+        Hola, <strong>{me.full_name ?? me.username}</strong>. Tu contraseña la puso un administrador: antes de seguir,
+        elegí una propia que solo vos conozcas. Se van a cerrar tus otras sesiones.
+      </p>
+      <form onSubmit={submit} aria-label="Elegí tu contraseña" className="forced-change">
+        <PasswordInput
+          label="Contraseña actual"
+          autoComplete="current-password"
+          value={current}
+          onChange={setCurrent}
+          required
+        />
+        <NewPasswordFields {...pw.fields} />
+        <ErrorBox error={error} />
+        <button type="submit" disabled={busy || !pw.ready || !current}>
+          {busy ? "Guardando…" : "Guardar y continuar"}
+        </button>
+        <p className="link-row">
+          <button type="button" className="link" onClick={() => logout().then(() => navigate("/login", { replace: true }))}>
+            Cerrar sesión
+          </button>
         </p>
       </form>
     </AuthCard>

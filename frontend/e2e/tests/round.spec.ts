@@ -4,7 +4,7 @@
 // tab titles, and a smoke test that visits every screen per profile. Data are synthetic.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { ADMIN, ANALYST, AUDITOR, PASSWORD, expandNav, login, sidebar } from "./users";
+import { ADMIN, ANALYST, AUDITOR, PASSWORD, expandNav, login, requirement, sidebar } from "./users";
 
 const MAILPIT = process.env.MAILPIT_URL ?? "http://mailpit:8025/mailpit";
 const MAILPIT_AUTH = "Basic " + Buffer.from(process.env.MAILPIT_AUTH ?? "e2e:e2e-mailpit-sintetico").toString("base64");
@@ -80,7 +80,7 @@ for (const theme of THEMES) {
     await expect(page.getByText("Tu sesión venció. Volvé a iniciar sesión.")).toBeVisible();
     await expectAccessible(page, "login con aviso");
     await page.getByLabel("Usuario").fill("e2e-nadie");
-    await page.getByLabel("Contraseña").fill("contraseña-incorrecta");
+    await page.getByLabel("Contraseña", { exact: true }).fill("contraseña-incorrecta");
     await page.getByRole("button", { name: "Iniciar sesión" }).click();
     await expect(page.getByRole("alert")).toBeVisible();
     await expectAccessible(page, "login con error");
@@ -93,14 +93,14 @@ for (const theme of THEMES) {
     await page.getByLabel("Código de 6 dígitos").fill("000000");
     await page.getByLabel("Contraseña nueva", { exact: true }).fill("frase-sintetica-larga");
     await page.getByLabel("Repetí la contraseña nueva").fill("otra-frase-distinta");
-    await expect(page.getByText("Las contraseñas no coinciden.")).toBeVisible();
+    await expect(requirement(page, "Las dos contraseñas coinciden")).toHaveClass("check-fail");
     await expectAccessible(page, "restablecer con error");
 
     await login(page, ADMIN);
     await page.goto("/cuenta");
     await page.getByLabel("Contraseña nueva", { exact: true }).fill("frase-sintetica-larga");
     await page.getByLabel("Repetí la contraseña nueva").fill("otra");
-    await expect(page.getByText("Las contraseñas no coinciden.")).toBeVisible();
+    await expect(requirement(page, "Las dos contraseñas coinciden")).toHaveClass("check-fail");
     await expectAccessible(page, "Mi cuenta con error");
 
     await page.goto("/clasificar");
@@ -177,7 +177,8 @@ test("usuarios: panel de alta con correo, menú ⋯ y envío del correo de recup
   await panel.getByLabel(/^Correo/).fill(email);
   await panel.getByLabel("Perfil").selectOption({ label: "Analista" });
   await panel.getByLabel("Contraseña inicial").fill(PASSWORD);
-  await expect(panel.getByText(/Mínimo 12 caracteres/)).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Crear usuario" })).toBeDisabled(); // not confirmed yet
+  await panel.getByLabel("Repetí la contraseña nueva").fill(PASSWORD);
   await panel.getByRole("button", { name: "Crear usuario" }).click();
   await expect(page.getByText(`Usuario ${username} creado.`)).toBeVisible();
   const row = page.getByRole("row", { name: new RegExp(username) });

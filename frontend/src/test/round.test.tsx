@@ -72,7 +72,9 @@ test("restablecer con el enlace usa el token de la dirección", async () => {
   expect(screen.queryByLabelText("Código de 6 dígitos")).toBeNull();
   await userEvent.type(screen.getByLabelText("Contraseña nueva"), "frase-sintetica-larga");
   await userEvent.type(screen.getByLabelText("Repetí la contraseña nueva"), "otra-frase-distinta");
-  expect(screen.getByRole("alert").textContent).toContain("no coinciden");
+  const checks = screen.getByRole("list", { name: "Requisitos de la contraseña" });
+  expect(within(checks).getByText(/Las dos contraseñas coinciden/).closest("li")!.className).toBe("check-fail");
+  expect(screen.getByRole("button", { name: "Guardar contraseña" })).toHaveProperty("disabled", true);
   await userEvent.clear(screen.getByLabelText("Repetí la contraseña nueva"));
   await userEvent.type(screen.getByLabelText("Repetí la contraseña nueva"), "frase-sintetica-larga");
   await userEvent.click(screen.getByRole("button", { name: "Guardar contraseña" }));
@@ -90,7 +92,7 @@ test("usuarios: tabla de solo lectura con acciones en el menú ⋯ y edición en
   const table = await screen.findByRole("table");
   expect(within(table).queryAllByRole("textbox")).toHaveLength(0);
   expect(within(table).queryAllByRole("combobox")).toHaveLength(0);
-  expect(within(table).getByText("sin correo")).toBeTruthy();
+  expect(within(table).getByText("Sin correo").className).toContain("tone-warn");
   // The recovery email needs an email address.
   await userEvent.click(screen.getByRole("button", { name: "Acciones de synthetic-sin-correo" }));
   expect(screen.getByRole("menuitem", { name: "Enviar correo de recuperación" }).getAttribute("aria-disabled")).toBe("true");

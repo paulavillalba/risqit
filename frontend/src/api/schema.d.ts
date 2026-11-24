@@ -144,7 +144,8 @@ export interface paths {
         put?: never;
         /**
          * Change Password
-         * @description Cambia la contraseña propia y revoca las demás sesiones del usuario.
+         * @description Cambia la contraseña propia y revoca las demás sesiones del usuario. También es el cambio
+         *     obligatorio del primer ingreso (o después de un restablecimiento por un administrador).
          */
         post: operations["change_password_api_auth_password_post"];
         delete?: never;
@@ -2049,6 +2050,11 @@ export interface components {
         ErrorOut: {
             /** Detail */
             detail: string;
+            /**
+             * Code
+             * @description Código estable para la interfaz; hoy solo «cambio_contrasena_requerido» (403 mientras el usuario no eligió su contraseña).
+             */
+            code?: string | null;
         };
         /** Estimate */
         Estimate: {
@@ -2061,7 +2067,7 @@ export interface components {
          * EventType
          * @enum {string}
          */
-        EventType: "inicio_sesion" | "inicio_sesion_fallido" | "bloqueo_usuario" | "cierre_sesion" | "cambio_contrasena" | "alta_usuario" | "modificacion_usuario" | "desactivacion_usuario" | "alta_perfil" | "modificacion_perfil" | "desactivacion_perfil" | "cambio_permisos_perfil" | "registro_modelo" | "rechazo_artefacto" | "cambio_modelo_activo" | "cambio_configuracion" | "clasificacion_lote" | "acceso_denegado" | "carga_conjunto" | "eliminacion_conjunto" | "alta_entrenamiento" | "fin_entrenamiento" | "alta_clasificacion_conjunto" | "cambio_estado_alerta" | "asignacion_alerta" | "comentario_alerta" | "retroalimentacion" | "inicio_simulacion" | "fin_simulacion" | "exportacion" | "solicitud_recuperacion" | "restablecimiento_contrasena" | "envio_correo" | "fallo_envio_correo";
+        EventType: "inicio_sesion" | "inicio_sesion_fallido" | "bloqueo_usuario" | "cierre_sesion" | "cambio_contrasena" | "alta_usuario" | "modificacion_usuario" | "desactivacion_usuario" | "alta_perfil" | "modificacion_perfil" | "desactivacion_perfil" | "cambio_permisos_perfil" | "registro_modelo" | "rechazo_artefacto" | "cambio_modelo_activo" | "cambio_configuracion" | "clasificacion_lote" | "acceso_denegado" | "carga_conjunto" | "eliminacion_conjunto" | "alta_entrenamiento" | "fin_entrenamiento" | "alta_clasificacion_conjunto" | "cambio_estado_alerta" | "asignacion_alerta" | "comentario_alerta" | "retroalimentacion" | "inicio_simulacion" | "fin_simulacion" | "exportacion" | "solicitud_recuperacion" | "restablecimiento_contrasena" | "envio_correo" | "fallo_envio_correo" | "cambio_contrasena_obligatorio";
         /** FeedPage */
         FeedPage: {
             /** Items */
@@ -2302,6 +2308,12 @@ export interface components {
             profile: components["schemas"]["ProfileRef"];
             /** Permissions */
             permissions: string[];
+            /**
+             * Must Change Password
+             * @description La contraseña la puso un administrador: hasta cambiarla, solo se permiten GET /api/auth/me, POST /api/auth/password y POST /api/auth/logout.
+             * @default false
+             */
+            must_change_password: boolean;
         };
         /** MeUpdate */
         MeUpdate: {
@@ -2923,8 +2935,11 @@ export interface components {
             profile_id: number;
             /** Full Name */
             full_name?: string | null;
-            /** Email */
-            email?: string | null;
+            /**
+             * Email
+             * @description Obligatorio desde el contrato 2.5.0 (lo necesita la recuperación).
+             */
+            email: string;
         };
         /** UserOut */
         UserOut: {
@@ -2951,6 +2966,12 @@ export interface components {
              * @description Inicio de la última sesión (null si nunca inició sesión).
              */
             last_login_at?: string | null;
+            /**
+             * Must Change Password
+             * @description Tiene que elegir su contraseña en el próximo ingreso (la puso un administrador).
+             * @default false
+             */
+            must_change_password: boolean;
         };
         /** UserProfile */
         UserProfile: {
@@ -3104,7 +3125,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3149,7 +3170,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3187,7 +3208,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3229,7 +3250,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3289,7 +3310,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3347,7 +3368,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3405,7 +3426,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3414,13 +3435,13 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Los datos no son válidos (el mensaje dice cuál). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };
@@ -3452,7 +3473,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3494,7 +3515,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3556,7 +3577,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3623,7 +3644,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3688,7 +3709,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3726,7 +3747,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3768,7 +3789,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3830,7 +3851,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3902,7 +3923,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3952,7 +3973,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4001,7 +4022,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4057,7 +4078,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4095,7 +4116,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4137,7 +4158,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4202,7 +4223,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4244,7 +4265,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4291,7 +4312,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4329,7 +4350,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4369,7 +4390,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4427,7 +4448,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4479,7 +4500,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4540,7 +4561,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4601,7 +4622,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4660,7 +4681,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4710,7 +4731,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4759,7 +4780,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4819,7 +4840,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4880,7 +4901,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4940,7 +4961,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5007,7 +5028,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5067,7 +5088,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5136,7 +5157,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5196,7 +5217,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5263,7 +5284,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5328,7 +5349,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5382,7 +5403,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5436,7 +5457,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5490,7 +5511,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5543,7 +5564,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5599,7 +5620,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5637,7 +5658,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5683,7 +5704,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5730,7 +5751,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5774,7 +5795,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5827,7 +5848,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5876,7 +5897,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5938,7 +5959,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6000,7 +6021,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6056,7 +6077,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6098,7 +6119,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6163,7 +6184,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6213,7 +6234,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6260,7 +6281,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6298,7 +6319,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6345,7 +6366,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6404,7 +6425,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6462,7 +6483,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6529,7 +6550,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6587,7 +6608,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6652,7 +6673,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6694,7 +6715,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6761,7 +6782,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6819,7 +6840,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6877,7 +6898,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6933,7 +6954,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6975,7 +6996,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7042,7 +7063,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7121,7 +7142,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7197,7 +7218,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7273,7 +7294,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;

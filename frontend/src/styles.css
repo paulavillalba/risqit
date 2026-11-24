@@ -724,3 +724,28 @@ details summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; mar
 .menu-title { font: 600 0.7rem/1 var(--font-ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 10px 12px 6px; }
 .menu [role="group"] + [role="group"] { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 2px; }
 .cm { margin-top: 12px; }
+
+/* --- password fields: show toggle, strength meter, live checklist -------------------------- */
+.password-input { position: relative; display: flex; }
+.password-input input { flex: 1; padding-right: 44px; min-width: 0; }
+.password-input .password-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+.new-password .field { margin-bottom: 8px; }
+.strength { display: grid; gap: 4px; margin: 0 0 12px; font-size: 0.82rem; }
+.strength-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.strength-bar span { height: 6px; border-radius: 3px; background: var(--border-strong); }
+.strength[data-level="1"] .strength-bar span.on { background: var(--bad); }
+.strength[data-level="2"] .strength-bar span.on { background: var(--warn); }
+.strength[data-level="3"] .strength-bar span.on { background: var(--ok); }
+.strength-label { color: var(--ink-2); }
+.password-checks { list-style: none; margin: 4px 0 14px; padding: 0; display: grid; gap: 4px; font-size: 0.85rem; }
+.password-checks li { display: flex; gap: 6px; align-items: flex-start; }
+.password-checks li svg, .password-checks .check-dot { flex-shrink: 0; margin-top: 2px; width: 16px; text-align: center; }
+.password-checks .check-ok { color: var(--ok); }
+.password-checks .check-fail { color: var(--bad); }
+.password-checks .check-unknown { color: var(--muted); }
+.forced-change .link-row { justify-content: flex-end; }
+.login-card .password-toggle { width: auto; margin: 0; padding: 6px; color: #b8bfdd; background: transparent; }
+.login-card .password-toggle:hover { color: #eef0fa; background: rgba(255, 255, 255, 0.06); }
+.login-card .strength-label, .login-card .hint { color: #b8bfdd; }
+.login-card .strength-bar span { background: var(--navy-700); }
+.login-card .password-checks .check-unknown { color: #b8bfdd; }
