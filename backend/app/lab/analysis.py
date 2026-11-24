@@ -95,6 +95,7 @@ def analyze(
     limits: Limits,
     secret: str,
     results_dir: Path,
+    keep_ports: list[str] = (),  # type: ignore[assignment]
 ) -> Analysis:
     report = DatasetReport(
         purpose=purpose, raw_sha256=sha256_bytes(content), size_bytes=len(content)
@@ -145,6 +146,7 @@ def analyze(
     features: dict[str, np.ndarray] = {}
     pseudo_cols: list[str] = []
     detected: dict[str, str] = {}
+    ports: list[str] = []
     for name in parsed.header:
         if name == label_column:
             report.columns.append(ColumnInfo(name=name, role="etiqueta"))
@@ -174,11 +176,14 @@ def analyze(
                     )
                 )
             continue
-        if governance.is_port(name):
-            report.columns.append(
-                ColumnInfo(name=name, role="excluida", reason=governance.PORT_REASON)
-            )
-            continue
+        port = governance.is_port(name)
+        if port:
+            ports.append(name)
+            if name not in keep_ports:
+                report.columns.append(
+                    ColumnInfo(name=name, role="excluida", reason=governance.PORT_REASON, port=True)
+                )
+                continue
         if name.startswith(RESERVED_PREFIX):
             report.columns.append(
                 ColumnInfo(
@@ -195,8 +200,26 @@ def analyze(
             )
             continue
         features[name] = values
-        report.columns.append(ColumnInfo(name=name, role="atributo"))
+        if port:
+            report.ports_kept.append(name)
+            report.columns.append(
+                ColumnInfo(
+                    name=name, role="atributo", reason=governance.PORT_KEPT_REASON, port=True
+                )
+            )
+        else:
+            report.columns.append(ColumnInfo(name=name, role="atributo"))
 
+    not_ports = sorted(set(keep_ports) - set(ports))
+    if not_ports:
+        checks.append(
+            CheckItem(
+                item="Columnas de puertos a incluir",
+                ok=False,
+                reason="Solo se pueden incluir columnas detectadas como puertos; no lo son: "
+                f"{', '.join(not_ports)}.",
+            )
+        )
     wrong = sorted(set(pseudonymize) - set(detected))
     if wrong:
         checks.append(

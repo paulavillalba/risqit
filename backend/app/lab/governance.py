@@ -60,6 +60,10 @@ _PORT = re.compile(
 PORT_REASON = (
     "Atajo: identifica el servicio, no el comportamiento (Engelen et al., 2021; Arp et al., 2022)."
 )
+PORT_KEPT_REASON = (
+    "Atajo: identifica el servicio, no el comportamiento. Incluida como atributo a pedido del "
+    "analista (por defecto se excluye)."
+)
 
 
 def is_port(name: str) -> bool:

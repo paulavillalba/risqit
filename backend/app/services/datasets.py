@@ -53,6 +53,7 @@ def analyze(
     purpose: DatasetPurpose,
     label_column: str | None,
     pseudonymize: list[str],
+    keep_ports: list[str] = (),  # type: ignore[assignment]
 ) -> analysis.Analysis:
     settings = get_settings()
     return analysis.analyze(
@@ -63,6 +64,7 @@ def analyze(
         limits(db),
         settings.pseudonym_secret,
         Path(settings.results_dir),
+        list(keep_ports),
     )
 
 
@@ -76,9 +78,10 @@ def confirm(
     label_column: str | None,
     pseudonymize: list[str],
     expected_raw_sha256: str,
+    keep_ports: list[str] = (),  # type: ignore[assignment]
     request: Request | None,
 ) -> tuple[Dataset | None, analysis.Analysis]:
-    result = analyze(db, content, purpose, label_column, pseudonymize)
+    result = analyze(db, content, purpose, label_column, pseudonymize, keep_ports)
     if result.report.raw_sha256 != expected_raw_sha256.lower():
         raise DatasetConflictError(
             "El archivo no es el mismo que se analizó (la huella SHA-256 no coincide)."
@@ -123,6 +126,8 @@ def confirm(
                 "atributos": len(report.attributes),
                 "excluidas": [c.name for c in report.columns if c.role == "excluida"],
                 "seudonimizadas": [c.name for c in report.columns if c.role == "seudonimizada"],
+                # port columns kept on the analyst's request (a documented shortcut)
+                "puertosIncluidos": report.ports_kept,
             },
         )
         db.flush()

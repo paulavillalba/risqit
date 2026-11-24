@@ -313,8 +313,9 @@ def _limits(db) -> Limits:
             "o URL, usuario, identificadores y marcas de tiempo) se excluyen; podés pedir que se "
             "guarden seudonimizadas (HMAC-SHA256). El archivo original no se guarda nunca: solo "
             "la versión procesada. Ley 25.326. Las columnas de puertos (port, puerto, sport, "
-            "dport, src_port, dst_port…) también se excluyen: son un atajo que identifica el "
-            "servicio, no el comportamiento."
+            "dport, src_port, dst_port…) también se excluyen por defecto: son un atajo que "
+            "identifica el servicio, no el comportamiento. Podés volver a incluir cada una; "
+            "queda registrado en la ficha y en la auditoría."
         ),
     )
 
@@ -338,11 +339,14 @@ async def analyze_dataset(
     purpose: DatasetPurpose,
     label_column: Annotated[str | None, Query(max_length=200)] = None,
     pseudonymize: Annotated[list[str], Query(max_length=50)] = [],  # noqa: B006
+    keep_ports: Annotated[list[str], Query(max_length=50)] = [],  # noqa: B006
 ) -> DatasetReport:
     """Validación previa (no guarda nada): columnas, limpieza, clases, submuestreo, estimación
-    del tiempo de entrenamiento y checklist. El cuerpo es el CSV (`text/csv`)."""
+    del tiempo de entrenamiento y checklist. El cuerpo es el CSV (`text/csv`). Las columnas de
+    puertos se excluyen salvo las que se nombren en `keep_ports` (atajo: identifican el servicio,
+    no el comportamiento)."""
     content = await read_body(request, svc.limits(db).max_mb * 1024 * 1024)
-    return svc.analyze(db, content, purpose, label_column, pseudonymize).report
+    return svc.analyze(db, content, purpose, label_column, pseudonymize, keep_ports).report
 
 
 @router.post(
@@ -364,6 +368,7 @@ async def confirm_dataset(
     raw_sha256: Annotated[str, Query(pattern=r"^[0-9a-fA-F]{64}$")],
     label_column: Annotated[str | None, Query(max_length=200)] = None,
     pseudonymize: Annotated[list[str], Query(max_length=50)] = [],  # noqa: B006
+    keep_ports: Annotated[list[str], Query(max_length=50)] = [],  # noqa: B006
 ) -> DatasetDetail:
     """Confirma un conjunto ya analizado: el navegador reenvía el mismo archivo y su huella
     debe coincidir con la del análisis. Guarda solo la versión procesada."""
@@ -377,6 +382,7 @@ async def confirm_dataset(
             purpose=purpose,
             label_column=label_column,
             pseudonymize=pseudonymize,
+            keep_ports=keep_ports,
             expected_raw_sha256=raw_sha256,
             request=request,
         )

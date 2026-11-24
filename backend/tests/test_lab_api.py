@@ -143,6 +143,25 @@ def test_listing_detail_and_permissions(db_url, db):
     assert auditor.get("/api/datasets/999").status_code == 404
 
 
+def test_port_opt_in_is_recorded_in_the_dataset_record_and_audited(db_url, db):
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    rows, header = synthetic()
+    content = make_csv([[443 + i % 3, *r] for i, r in enumerate(rows)], ["dst_port", *header])
+    r = confirm(analyst, content, keep_ports=["dst_port"])
+    assert r.status_code == 201, r.text
+    ds = r.json()
+    assert ds["report"]["ports_kept"] == ["dst_port"] and ds["attributes"] == 4
+    stored = db.get(Dataset, ds["id"])
+    assert stored.report["ports_kept"] == ["dst_port"]  # informeConjuntoDatos
+    event = db.execute(
+        select(AuditEvent).where(AuditEvent.event_type == EventType.DATASET_UPLOADED)
+    ).scalar_one()
+    assert event.detail["puertosIncluidos"] == ["dst_port"]
+    # without opting in, the same file keeps the port out
+    other = confirm(analyst, content, name="Sin puerto").json()
+    assert other["report"]["ports_kept"] == [] and other["attributes"] == 3
+
+
 def test_analysts_see_only_their_own_datasets_trainings_and_classifications(db_url, db):
     """Least privilege (Ley 25.326): without `ver_todos_los_conjuntos`, a user sees only what
     they uploaded; Administrador and Auditor have it and see everything."""

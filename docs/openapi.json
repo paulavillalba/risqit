@@ -3,7 +3,7 @@
   "info": {
     "title": "RisQit API",
     "description": "Detección de intrusiones híbrida clásico-cuántica sobre CIC-IDS2017.",
-    "version": "2.1.0"
+    "version": "2.2.0"
   },
   "paths": {
     "/api/health": {
@@ -3531,7 +3531,7 @@
           "lab"
         ],
         "summary": "Analyze Dataset",
-        "description": "Validación previa (no guarda nada): columnas, limpieza, clases, submuestreo, estimación\ndel tiempo de entrenamiento y checklist. El cuerpo es el CSV (`text/csv`).",
+        "description": "Validación previa (no guarda nada): columnas, limpieza, clases, submuestreo, estimación\ndel tiempo de entrenamiento y checklist. El cuerpo es el CSV (`text/csv`). Las columnas de\npuertos se excluyen salvo las que se nombren en `keep_ports` (atajo: identifican el servicio,\nno el comportamiento).",
         "operationId": "analyze_dataset_api_datasets_analyze_post",
         "parameters": [
           {
@@ -3571,6 +3571,20 @@
               "maxItems": 50,
               "default": [],
               "title": "Pseudonymize"
+            }
+          },
+          {
+            "name": "keep_ports",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 50,
+              "default": [],
+              "title": "Keep Ports"
             }
           }
         ],
@@ -3706,6 +3720,20 @@
               "maxItems": 50,
               "default": [],
               "title": "Pseudonymize"
+            }
+          },
+          {
+            "name": "keep_ports",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 50,
+              "default": [],
+              "title": "Keep Ports"
             }
           }
         ],
@@ -5498,6 +5526,11 @@
               }
             ],
             "title": "Personal Data"
+          },
+          "port": {
+            "type": "boolean",
+            "title": "Port",
+            "default": false
           }
         },
         "type": "object",
@@ -6269,6 +6302,14 @@
               }
             ],
             "title": "Estimate Note"
+          },
+          "ports_kept": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ports Kept",
+            "default": []
           },
           "checklist": {
             "items": {

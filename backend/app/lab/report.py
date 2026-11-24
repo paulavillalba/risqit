@@ -11,6 +11,7 @@ class ColumnInfo(BaseModel):
     role: Literal["atributo", "etiqueta", "excluida", "seudonimizada"]
     reason: str | None = None
     personal_data: str | None = None  # kind detected (app.lab.governance.KINDS)
+    port: bool = False  # looks like a port: excluded unless the analyst opts back in
 
 
 class LabelOption(BaseModel):
@@ -71,5 +72,6 @@ class DatasetReport(BaseModel):
     components: int | None = None  # PCA components = qubits of the QSVC
     estimate: list[Estimate] = []
     estimate_note: str | None = None
+    ports_kept: list[str] = []  # port columns the analyst chose to keep (shortcut warning)
     checklist: list[CheckItem] = []
     ok: bool = False

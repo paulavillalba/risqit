@@ -35,8 +35,11 @@ def run(
     limits=LIMITS,
     secret=SECRET,
     results_dir=Path("/nonexistent"),
+    keep_ports=(),
 ):
-    return analysis.analyze(content, purpose, label, list(pseudo), limits, secret, results_dir)
+    return analysis.analyze(
+        content, purpose, label, list(pseudo), limits, secret, results_dir, list(keep_ports)
+    )
 
 
 def synthetic(n_per_class=15, classes=("normal", "anomalo"), seed=0):
@@ -173,6 +176,39 @@ def test_port_columns_are_excluded_with_the_shortcut_reason():
         assert col.reason.startswith("Atajo: identifica el servicio, no el comportamiento")
     assert result.report.attributes == ["a", "b", "c"]
     assert "Destination Port" not in result.frame.columns and "sport" not in result.frame.columns
+
+
+def port_csv() -> bytes:
+    rows, header = synthetic()
+    return make_csv(
+        [[80, 40000 + i, *r] for i, r in enumerate(rows)], ["Destination Port", "sport", *header]
+    )
+
+
+def test_port_columns_are_flagged_and_excluded_by_default():
+    report = run(port_csv()).report
+    cols = {c.name: c for c in report.columns}
+    assert cols["Destination Port"].port and cols["sport"].port and not cols["a"].port
+    assert report.ports_kept == []
+
+
+def test_analyst_can_opt_back_in_per_port_column_with_a_warning():
+    result = run(port_csv(), keep_ports=["sport"])
+    report = result.report
+    assert report.ok and report.ports_kept == ["sport"]
+    cols = {c.name: c for c in report.columns}
+    assert cols["sport"].role == "atributo" and cols["sport"].port
+    assert cols["sport"].reason.startswith("Atajo: identifica el servicio, no el comportamiento")
+    assert "a pedido del analista" in cols["sport"].reason
+    assert cols["Destination Port"].role == "excluida"  # the other one stays excluded
+    assert report.attributes == ["sport", "a", "b", "c"]
+    assert "sport" in result.frame.columns and "Destination Port" not in result.frame.columns
+
+
+def test_only_detected_port_columns_can_be_kept():
+    report = run(port_csv(), keep_ports=["a"]).report
+    assert not report.ok
+    assert "no lo son: a" in failed(report)["Columnas de puertos a incluir"]
 
 
 def test_personal_columns_are_excluded_by_default_and_pseudonymized_on_request():
