@@ -4,7 +4,7 @@ EXP := uv run --project experiment python -m risqit_exp
 COMPOSE := docker compose
 
 .DEFAULT_GOAL := help
-.PHONY: help up down logs certs test test-exp test-backend test-frontend prepare splits clipping pilot grid-smoke \
+.PHONY: help up down logs certs test test-exp test-backend test-frontend e2e prepare splits clipping pilot grid-smoke \
         create-admin openapi smoke-real grid grid-detached grid-status grid-summary archive-original-kernel kernel-stages kernel-step \
         kernel-check imbalance-status reference stats report fmt lint lock env-check
 
@@ -56,6 +56,9 @@ test-backend: ## Pruebas del servicio contra un Postgres efímero (perfil test)
 
 test-frontend: ## Pruebas unitarias del frontend (Vitest)
 	cd frontend && npm test
+
+e2e: ## Pruebas de punta a punta (Playwright: Chromium, Firefox y Edge) en un proyecto descartable
+	./scripts/e2e.sh $(ARGS)
 
 prepare: ## Prepara el dataset (incremento 1)
 	$(EXP) prepare

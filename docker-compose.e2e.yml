@@ -1,0 +1,35 @@
+# End-to-end tests (Playwright): `make e2e`. Runs as its own Compose project (risqit-e2e) on top
+# of docker-compose.yml: throwaway database on tmpfs, no published ports, same images as the app.
+# Never touches the running app or its database.
+services:
+  db:
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes: !reset []
+
+  api:
+    environment:
+      PUBLIC_ORIGIN: https://web:8443
+
+  web:
+    ports: !reset []
+
+  e2e:
+    profiles: ["e2e"]
+    build:
+      context: ./frontend/e2e
+    image: risqit-e2e:local
+    working_dir: /e2e
+    environment:
+      BASE_URL: https://web:8443
+      E2E_ADMIN_USER: ${E2E_ADMIN_USER:-e2e-admin}
+      E2E_ADMIN_PASSWORD: ${E2E_ADMIN_PASSWORD:?}
+    volumes:
+      - ./frontend/e2e/tests:/e2e/tests:ro
+      - ./frontend/e2e/playwright.config.ts:/e2e/playwright.config.ts:ro
+      - ./frontend/e2e/report:/e2e/report
+      - ./frontend/e2e/test-results:/e2e/test-results
+    ipc: host
+    depends_on:
+      web:
+        condition: service_started

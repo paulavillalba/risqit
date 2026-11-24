@@ -36,3 +36,5 @@ Thumbs.db
 
 # Imbalance analysis results (P27): run outputs, like runs/
 runs_balanceado/
+frontend/e2e/report/
+frontend/e2e/test-results/
