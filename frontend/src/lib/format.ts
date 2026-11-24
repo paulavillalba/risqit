@@ -23,7 +23,16 @@ export function meanSd(v: { value: number; std?: number | null } | null | undefi
 
 export function dateTime(iso: string | null | undefined): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "medium" });
+  // 24-hour clock, as in the mockups: 27/10/2026 14:18:05
+  return new Date(iso).toLocaleString("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
 }
 
 export function seconds(v: number | null | undefined): string {

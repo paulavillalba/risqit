@@ -1,8 +1,7 @@
-// Fixed series color per model (follows the entity, never its rank). Reference palette of the
-// dataviz method, slots 1–4.
-export const MODEL_COLOR: Record<string, string> = {
-  rf: "#2a78d6",
-  xgb: "#eb6834",
-  qsvc: "#1baf7a",
-  svm: "#eda100",
-};
+// Kept for modules that only need the light palette (e.g. print-only output). Screens use
+// useTheme().modelColor so the colors follow the theme.
+import { MODEL_COLORS } from "./theme";
+
+export const MODEL_COLOR = MODEL_COLORS.light;
+export const MODEL_ORDER = ["rf", "xgb", "qsvc", "svm"] as const;
+export const MODEL_SHORT: Record<string, string> = { rf: "RF", xgb: "XGBoost", qsvc: "QSVC", svm: "SVM" };

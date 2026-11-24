@@ -1,6 +1,11 @@
+import { X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { ApiError } from "../api/client";
 import { STATE_LABEL } from "../lib/format";
+import { InfoTip as InfoTipInline } from "./InfoTip";
+
+export { PageHeader } from "./chrome";
+export { InfoTip } from "./InfoTip";
 
 export function Loading({ what = "Cargando…" }: { what?: string }) {
   return (
@@ -41,6 +46,10 @@ export function ErrorBox({ error, title }: { error: unknown; title?: string }) {
 
 const MAX_PROBLEMS = 15;
 
+export function Empty({ children = "No hay datos para mostrar." }: { children?: ReactNode }) {
+  return <p className="empty">{children}</p>;
+}
+
 /** Loading / error / empty wrapper for a query. */
 export function QueryState({
   query,
@@ -53,14 +62,88 @@ export function QueryState({
 }) {
   if (query.isPending) return <Loading />;
   if (query.error) return <ErrorBox error={query.error} />;
-  if (empty) return <p className="muted">No hay datos para mostrar.</p>;
+  if (empty) return <Empty />;
   return <>{children}</>;
 }
 
-export function Badge({ value, kind }: { value: string; kind?: string }) {
-  return <span className={`badge badge-${kind ?? value}`}>{STATE_LABEL[value] ?? value}</span>;
+/** Tone of a state badge. Text is always present: color never carries meaning alone. */
+const TONE: Record<string, string> = {
+  completado: "ok",
+  confirmada: "ok",
+  pendiente: "info",
+  nueva: "info",
+  en_proceso: "warn",
+  en_revision: "warn",
+  media: "warn",
+  fallido: "bad",
+  alta: "bad",
+  baja: "info",
+  falso_positivo: "neutral",
+};
+
+export function Badge({ value, kind, children }: { value: string; kind?: string; children?: ReactNode }) {
+  return <span className={`badge tone-${kind ?? TONE[value] ?? "neutral"}`}>{children ?? STATE_LABEL[value] ?? value}</span>;
 }
 
+/** Predicted or real traffic class: benign in the "normal" tone, attacks in the "intrusion"
+ * tone; outlined in red when it differs from the known true label. */
+export function ClassBadge({ value, wrong = false }: { value: string | null | undefined; wrong?: boolean }) {
+  if (!value) return <span className="muted">—</span>;
+  const tone = value === "Benigno" ? "ok" : "bad";
+  return (
+    <span className={`badge tone-${tone}${wrong ? " wrong" : ""}`} title={wrong ? "Difiere de la etiqueta real" : undefined}>
+      {value}
+      {wrong && <span className="sr-only"> (difiere de la etiqueta real)</span>}
+    </span>
+  );
+}
+
+export function Card({
+  title,
+  subtitle,
+  info,
+  actions,
+  children,
+  className,
+  accent,
+}: {
+  title?: ReactNode;
+  subtitle?: ReactNode;
+  info?: string;
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  accent?: string;
+}) {
+  return (
+    <section className={`card${className ? ` ${className}` : ""}`} style={accent ? { borderLeftColor: accent } : undefined}>
+      {(title || actions) && (
+        <header className="card-header">
+          <div className="card-titles">
+            {title && <h2>{title}</h2>}
+            {subtitle && <span className="card-subtitle">{subtitle}</span>}
+            {info && <InfoTipInline text={info} />}
+          </div>
+          {actions && <div className="card-actions">{actions}</div>}
+        </header>
+      )}
+      {children}
+    </section>
+  );
+}
+
+
+export function StatTile({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: ReactNode; tone?: string }) {
+  return (
+    <div className="stat-tile">
+      <span className="stat-label">{label}</span>
+      <span className={`stat-value${tone ? ` text-${tone}` : ""}`}>{value}</span>
+      {hint && <span className="stat-hint">{hint}</span>}
+    </div>
+  );
+}
+
+/** Numbered pagination: first, last, current ± 1 and ellipses. */
 export function Pager({
   page,
   pageSize,
@@ -73,27 +156,37 @@ export function Pager({
   onPage: (p: number) => void;
 }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
+  const shown = [...new Set([1, page - 1, page, page + 1, pages])].filter((p) => p >= 1 && p <= pages).sort((a, b) => a - b);
+  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const to = Math.min(total, page * pageSize);
   return (
     <nav className="pager no-print" aria-label="Paginación">
-      <button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-        Anterior
-      </button>
-      <span>
-        Página {page} de {pages} ({total} en total)
+      <span className="pager-info">
+        Mostrando {from}–{to} de {total}
       </span>
-      <button type="button" disabled={page >= pages} onClick={() => onPage(page + 1)}>
-        Siguiente
-      </button>
+      <div className="pager-buttons">
+        <button type="button" className="ghost" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+          Anterior
+        </button>
+        {shown.map((p, i) => (
+          <span key={p} className="pager-group">
+            {i > 0 && p - shown[i - 1] > 1 && <span className="pager-gap" aria-hidden="true">…</span>}
+            <button
+              type="button"
+              className={p === page ? "page current" : "page"}
+              aria-current={p === page ? "page" : undefined}
+              aria-label={`Página ${p}`}
+              onClick={() => onPage(p)}
+            >
+              {p}
+            </button>
+          </span>
+        ))}
+        <button type="button" className="ghost" disabled={page >= pages} onClick={() => onPage(page + 1)}>
+          Siguiente
+        </button>
+      </div>
     </nav>
-  );
-}
-
-export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
-  return (
-    <header className="page-header">
-      <h1>{title}</h1>
-      <div className="page-actions no-print">{children}</div>
-    </header>
   );
 }
 
@@ -146,6 +239,72 @@ export function Field({ label, children, hint }: { label: string; children: Reac
   );
 }
 
+/** Compact filter select as in the mockups: "Label  Value ▾" inside one bordered box. */
+export function FilterSelect({
+  label,
+  value,
+  onChange,
+  children,
+  disabled,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  children: ReactNode;
+  disabled?: boolean;
+}) {
+  return (
+    <label className="filter-select">
+      <span className="filter-label">{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}>
+        {children}
+      </select>
+    </label>
+  );
+}
+
+export function Chip({ children, onRemove, label }: { children: ReactNode; onRemove?: () => void; label?: string }) {
+  return (
+    <span className="chip">
+      {children}
+      {onRemove && (
+        <button type="button" className="chip-remove" aria-label={label ?? "Quitar filtro"} onClick={onRemove}>
+          <X size={14} aria-hidden="true" />
+        </button>
+      )}
+    </span>
+  );
+}
+
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+}: {
+  options: { id: T; label: string }[];
+  value: T;
+  onChange: (id: T) => void;
+  label: string;
+}) {
+  return (
+    <div className="segmented" role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          role="radio"
+          aria-checked={value === o.id}
+          className={value === o.id ? "seg active" : "seg"}
+          onClick={() => onChange(o.id)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Tabs<T extends string>({
   tabs,
   value,
@@ -178,5 +337,15 @@ export function Notice({ children, kind = "info" }: { children: ReactNode; kind?
     <div className={`notice notice-${kind}`} role={kind === "ok" ? "status" : undefined}>
       {children}
     </div>
+  );
+}
+
+/** Model name with its color swatch (the swatch is decorative; the name carries identity). */
+export function ModelName({ color, name, dashed }: { color: string; name: ReactNode; dashed?: boolean }) {
+  return (
+    <span className="model-name">
+      <span className={dashed ? "swatch dashed" : "swatch"} style={{ background: dashed ? undefined : color, borderColor: color }} aria-hidden="true" />
+      {name}
+    </span>
   );
 }
