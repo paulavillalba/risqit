@@ -17,7 +17,9 @@ env-check:
 	@test -f infra/certs/server.crt || { echo "Falta el certificado: corré 'make certs'."; exit 1; }
 
 up: env-check ## Construye y levanta la aplicación (https://localhost)
-	$(COMPOSE) up -d --build
+	@$(COMPOSE) up -d --build || { \
+		echo "No se pudo levantar la aplicación. Estado de los servicios y últimos registros:"; \
+		$(COMPOSE) ps -a; $(COMPOSE) logs --tail=40; exit 1; }
 
 down: ## Detiene la aplicación (conserva la base de datos)
 	$(COMPOSE) down

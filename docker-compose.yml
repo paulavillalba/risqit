@@ -1,13 +1,12 @@
 name: risqit
 
-# api, worker and migrate share one image (the quantum worker uses the same image as the API).
+# migrate, api, worker and trainer share one image (the quantum worker uses the same image as the
+# API). It is built ONCE, by `migrate` (the first of them to start): if every service declared the
+# same `build`, `up --build` would build and export the same tag four times in parallel, which
+# fails intermittently ("image already exists") and made a cold start fail on the first try.
 x-backend: &backend
   image: risqit-backend:local
-  build:
-    context: ./backend
-    target: runtime
-    additional_contexts:
-      experiment: ./experiment
+  pull_policy: never  # local image, built by migrate; never looked up in a registry
   env_file: .env
   restart: unless-stopped
 
@@ -27,6 +26,11 @@ services:
 
   migrate:
     <<: *backend
+    build:
+      context: ./backend
+      target: runtime
+      additional_contexts:
+        experiment: ./experiment
     command: ["alembic", "upgrade", "head"]
     restart: "no"
     depends_on:
