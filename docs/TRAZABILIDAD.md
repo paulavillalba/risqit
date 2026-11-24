@@ -104,6 +104,7 @@ el total de cada suite.
 | Modelos registrados / activos cargados | 112 / 6 |
 | Encabezados de seguridad presentes | ✓ |
 | Duración total | 27 s (con la caché de capas de Docker de esta PC; en una máquina sin caché se suma la descarga e instalación de dependencias) |
+| **Repetición del 24/11** (`e95ac9e`, contrato 2.3.0, imagen del servicio construida una sola vez) | ✓ salud 200, inicio de sesión 200, 112 modelos registrados y 6 cargados, encabezados presentes, 24 s. Además, `make down && make up` en frío dos veces seguidas (la primera sin las imágenes): las dos a la primera, en 15 y 14 s |
 
 ## 5. Resumen final
 
