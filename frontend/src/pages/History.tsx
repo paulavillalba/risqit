@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
+import { ExportMenu } from "../components/overlays";
 import { api, call, withQuery, type Schemas } from "../api/client";
 import { RequestSummary, ResultsTable } from "../components/results";
 import { VerdictForm } from "../components/VerdictForm";
@@ -7,16 +8,14 @@ import {
   Badge,
   Chip,
   ClassBadge,
-  ExportLink,
   FilterSelect,
   InfoTip,
   PageHeader,
   Pager,
-  PrintButton,
   QueryState,
   StatTile,
 } from "../components/ui";
-import { Can } from "../lib/auth";
+import { Can, useAuth } from "../lib/auth";
 import { localToIso } from "../lib/dates";
 import { dateTime, int, MULTICLASS_CLASSES, ORIGIN_LABEL, pct } from "../lib/format";
 import { P } from "../lib/nav";
@@ -63,6 +62,7 @@ function isWrong(c: C, predicted: string | null | undefined): boolean {
 }
 
 export function HistoryPage() {
+  const { can } = useAuth();
   const [draft, setDraft] = useState<Filters>(EMPTY);
   const [applied, setApplied] = useState<Filters>(EMPTY);
   const [page, setPage] = useState(1);
@@ -100,11 +100,18 @@ export function HistoryPage() {
         title="Historial de clasificaciones"
         description="Registro de cada clasificación con la versión exacta de modelo que la respaldó"
       >
-        <ExportLink href={withQuery("/api/history/export.csv", query)} />
-        <Can anyOf={[P.RECORD_FEEDBACK]}>
-          <ExportLink href="/api/feedback/export.csv" label="Exportar retroalimentación" />
-        </Can>
-        <PrintButton />
+        <ExportMenu
+          groups={[
+            {
+              title: can(P.RECORD_FEEDBACK) ? "Historial (con los filtros)" : undefined,
+              csv: withQuery("/api/history/export.csv", query),
+              pdf: withQuery("/api/history/export.pdf", query),
+            },
+            ...(can(P.RECORD_FEEDBACK)
+              ? [{ title: "Retroalimentación (para reentrenar)", csv: "/api/feedback/export.csv", pdf: "/api/feedback/export.pdf" }]
+              : []),
+          ]}
+        />
       </PageHeader>
 
       <div className="tiles" aria-busy={stats.isPending}>

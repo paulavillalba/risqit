@@ -1,8 +1,9 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { ExportMenu } from "../components/overlays";
 import { api, call, type Schemas } from "../api/client";
-import { Badge, ErrorBox, ExportLink, Field, PageHeader, PrintButton, QueryState } from "../components/ui";
+import { Badge, ErrorBox, Field, PageHeader, QueryState } from "../components/ui";
 import { Can } from "../lib/auth";
 import { useTheme } from "../lib/theme";
 import { dateTime, num, seconds } from "../lib/format";
@@ -87,8 +88,7 @@ export function TrainingDetailPage() {
   return (
     <>
       <PageHeader title={`Entrenamiento ${id}`} description="Clásicos frente al cuántico: F1 de CV, tiempos e hiperparámetros elegidos">
-        <ExportLink href={`/api/trainings/${id}/export.csv`} />
-        <PrintButton />
+        <ExportMenu csv={`/api/trainings/${id}/export.csv`} pdf={`/api/trainings/${id}/export.pdf`} />
       </PageHeader>
       <QueryState query={t}>
         {d && (

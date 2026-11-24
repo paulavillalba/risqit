@@ -13,8 +13,10 @@ import {
   YAxis,
 } from "recharts";
 import { api, call, type Schemas } from "../api/client";
+import { withQuery } from "../api/client";
 import { F1Curves, Heatmap, ImportanceChart } from "../components/charts";
 import { ModelParams } from "../components/ModelParams";
+import { ExportMenu } from "../components/overlays";
 import { ConfusionMatrix } from "../components/results";
 import {
   Badge,
@@ -80,6 +82,13 @@ export function DashboardPage() {
         description="Comparación de los modelos sobre el conjunto de prueba común de 10.000 flujos"
         info="Resultados del protocolo experimental sobre CIC-IDS2017. Los modelos entrenados en el laboratorio no aparecen acá. El SVM clásico (control) separa «método de kernel vs. árboles» de «cuántico vs. clásico»; no es un cuarto paradigma."
       >
+        {cond && (
+          <ExportMenu
+            label="Exportar resumen"
+            csv={withQuery("/api/metrics/summary/export.csv", { task, size: cond.size, prop: cond.attack_proportion, avg })}
+            pdf={withQuery("/api/metrics/summary/export.pdf", { task, size: cond.size, prop: cond.attack_proportion, avg })}
+          />
+        )}
         <PrintButton />
       </PageHeader>
 
@@ -118,9 +127,11 @@ export function DashboardPage() {
                 selected={selectedRow?.model.version ?? null}
                 onSelect={setSelected}
               />
-              <div className="grid-2 row-gap">
+              {/* The 7 × 7 multiclass matrix gets the full width; the binary one shares the row. */}
+              <div className={task === "binaria" ? "grid-2 row-gap" : "stack row-gap"}>
                 <Card
                   title="Matriz de confusión"
+                  className="cm-card"
                   actions={
                     <Segmented
                       label="Modelo de la matriz"
@@ -133,7 +144,11 @@ export function DashboardPage() {
                   }
                 >
                   {detailOf(selectedRow?.model.model_type ?? "rf") ? (
-                    <ConfusionMatrix data={detailOf(selectedRow!.model.model_type)!.confusion_matrix} />
+                    <ConfusionMatrix
+                      data={detailOf(selectedRow!.model.model_type)!.confusion_matrix}
+                      model={`el ${MODEL_SHORT[selectedRow!.model.model_type]}`}
+                      title={`Matriz de confusión de ${selectedRow!.model.display_name}`}
+                    />
                   ) : (
                     <QueryState query={{ isPending: true, error: null }}>{null}</QueryState>
                   )}

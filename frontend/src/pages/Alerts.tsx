@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
+import { ExportMenu } from "../components/overlays";
 import { api, call, withQuery, type Schemas } from "../api/client";
 import { RequestSummary, ResultsTable } from "../components/results";
-import { Badge, ErrorBox, ExportLink, Field, PageHeader, Pager, PrintButton, QueryState } from "../components/ui";
+import { Badge, ErrorBox, Field, PageHeader, Pager, PrintButton, QueryState } from "../components/ui";
 import { Can, useAuth } from "../lib/auth";
 import { localToIso } from "../lib/dates";
 import { ATTACK_CLASSES, dateTime, ORIGIN_LABEL, STATE_LABEL, TASK_LABEL } from "../lib/format";
@@ -54,8 +55,7 @@ export function AlertsPage() {
         description="Flujos que algún modelo clasificó como ataque, con su severidad y seguimiento"
         info="Severidad, sobre los modelos que ya respondieron: alta si todos predicen ataque, media si la mayoría, baja si uno solo."
       >
-        <ExportLink href={withQuery("/api/alerts/export.csv", filters)} />
-        <PrintButton />
+        <ExportMenu csv={withQuery("/api/alerts/export.csv", filters)} pdf={withQuery("/api/alerts/export.pdf", filters)} />
       </PageHeader>
       <div className="filters no-print">
         <Field label="Estado">

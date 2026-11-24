@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
+import { ExportMenu } from "../components/overlays";
 import { api, call, type Schemas } from "../api/client";
 import { ConfusionMatrix } from "../components/results";
-import { Badge, ErrorBox, ExportLink, PageHeader, Pager, PrintButton, QueryState } from "../components/ui";
+import { Badge, ErrorBox, PageHeader, Pager, QueryState } from "../components/ui";
 import { useTheme } from "../lib/theme";
 import { dateTime, int, num } from "../lib/format";
 
@@ -78,8 +79,9 @@ export function ComparisonDetailPage() {
   return (
     <>
       <PageHeader title={`Comparación — clasificación ${id}`} description="Clásicos a la izquierda, el cuántico (QSVC) a la derecha">
-        {done && <ExportLink href={`/api/dataset-classifications/${id}/export.csv`} />}
-        <PrintButton />
+        {done && (
+          <ExportMenu csv={`/api/dataset-classifications/${id}/export.csv`} pdf={`/api/dataset-classifications/${id}/export.pdf`} />
+        )}
       </PageHeader>
       <QueryState query={job}>
         {job.data === null && <p className="error">La clasificación no existe.</p>}
@@ -207,7 +209,7 @@ function ResultCard({ m }: { m: Schemas["ModelResultSummary"] }) {
           </tbody>
         </table>
       )}
-      {m.confusion_matrix && <ConfusionMatrix data={m.confusion_matrix} title={`Matriz de confusión — ${m.display_name}`} />}
+      {m.confusion_matrix && <ConfusionMatrix data={m.confusion_matrix} title={`Matriz de confusión de ${m.display_name}`} model={m.display_name} />}
     </article>
   );
 }
