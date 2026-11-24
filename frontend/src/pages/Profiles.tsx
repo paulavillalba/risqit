@@ -1,14 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { api, call, type Schemas } from "../api/client";
-import { ErrorBox, Field, Notice, PageHeader, QueryState } from "../components/ui";
+import { ConfirmDialog, RowMenu, SidePanel } from "../components/overlays";
+import { Badge, ErrorBox, Field, Notice, PageHeader, QueryState } from "../components/ui";
 
 type Perm = Schemas["Permission"];
+type Profile = Schemas["ProfileOut"];
 
 export function ProfilesPage() {
   const profiles = useQuery({ queryKey: ["profiles"], queryFn: () => call(api.GET("/api/profiles")) });
   const permissions = useQuery({ queryKey: ["permissions"], queryFn: () => call(api.GET("/api/permissions")) });
-  const [editing, setEditing] = useState<number | "new" | null>(null);
+  const [editing, setEditing] = useState<Profile | "new" | null>(null);
+  const [toggling, setToggling] = useState<Profile | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const nameOf = (code: string) => permissions.data?.find((x) => x.code === code)?.name ?? code;
   return (
     <>
       <PageHeader
@@ -17,54 +23,78 @@ export function ProfilesPage() {
         info="Los permisos son un catálogo fijo. Siempre tiene que quedar al menos un usuario activo con «Gestionar perfiles»."
       >
         <button type="button" onClick={() => setEditing("new")}>
-          Nuevo perfil
+          <Plus size={16} aria-hidden="true" /> Nuevo perfil
         </button>
       </PageHeader>
+      {flash && <Notice kind="ok">{flash}</Notice>}
+      <section className="card flush">
+        <QueryState query={profiles}>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Perfil</th>
+                  <th>Estado</th>
+                  <th className="num">Usuarios</th>
+                  <th>Permisos</th>
+                  <th>
+                    <span className="sr-only">Acciones</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {profiles.data?.map((p) => (
+                  <tr key={p.id}>
+                    <td>
+                      <strong>{p.name}</strong>
+                      {p.description && <div className="small muted">{p.description}</div>}
+                    </td>
+                    <td>
+                      <Badge value={p.active ? "activo" : "desactivado"} kind={p.active ? "ok" : "neutral"}>
+                        {p.active ? "Activo" : "Desactivado"}
+                      </Badge>
+                    </td>
+                    <td className="num">{p.user_count}</td>
+                    <td className="small">
+                      <strong>{p.permissions.length}</strong> · {p.permissions.map(nameOf).join(", ") || "ninguno"}
+                    </td>
+                    <td className="row-actions">
+                      <RowMenu
+                        label={`Acciones del perfil ${p.name}`}
+                        actions={[
+                          { label: "Editar", onSelect: () => setEditing(p) },
+                          { label: p.active ? "Desactivar" : "Activar", danger: p.active, onSelect: () => setToggling(p) },
+                        ]}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </QueryState>
+      </section>
       {editing !== null && permissions.data && (
         <ProfileForm
-          key={String(editing)}
-          profile={editing === "new" ? null : (profiles.data?.find((p) => p.id === editing) ?? null)}
+          profile={editing === "new" ? null : editing}
           catalog={permissions.data}
           onClose={() => setEditing(null)}
+          onDone={(m) => {
+            setEditing(null);
+            setFlash(m);
+          }}
         />
       )}
-      <QueryState query={profiles}>
-        <section className="card">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Perfil</th>
-                <th>Estado</th>
-                <th>Usuarios</th>
-                <th>Permisos</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {profiles.data?.map((p) => (
-                <tr key={p.id}>
-                  <td>
-                    <strong>{p.name}</strong>
-                    {p.description && <div className="small muted">{p.description}</div>}
-                  </td>
-                  <td>{p.active ? "Activo" : "Desactivado"}</td>
-                  <td>{p.user_count}</td>
-                  <td className="small">
-                    {p.permissions
-                      .map((c) => permissions.data?.find((x) => x.code === c)?.name ?? c)
-                      .join(", ")}
-                  </td>
-                  <td>
-                    <button type="button" className="link" onClick={() => setEditing(p.id)}>
-                      Editar
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      </QueryState>
+      {toggling && (
+        <ToggleProfile
+          profile={toggling}
+          onClose={() => setToggling(null)}
+          onDone={(m) => {
+            setToggling(null);
+            setFlash(m);
+          }}
+        />
+      )}
     </>
   );
 }
@@ -73,15 +103,16 @@ function ProfileForm({
   profile,
   catalog,
   onClose,
+  onDone,
 }: {
-  profile: Schemas["ProfileOut"] | null;
+  profile: Profile | null;
   catalog: Schemas["PermissionOut"][];
   onClose: () => void;
+  onDone: (message: string) => void;
 }) {
   const qc = useQueryClient();
   const [name, setName] = useState(profile?.name ?? "");
   const [description, setDescription] = useState(profile?.description ?? "");
-  const [active, setActive] = useState(profile?.active ?? true);
   const [perms, setPerms] = useState<Set<string>>(new Set(profile?.permissions ?? []));
   const save = useMutation({
     mutationFn: () => {
@@ -90,15 +121,15 @@ function ProfileForm({
         ? call(
             api.PATCH("/api/profiles/{profile_id}", {
               params: { path: { profile_id: profile.id } },
-              body: { name, description: description || null, active, permissions },
+              body: { name, description: description || null, permissions },
             }),
           )
         : call(api.POST("/api/profiles", { body: { name, description: description || null, permissions } }));
     },
-    onSuccess: () => {
+    onSuccess: (p) => {
       qc.invalidateQueries({ queryKey: ["profiles"] });
       qc.invalidateQueries({ queryKey: ["me"] });
-      onClose();
+      onDone(profile ? `Perfil «${p.name}» guardado.` : `Perfil «${p.name}» creado.`);
     },
   });
   const toggle = (code: string) => {
@@ -108,49 +139,86 @@ function ProfileForm({
     setPerms(next);
   };
   return (
-    <section className="card">
-      <h2>{profile ? `Editar «${profile.name}»` : "Nuevo perfil"}</h2>
+    <SidePanel
+      open
+      title={profile ? `Editar «${profile.name}»` : "Nuevo perfil"}
+      subtitle={`${perms.size} de ${catalog.length} permisos elegidos`}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="secondary" onClick={onClose}>
+            Cancelar
+          </button>
+          <button type="submit" form="profile-form" disabled={save.isPending}>
+            {save.isPending ? "Guardando…" : "Guardar"}
+          </button>
+        </>
+      }
+    >
       <form
+        id="profile-form"
         onSubmit={(e) => {
           e.preventDefault();
           save.mutate();
         }}
       >
-        <div className="filters">
-          <Field label="Nombre">
-            <input value={name} maxLength={50} onChange={(e) => setName(e.target.value)} required />
-          </Field>
-          <Field label="Descripción">
-            <input value={description} maxLength={200} onChange={(e) => setDescription(e.target.value)} />
-          </Field>
-          {profile && (
-            <label className="check">
-              <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Activo
-            </label>
-          )}
-        </div>
+        <Field label="Nombre">
+          <input value={name} maxLength={50} onChange={(e) => setName(e.target.value)} required />
+        </Field>
+        <Field label="Descripción (opcional)">
+          <input value={description} maxLength={200} onChange={(e) => setDescription(e.target.value)} />
+        </Field>
         <fieldset className="permissions">
           <legend>Permisos</legend>
           {catalog.map((p) => (
             <label key={p.code} className="check">
               <input type="checkbox" checked={perms.has(p.code)} onChange={() => toggle(p.code)} />
               <span>
-                <strong>{p.name}</strong> <span className="small muted">— {p.description}</span>
+                <strong>{p.name}</strong>
+                <span className="small muted"> — {p.description}</span>
               </span>
             </label>
           ))}
         </fieldset>
         <ErrorBox error={save.error} />
-        {profile && !active && <Notice kind="warn">Un perfil desactivado no da ningún permiso a sus usuarios.</Notice>}
-        <div className="actions">
-          <button type="submit" disabled={save.isPending}>
-            Guardar
-          </button>
-          <button type="button" className="secondary" onClick={onClose}>
-            Cancelar
-          </button>
-        </div>
       </form>
-    </section>
+    </SidePanel>
+  );
+}
+
+function ToggleProfile({ profile, onClose, onDone }: { profile: Profile; onClose: () => void; onDone: (m: string) => void }) {
+  const qc = useQueryClient();
+  const toggle = useMutation({
+    mutationFn: () =>
+      call(
+        api.PATCH("/api/profiles/{profile_id}", {
+          params: { path: { profile_id: profile.id } },
+          body: { active: !profile.active },
+        }),
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["profiles"] });
+      qc.invalidateQueries({ queryKey: ["users"] });
+      qc.invalidateQueries({ queryKey: ["me"] });
+      onDone(profile.active ? `Perfil «${profile.name}» desactivado.` : `Perfil «${profile.name}» activado.`);
+    },
+  });
+  return (
+    <ConfirmDialog
+      open
+      title={profile.active ? `¿Desactivar «${profile.name}»?` : `¿Activar «${profile.name}»?`}
+      confirmLabel={profile.active ? "Desactivar" : "Activar"}
+      danger={profile.active}
+      busy={toggle.isPending}
+      onConfirm={() => toggle.mutate()}
+      onClose={onClose}
+    >
+      <p>
+        {profile.active
+          ? `Sus ${profile.user_count} usuarios se quedan sin ninguno de sus permisos hasta que lo vuelvas a activar o les asignes otro perfil.`
+          : "Sus usuarios recuperan los permisos del perfil."}
+      </p>
+      <ErrorBox error={toggle.error} />
+    </ConfirmDialog>
   );
 }

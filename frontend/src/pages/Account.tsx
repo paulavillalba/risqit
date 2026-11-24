@@ -4,18 +4,23 @@ import { api, call } from "../api/client";
 import { ErrorBox, Field, Notice, PageHeader } from "../components/ui";
 import { useAuth } from "../lib/auth";
 import { NAV, hasAny } from "../lib/nav";
+import { PASSWORD_POLICY } from "./Login";
 
 export function AccountPage() {
   const { me } = useAuth();
   const qc = useQueryClient();
   const [fullName, setFullName] = useState(me?.full_name ?? "");
-  const saveName = useMutation({
-    mutationFn: () => call(api.PATCH("/api/auth/me", { body: { full_name: fullName.trim() || null } })),
+  const [email, setEmail] = useState(me?.email ?? "");
+  const saveData = useMutation({
+    mutationFn: () =>
+      call(api.PATCH("/api/auth/me", { body: { full_name: fullName.trim() || null, email: email.trim() || null } })),
     onSuccess: (data) => {
       qc.setQueryData(["me"], data);
       setFullName(data.full_name ?? "");
+      setEmail(data.email ?? "");
     },
   });
+  const dataChanged = fullName.trim() !== (me?.full_name ?? "") || email.trim().toLowerCase() !== (me?.email ?? "");
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [repeat, setRepeat] = useState("");
@@ -36,11 +41,13 @@ export function AccountPage() {
   const screens = NAV.flatMap((g) => g.items).filter((i) => hasAny(me?.permissions ?? [], i.anyOf));
   return (
     <>
-      <PageHeader title="Mi cuenta" description="Tu usuario, tu perfil y el cambio de contraseña" />
+      <PageHeader title="Mi cuenta" description="Tu usuario, tus datos y el cambio de contraseña" />
       <section className="card">
         <dl className="facts">
           <dt>Usuario</dt>
           <dd className="mono">{me?.username}</dd>
+          <dt>Correo</dt>
+          <dd>{me?.email ?? <span className="muted">sin correo (no vas a poder recuperar la contraseña)</span>}</dd>
           <dt>Perfil</dt>
           <dd>{me?.profile.name}</dd>
           <dt>Pantallas disponibles</dt>
@@ -48,36 +55,35 @@ export function AccountPage() {
         </dl>
       </section>
       <section className="card">
-        <h2>Nombre completo</h2>
-        <p className="muted small">Opcional. Se muestra en el menú de usuario en lugar del nombre de usuario.</p>
+        <h2>Datos personales</h2>
+        <p className="muted small">
+          Opcionales. El nombre se muestra en el menú de usuario; el correo sirve para recuperar la contraseña si la
+          olvidás.
+        </p>
         <form
-          className="inline-form"
+          className="form-narrow"
           onSubmit={(e) => {
             e.preventDefault();
-            saveName.mutate();
+            saveData.mutate();
           }}
         >
-          <label className="field" style={{ margin: 0, minWidth: 280 }}>
-            <span className="sr-only">Nombre completo</span>
-            <input
-              aria-label="Nombre completo"
-              maxLength={100}
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="Por ejemplo, Paula Villalba"
-            />
-          </label>
-          <button type="submit" disabled={saveName.isPending || fullName.trim() === (me?.full_name ?? "")}>
-            Guardar nombre
+          <Field label="Nombre completo">
+            <input maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Por ejemplo, Ana Pérez" />
+          </Field>
+          <Field label="Correo" hint="Lo vas a usar en «¿Olvidaste tu contraseña?». No puede repetirse entre usuarios.">
+            <input type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nombre@dominio.com" />
+          </Field>
+          <ErrorBox error={saveData.error} />
+          {saveData.isSuccess && !dataChanged && <Notice kind="ok">Datos guardados.</Notice>}
+          <button type="submit" disabled={saveData.isPending || !dataChanged}>
+            {saveData.isPending ? "Guardando…" : "Guardar datos"}
           </button>
-          {saveName.isSuccess && <span className="ok-text small">Guardado</span>}
         </form>
-        <ErrorBox error={saveName.error} />
       </section>
       <section className="card">
         <h2>Cambiar contraseña</h2>
         <p className="muted small">
-          Mínimo 12 caracteres; no puede ser una contraseña común. Al cambiarla se cierran tus otras sesiones.
+          {PASSWORD_POLICY} Al cambiarla se cierran tus otras sesiones.
         </p>
         <form onSubmit={submit} className="form-narrow">
           <Field label="Contraseña actual">
@@ -89,7 +95,7 @@ export function AccountPage() {
           <Field label="Repetí la contraseña nueva">
             <input type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} required />
           </Field>
-          {mismatch && <p className="error-text">Las contraseñas no coinciden.</p>}
+          {mismatch && <Notice kind="error">Las contraseñas no coinciden.</Notice>}
           <ErrorBox error={change.error} />
           {change.isSuccess && <Notice kind="ok">Contraseña actualizada.</Notice>}
           <button type="submit" disabled={change.isPending || mismatch}>

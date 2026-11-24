@@ -1,210 +1,334 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { UserPlus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { api, call, type Schemas } from "../api/client";
-import { ErrorBox, Field, Notice, PageHeader, QueryState } from "../components/ui";
+import { ConfirmDialog, RowMenu, SidePanel } from "../components/overlays";
+import { Badge, ErrorBox, Field, Notice, PageHeader, QueryState } from "../components/ui";
 import { useAuth } from "../lib/auth";
 import { dateTime } from "../lib/format";
+import { PASSWORD_POLICY } from "./Login";
+
+type User = Schemas["UserOut"];
+type Action =
+  | { kind: "new" }
+  | { kind: "edit"; user: User }
+  | { kind: "password"; user: User }
+  | { kind: "recovery"; user: User }
+  | { kind: "toggle"; user: User };
+
+function locked(u: User) {
+  return !!u.locked_until && new Date(u.locked_until) > new Date();
+}
 
 export function UsersPage() {
-  const qc = useQueryClient();
   const { me } = useAuth();
   const users = useQuery({ queryKey: ["users"], queryFn: () => call(api.GET("/api/users")) });
   const profiles = useQuery({ queryKey: ["profiles"], queryFn: () => call(api.GET("/api/profiles")) });
-  const update = useMutation({
-    mutationFn: ({ id, body }: { id: number; body: Schemas["UserUpdate"] }) =>
-      call(api.PATCH("/api/users/{user_id}", { params: { path: { user_id: id } }, body })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["users"] }),
-  });
-  const [reset, setReset] = useState<{ id: number; password: string } | null>(null);
+  const [action, setAction] = useState<Action | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const done = (message: string) => {
+    setAction(null);
+    setFlash(message);
+  };
   return (
     <>
-      <PageHeader title="Usuarios" description="Altas, perfiles, activación y contraseñas" />
-      <NewUser profiles={profiles.data ?? []} />
-      <section className="card">
-        <QueryState query={users}>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Usuario</th>
-                <th>Nombre completo</th>
-                <th>Perfil</th>
-                <th>Estado</th>
-                <th>Alta</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.data?.map((u) => (
-                <tr key={u.id}>
-                  <td>
-                    {u.username}
-                    {u.locked_until && new Date(u.locked_until) > new Date() && (
-                      <div className="small error-text">bloqueado hasta {dateTime(u.locked_until)}</div>
-                    )}
-                  </td>
-                  <td>
-                    <FullNameCell user={u} />
-                  </td>
-                  <td>
-                    <select
-                      aria-label={`Perfil de ${u.username}`}
-                      value={u.profile.id}
-                      disabled={update.isPending}
-                      onChange={(e) => update.mutate({ id: u.id, body: { profile_id: Number(e.target.value) } })}
-                    >
-                      {profiles.data?.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                          {p.active ? "" : " (inactivo)"}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>{u.active ? "Activo" : "Desactivado"}</td>
-                  <td>{dateTime(u.created_at)}</td>
-                  <td className="actions">
-                    <button
-                      type="button"
-                      className="secondary small-button"
-                      disabled={update.isPending || u.id === me?.id}
-                      onClick={() => update.mutate({ id: u.id, body: { active: !u.active } })}
-                    >
-                      {u.active ? "Desactivar" : "Activar"}
-                    </button>
-                    <button type="button" className="secondary small-button" onClick={() => setReset({ id: u.id, password: "" })}>
-                      Nueva contraseña
-                    </button>
-                  </td>
+      <PageHeader title="Usuarios" description="Cuentas, perfiles, correo y acceso; cada cambio queda auditado">
+        <button type="button" onClick={() => setAction({ kind: "new" })}>
+          <UserPlus size={16} aria-hidden="true" /> Nuevo usuario
+        </button>
+      </PageHeader>
+      {flash && <Notice kind="ok">{flash}</Notice>}
+      <section className="card flush">
+        <QueryState query={users} empty={users.data?.length === 0}>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Usuario</th>
+                  <th>Nombre</th>
+                  <th>Correo</th>
+                  <th>Perfil</th>
+                  <th>Estado</th>
+                  <th>Último acceso</th>
+                  <th>Alta</th>
+                  <th>
+                    <span className="sr-only">Acciones</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {users.data?.map((u) => (
+                  <tr key={u.id}>
+                    <td className="mono">{u.username}</td>
+                    <td>{u.full_name ?? <span className="muted">—</span>}</td>
+                    <td>{u.email ?? <span className="muted">sin correo</span>}</td>
+                    <td>
+                      <Badge value={u.profile.name} kind={u.profile.active ? "violet" : "neutral"}>
+                        {u.profile.name}
+                        {u.profile.active ? "" : " (inactivo)"}
+                      </Badge>
+                    </td>
+                    <td>
+                      {!u.active ? (
+                        <Badge value="desactivado" kind="neutral">
+                          Desactivado
+                        </Badge>
+                      ) : locked(u) ? (
+                        <Badge value="bloqueado" kind="warn">
+                          Bloqueado hasta las {new Date(u.locked_until!).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
+                        </Badge>
+                      ) : (
+                        <Badge value="activo" kind="ok">
+                          Activo
+                        </Badge>
+                      )}
+                    </td>
+                    <td className="nowrap">{u.last_login_at ? dateTime(u.last_login_at) : <span className="muted">nunca</span>}</td>
+                    <td className="nowrap">{dateTime(u.created_at)}</td>
+                    <td className="row-actions">
+                      <RowMenu
+                        label={`Acciones de ${u.username}`}
+                        actions={[
+                          { label: "Editar", onSelect: () => setAction({ kind: "edit", user: u }) },
+                          { label: "Restablecer contraseña", onSelect: () => setAction({ kind: "password", user: u }) },
+                          {
+                            label: "Enviar correo de recuperación",
+                            onSelect: () => setAction({ kind: "recovery", user: u }),
+                            disabled: !u.email || !u.active,
+                            hint: !u.email ? "El usuario no tiene correo" : !u.active ? "El usuario está desactivado" : undefined,
+                          },
+                          {
+                            label: u.active ? "Desactivar" : "Activar",
+                            danger: u.active,
+                            disabled: u.id === me?.id,
+                            hint: u.id === me?.id ? "No podés desactivar tu propio usuario" : undefined,
+                            onSelect: () => setAction({ kind: "toggle", user: u }),
+                          },
+                        ]}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </QueryState>
-        <ErrorBox error={update.error} />
-        {reset && (
-          <form
-            className="inline-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              update.mutate({ id: reset.id, body: { password: reset.password } }, { onSuccess: () => setReset(null) });
-            }}
-          >
-            <Field label={`Nueva contraseña para ${users.data?.find((u) => u.id === reset.id)?.username}`}>
-              <input
-                type="password"
-                autoComplete="new-password"
-                minLength={12}
-                value={reset.password}
-                onChange={(e) => setReset({ ...reset, password: e.target.value })}
-                required
-              />
-            </Field>
-            <button type="submit" disabled={update.isPending}>
-              Guardar
-            </button>
-            <button type="button" className="secondary" onClick={() => setReset(null)}>
-              Cancelar
-            </button>
-          </form>
-        )}
       </section>
+      {(action?.kind === "new" || action?.kind === "edit") && (
+        <UserForm
+          user={action.kind === "edit" ? action.user : null}
+          profiles={profiles.data ?? []}
+          onClose={() => setAction(null)}
+          onDone={done}
+        />
+      )}
+      {action?.kind === "password" && <PasswordForm user={action.user} onClose={() => setAction(null)} onDone={done} />}
+      {action?.kind === "recovery" && <SendRecovery user={action.user} onClose={() => setAction(null)} onDone={done} />}
+      {action?.kind === "toggle" && <ToggleActive user={action.user} onClose={() => setAction(null)} onDone={done} />}
     </>
   );
 }
 
-/** Inline edit of a user's optional full name (audited by the API). */
-function FullNameCell({ user }: { user: Schemas["UserOut"] }) {
+function UserForm({
+  user,
+  profiles,
+  onClose,
+  onDone,
+}: {
+  user: User | null;
+  profiles: Schemas["ProfileOut"][];
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
   const qc = useQueryClient();
-  const [value, setValue] = useState(user.full_name ?? "");
-  const save = useMutation({
-    mutationFn: () =>
-      call(api.PATCH("/api/users/{user_id}", { params: { path: { user_id: user.id } }, body: { full_name: value.trim() || null } })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["users"] }),
-  });
-  const changed = value.trim() !== (user.full_name ?? "");
-  return (
-    <form
-      className="inline-form"
-      style={{ margin: 0 }}
-      onSubmit={(e) => {
-        e.preventDefault();
-        save.mutate();
-      }}
-    >
-      <input
-        aria-label={`Nombre completo de ${user.username}`}
-        maxLength={100}
-        value={value}
-        placeholder="—"
-        onChange={(e) => setValue(e.target.value)}
-      />
-      {changed && (
-        <button type="submit" className="small-button" disabled={save.isPending}>
-          Guardar
-        </button>
-      )}
-      <ErrorBox error={save.error} />
-    </form>
-  );
-}
-
-function NewUser({ profiles }: { profiles: Schemas["ProfileOut"][] }) {
-  const qc = useQueryClient();
-  const [fullName, setFullName] = useState("");
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(user?.username ?? "");
+  const [fullName, setFullName] = useState(user?.full_name ?? "");
+  const [email, setEmail] = useState(user?.email ?? "");
+  const [profileId, setProfileId] = useState(user ? String(user.profile.id) : "");
   const [password, setPassword] = useState("");
-  const [profileId, setProfileId] = useState("");
-  const create = useMutation({
-    mutationFn: () =>
-      call(
-        api.POST("/api/users", {
-          body: { username, password, profile_id: Number(profileId), full_name: fullName.trim() || null },
-        }),
-      ),
-    onSuccess: () => {
-      setUsername("");
-      setFullName("");
-      setPassword("");
+  const save = useMutation({
+    mutationFn: () => {
+      const common = { full_name: fullName.trim() || null, email: email.trim() || null };
+      if (user) {
+        const body: Schemas["UserUpdate"] = { ...common };
+        if (Number(profileId) !== user.profile.id) body.profile_id = Number(profileId);
+        return call(api.PATCH("/api/users/{user_id}", { params: { path: { user_id: user.id } }, body }));
+      }
+      return call(api.POST("/api/users", { body: { ...common, username, password, profile_id: Number(profileId) } }));
+    },
+    onSuccess: (u) => {
       qc.invalidateQueries({ queryKey: ["users"] });
+      onDone(user ? `Cambios guardados para ${u.username}.` : `Usuario ${u.username} creado.`);
     },
   });
+  const id = "user-form";
   function submit(e: FormEvent) {
     e.preventDefault();
-    create.mutate();
+    save.mutate();
   }
   return (
-    <section className="card">
-      <h2>Nuevo usuario</h2>
-      <form onSubmit={submit} className="filters">
-        <Field label="Usuario" hint="3 a 50: minúsculas, números, punto, guion y guion bajo">
-          <input value={username} pattern="[a-z0-9._\-]{3,50}" onChange={(e) => setUsername(e.target.value.toLowerCase())} required />
-        </Field>
+    <SidePanel
+      open
+      title={user ? `Editar ${user.username}` : "Nuevo usuario"}
+      subtitle={user ? "El nombre de usuario no se puede cambiar." : "Cada alta queda en el registro de eventos."}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="secondary" onClick={onClose}>
+            Cancelar
+          </button>
+          <button type="submit" form={id} disabled={save.isPending}>
+            {save.isPending ? "Guardando…" : user ? "Guardar cambios" : "Crear usuario"}
+          </button>
+        </>
+      }
+    >
+      <form id={id} onSubmit={submit}>
+        {!user && (
+          <Field label="Usuario" hint="3 a 50 caracteres: minúsculas, números, punto, guion y guion bajo.">
+            <input
+              value={username}
+              pattern="[a-z0-9._\-]{3,50}"
+              autoComplete="off"
+              onChange={(e) => setUsername(e.target.value.toLowerCase())}
+              required
+            />
+          </Field>
+        )}
         <Field label="Nombre completo (opcional)">
           <input maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} />
         </Field>
-        <Field label="Contraseña" hint="Mínimo 12 caracteres, no común">
-          <input type="password" autoComplete="new-password" minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <Field label="Correo (opcional)" hint="Para recuperar la contraseña por correo. No puede repetirse entre usuarios.">
+          <input type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
         </Field>
         <Field label="Perfil">
           <select value={profileId} onChange={(e) => setProfileId(e.target.value)} required>
-            <option value="">Elegí…</option>
+            <option value="">Elegí un perfil…</option>
             {profiles
-              .filter((p) => p.active)
+              .filter((p) => p.active || String(p.id) === profileId)
               .map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
+                  {p.active ? "" : " (inactivo)"}
                 </option>
               ))}
           </select>
         </Field>
-        <div className="field">
-          <button type="submit" disabled={create.isPending}>
-            Crear
-          </button>
-        </div>
+        {!user && (
+          <Field label="Contraseña inicial">
+            <input type="password" autoComplete="new-password" minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} required />
+          </Field>
+        )}
+        {!user && <p className="hint">{PASSWORD_POLICY}</p>}
+        {user && Number(profileId) !== user.profile.id && (
+          <Notice kind="warn">Al cambiar el perfil se cierran las sesiones abiertas del usuario.</Notice>
+        )}
+        <ErrorBox error={save.error} />
       </form>
-      <ErrorBox error={create.error} />
-      {create.isSuccess && <Notice kind="ok">Usuario creado.</Notice>}
-    </section>
+    </SidePanel>
+  );
+}
+
+function PasswordForm({ user, onClose, onDone }: { user: User; onClose: () => void; onDone: (m: string) => void }) {
+  const qc = useQueryClient();
+  const [password, setPassword] = useState("");
+  const [repeat, setRepeat] = useState("");
+  const mismatch = repeat.length > 0 && password !== repeat;
+  const save = useMutation({
+    mutationFn: () => call(api.PATCH("/api/users/{user_id}", { params: { path: { user_id: user.id } }, body: { password } })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["users"] });
+      onDone(`Contraseña de ${user.username} restablecida; sus sesiones se cerraron.`);
+    },
+  });
+  return (
+    <SidePanel
+      open
+      title={`Restablecer la contraseña de ${user.username}`}
+      subtitle="Elegís vos la contraseña nueva y se la comunicás al usuario. Para que la elija él, usá «Enviar correo de recuperación»."
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="secondary" onClick={onClose}>
+            Cancelar
+          </button>
+          <button type="submit" form="password-form" disabled={save.isPending || mismatch}>
+            Guardar contraseña
+          </button>
+        </>
+      }
+    >
+      <form
+        id="password-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!mismatch) save.mutate();
+        }}
+      >
+        <Field label="Contraseña nueva">
+          <input type="password" autoComplete="new-password" minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} required />
+        </Field>
+        <p className="hint">{PASSWORD_POLICY}</p>
+        <Field label="Repetí la contraseña nueva">
+          <input type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} required />
+        </Field>
+        {mismatch && <Notice kind="error">Las contraseñas no coinciden.</Notice>}
+        <Notice kind="info">Se desbloquea la cuenta y se cierran todas sus sesiones.</Notice>
+        <ErrorBox error={save.error} />
+      </form>
+    </SidePanel>
+  );
+}
+
+function SendRecovery({ user, onClose, onDone }: { user: User; onClose: () => void; onDone: (m: string) => void }) {
+  const send = useMutation({
+    mutationFn: () => call(api.POST("/api/users/{user_id}/recovery", { params: { path: { user_id: user.id } } })),
+    onSuccess: (r) => onDone(r.message),
+  });
+  return (
+    <ConfirmDialog
+      open
+      title="Enviar correo de recuperación"
+      confirmLabel={send.isPending ? "Enviando…" : "Enviar"}
+      busy={send.isPending}
+      onConfirm={() => send.mutate()}
+      onClose={onClose}
+    >
+      <p>
+        Se envía a <strong>{user.email}</strong> un enlace y un código de 6 dígitos para que {user.username} elija una
+        contraseña nueva. Vencen en 30 minutos.
+      </p>
+      <ErrorBox error={send.error} />
+    </ConfirmDialog>
+  );
+}
+
+function ToggleActive({ user, onClose, onDone }: { user: User; onClose: () => void; onDone: (m: string) => void }) {
+  const qc = useQueryClient();
+  const toggle = useMutation({
+    mutationFn: () =>
+      call(api.PATCH("/api/users/{user_id}", { params: { path: { user_id: user.id } }, body: { active: !user.active } })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["users"] });
+      onDone(user.active ? `${user.username} quedó desactivado.` : `${user.username} quedó activo.`);
+    },
+  });
+  return (
+    <ConfirmDialog
+      open
+      title={user.active ? `¿Desactivar a ${user.username}?` : `¿Activar a ${user.username}?`}
+      confirmLabel={user.active ? "Desactivar" : "Activar"}
+      danger={user.active}
+      busy={toggle.isPending}
+      onConfirm={() => toggle.mutate()}
+      onClose={onClose}
+    >
+      <p>
+        {user.active
+          ? "No va a poder iniciar sesión y se cierran sus sesiones abiertas. Su historial se conserva."
+          : "Va a poder volver a iniciar sesión con su contraseña."}
+      </p>
+      <ErrorBox error={toggle.error} />
+    </ConfirmDialog>
   );
 }
