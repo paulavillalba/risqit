@@ -159,36 +159,36 @@ Diseño: `docs/db-schema.md`, parte II. Toda la interfaz y la documentación, en
 | 6B.10 Reportes CSV (comparación, historial, alertas, retroalimentación) con protección contra inyección de fórmulas (`=`, `+`, `-`, `@`, tab y CR al inicio) ☑ | Pruebas de inyección y de que cada exportación queda auditada |
 | **Cierre** ☑ | Seguridad de las subidas (tamaño, CSV malformado, inyección de fórmulas, path traversal); suite completa en Docker (150 + 183 + 1); lint; `make smoke-real`; **contrato v2 congelado (`docs/openapi.json`, 2.0.0, 61 operaciones) → pausa para tu revisión** |
 
-## Incremento 7 — Interfaz (RNF-06, RNF-07)
+## Incremento 7 — Interfaz (RNF-06, RNF-07) ☑ (23/11; `docs/checkpoints/7-9-cierre.md`)
 
 | Tarea | Criterio de finalización |
 |---|---|
-| 7.1 Tipos con `openapi-typescript`, cliente, TanStack Query, router, **barra lateral** agrupada — *Monitoreo:* Panel, Alertas, Simulación en vivo · *Análisis:* Clasificar, Historial · *Laboratorio:* Conjuntos de datos, Entrenamientos, Comparación · *Administración:* Usuarios, Perfiles, Auditoría, Modelos, Configuración, Estado del sistema —; los ítems sin permiso se ocultan (la autorización es del servicio) | Vitest: la barra muestra exactamente los ítems de cada perfil sembrado |
-| 7.2 Inicio de sesión + Tablero (filtros, tabla de 3 modelos, matriz de confusión, métricas por clase) | Estados de carga y error visibles |
-| 7.3 Clasificación (3 pestañas; polling del QSVC; etiqueta real en los flujos de prueba; rótulos y tooltip del puntaje) | Validación que indica qué atributo falla |
-| 7.4 Historial (desacuerdos resaltados, veredicto), Configuración, Modelos, Usuarios, **Perfiles** (permisos por perfil), Auditoría | Cada pantalla y acción aparece solo con su permiso; el perfil Auditor no ve ningún control de modificación |
-| 7.4b Alertas (lista, filtros, detalle con comentarios, asignación, cierre con veredicto), Simulación en vivo (tasa, inicio y fin, feed), Estado del sistema | Estados de carga y error visibles |
-| 7.4c Laboratorio: Conjuntos de datos (límites visibles antes de elegir el archivo, informe previo con checklist, confirmación, ficha, eliminación), Entrenamientos (estado y progreso), Comparación en pantalla partida (clásicos vs. cuántico) | El botón de confirmar solo se habilita si el checklist pasa entero |
-| 7.4d Reportes: botones de exportación CSV y vista imprimible (guardar como PDF desde el navegador) de comparación, historial, alertas y retroalimentación | Se ven bien impresos (CSS de impresión) |
-| 7.5 Playwright: funciones Must en Chromium, Firefox y Edge (P13) | Los 3 navegadores en verde |
+| 7.1 Tipos con `openapi-typescript`, cliente, TanStack Query, router, **barra lateral** agrupada — *Monitoreo:* Panel, Alertas, Simulación en vivo · *Análisis:* Clasificar, Historial · *Laboratorio:* Conjuntos de datos, Entrenamientos, Comparación · *Administración:* Usuarios, Perfiles, Auditoría, Modelos, Configuración, Estado del sistema —; los ítems sin permiso se ocultan (la autorización es del servicio) ☑ | Vitest: la barra muestra exactamente los ítems de cada perfil sembrado |
+| 7.2 Inicio de sesión + Tablero (filtros, tabla de 3 modelos, matriz de confusión, métricas por clase) ☑ | Estados de carga y error visibles |
+| 7.3 Clasificación (3 pestañas; polling del QSVC; etiqueta real en los flujos de prueba; rótulos y tooltip del puntaje) ☑ | Validación que indica qué atributo falla |
+| 7.4 Historial (desacuerdos resaltados, veredicto), Configuración, Modelos, Usuarios, **Perfiles** (permisos por perfil), Auditoría ☑ | Cada pantalla y acción aparece solo con su permiso; el perfil Auditor no ve ningún control de modificación |
+| 7.4b Alertas (lista, filtros, detalle con comentarios, asignación, cierre con veredicto), Simulación en vivo (tasa, inicio y fin, feed), Estado del sistema ☑ | Estados de carga y error visibles |
+| 7.4c Laboratorio: Conjuntos de datos (límites visibles antes de elegir el archivo, informe previo con checklist, confirmación, ficha, eliminación), Entrenamientos (estado y progreso), Comparación en pantalla partida (clásicos vs. cuántico) ☑ | El botón de confirmar solo se habilita si el checklist pasa entero |
+| 7.4d Reportes: botones de exportación CSV y vista imprimible (guardar como PDF desde el navegador) de comparación, historial, alertas y retroalimentación ☑ | Se ven bien impresos (CSS de impresión) |
+| 7.5 Playwright: funciones Must en Chromium, Firefox y Edge (P13) ☑ | Los 3 navegadores en verde: 46 pruebas (15 × 3 + preparación), más 7 de encabezados de seguridad por navegador desde el 9.2. Edge se instala dentro de la imagen de Playwright (sin `sudo` en WSL): P13 resuelto sin contingencia |
 
 ## Incremento 8 — Should y Could (RF-CLA-02, RF-TAB-02, RF-TAB-03)
 
 | Tarea | Criterio de finalización |
 |---|---|
-| 8.1 Lote CSV: límite de tamaño, resumen estadístico, tope configurable de filas para el QSVC — **servicio hecho en el 6 (23/11); la pantalla entra en el 7** | Tests: archivo excedido → 413; filas inválidas informadas |
+| 8.1 Lote CSV: límite de tamaño, resumen estadístico, tope configurable de filas para el QSVC — **servicio hecho en el 6; pantalla (pestaña "Lote CSV") hecha en el 7** ☑ | Tests: archivo excedido → 413; filas inválidas informadas |
 | 8.2 Curvas de F1 macro vs. tamaño y vs. desbalance | Se ven en el tablero |
 | 8.3 Importancia por permutación: top 15 con desvío + aclaración sobre atributos correlacionados | Se ve en el tablero (solo RF y XGB) |
 | 8.4 Mapa de calor tamaño × proporción (solo binaria) | Se ve en el tablero |
 
-## Incremento 9 — Cierre
+## Incremento 9 — Cierre ☑ (23/11; `docs/checkpoints/7-9-cierre.md`)
 
 | Tarea | Criterio de finalización |
 |---|---|
-| 9.1 README en español (requisitos, un solo comando, grilla local/Colab, registrar modelos, regenerar `results/`) | Revisado por vos |
-| 9.2 Encabezados de seguridad en nginx (CSP, HSTS, nosniff, frame-ancestors) | Test/curl que los verifica |
-| 9.3 RNF-05: clon limpio + `docker compose up --build` | Ejecutado y documentado |
-| 9.4 `docs/TRAZABILIDAD.md` (cada RF/RNF y cada requisito del alcance ampliado → prueba) + resumen final (cantidad de pruebas, duración, limitaciones: TLS autofirmado, lista local de contraseñas, simulación sin ruido) + sección de protección de datos (Ley 25.326) | Entregado |
+| 9.1 README en español (requisitos, un solo comando, grilla local/Colab, registrar modelos, regenerar `results/`) ☑ (más Ley 25.326 y limitaciones) | Revisado por vos |
+| 9.2 Encabezados de seguridad en nginx (CSP, HSTS, nosniff, frame-ancestors) ☑ | `e2e/headers.spec.ts` (SPA, API, errores, sin violaciones de CSP, HTTP → HTTPS) y curl en `clean_clone_check.sh` |
+| 9.3 RNF-05: clon limpio + `docker compose up --build` ☑ (`scripts/clean_clone_check.sh`) | Ejecutado y documentado |
+| 9.4 ☑ `docs/TRAZABILIDAD.md` (cada RF/RNF y cada requisito del alcance ampliado → prueba) + resumen final (cantidad de pruebas, duración, limitaciones: TLS autofirmado, lista local de contraseñas, simulación sin ruido) + sección de protección de datos (Ley 25.326) | Entregado |
 
 ---
 
@@ -209,6 +209,7 @@ Diseño: `docs/db-schema.md`, parte II. Toda la interfaz y la documentación, en
 | 25/11 | 7.4b–7.4d (alertas, simulación, estado, laboratorio, comparación, reportes) |
 | 26/11 | 7.5 Playwright en Chromium, Firefox y Edge; 8.2–8.4 en el tablero |
 | 27/11 | 9 (README con Ley 25.326, encabezados de seguridad, RNF-05 en un clon limpio, trazabilidad, resumen final) |
+| 23/11 (noche, adelantado) | Contrato 2.1.0 aprobado; 7 ☑ y 9 ☑. **Queda: 8.2–8.4 (pantallas de curvas, importancia y mapa de calor; servicio ya hecho) si lo pedís** |
 | 28–29/11 | Margen |
 | 30/11 | Entrega (sin trabajo planificado) |
 

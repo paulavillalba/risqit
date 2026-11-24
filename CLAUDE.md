@@ -86,6 +86,6 @@ docs/
 
 ## Comandos (a medida que existan)
 
-`make up | down | logs | certs | test | test-backend | create-admin | openapi | smoke-real | prepare | grid-smoke | grid | stats | report | fmt | lint`
+`make up | down | logs | certs | test | test-backend | e2e | create-admin | openapi | smoke-real | prepare | grid-smoke | grid | stats | report | fmt | lint` · RNF-05: `scripts/clean_clone_check.sh`
 
 Servicios: `db`, `migrate`, `api`, `worker` (cola cuántica, caché del kernel, purga diaria), `trainer` (laboratorio), `web`. Volumen `lab` para el laboratorio.
