@@ -30,7 +30,16 @@ from app.lab.training import CLASSICAL, MODEL_ORDER
 from app.services import audit
 from app.services import datasets as svc
 from app.services.auth import AuthContext
-from app.services.export import CSV_RESPONSE, csv_response
+from app.services.export import (
+    CSV_RESPONSE,
+    PDF_RESPONSE,
+    ROLE,
+    Report,
+    actor_name,
+    csv_report,
+    label,
+    pdf_report,
+)
 
 router = APIRouter(tags=["lab"])
 CanManage = Annotated[AuthContext, Depends(require_permission(Permission.MANAGE_DATASETS))]
@@ -580,47 +589,66 @@ def training_detail(training_id: int, ctx: CanView, db: DB) -> TrainingDetail:
     )
 
 
+def _training_report(t: Training) -> Report:
+    rows = [
+        [
+            s.display_name,
+            label(ROLE, s.role),
+            "Cuántico" if m.model_type.value == "qsvc" else "Clásico",
+            s.cv_f1_macro,
+            s.cv_f1_macro_std,
+            s.cv_search_s,
+            s.train_s,
+            s.qubits,
+            ", ".join(f"{k} = {v}" for k, v in s.hyperparameters.items()),
+        ]
+        for m, s in ((m, _model_summary(m)) for m in t.models)
+    ]
+    return Report(
+        name=f"entrenamiento-{t.id}",
+        title=f"Laboratorio: entrenamiento #{t.id} ({t.dataset.name})",
+        columns=[
+            "Modelo",
+            "Rol",
+            "Tipo",
+            "F1 macro (CV, media)",
+            "F1 macro (CV, desvío)",
+            "Búsqueda CV (s)",
+            "Entrenamiento (s)",
+            "Qubits",
+            "Hiperparámetros elegidos",
+        ],
+        rows=rows,
+        filters=[("Conjunto", t.dataset.name), ("Entrenamiento", f"#{t.id}")],
+        audit_filters={"idEntrenamiento": t.id},
+        decimals={3: 4, 4: 4, 5: 2, 6: 2},
+        notes=[
+            "F1 macro de la validación cruzada estratificada de 5 pliegues (media y desvío entre "
+            "pliegues). El SVM clásico es el control del QSVC, no un cuarto paradigma."
+        ],
+    )
+
+
 @router.get(
     "/trainings/{training_id}/export.csv",
     response_class=Response,
     responses={**CSV_RESPONSE, **errors(404)},
 )
 def export_training(training_id: int, request: Request, ctx: CanView, db: DB):
-    """Comparación del entrenamiento en CSV."""
-    t = _get_training(db, ctx, training_id)
-    rows = [
-        [
-            m.model_type.value,
-            s.display_name,
-            s.role,
-            s.cv_f1_macro,
-            s.cv_f1_macro_std,
-            s.cv_search_s,
-            s.train_s,
-            s.qubits,
-            str(s.hyperparameters),
-        ]
-        for m, s in ((m, _model_summary(m)) for m in t.models)
-    ]
-    return csv_response(
-        db,
-        name=f"entrenamiento-{t.id}",
-        header=[
-            "modelo",
-            "nombre",
-            "rol",
-            "f1_macro_cv_media",
-            "f1_macro_cv_desvio",
-            "busqueda_cv_s",
-            "entrenamiento_s",
-            "qubits",
-            "hiperparametros",
-        ],
-        rows=rows,
-        actor=ctx.user.id,
-        http=request,
-        filters={"idEntrenamiento": t.id},
-    )
+    """Comparación del entrenamiento en CSV para Excel."""
+    report = _training_report(_get_training(db, ctx, training_id))
+    return csv_report(db, report, actor=ctx.user.id, http=request)
+
+
+@router.get(
+    "/trainings/{training_id}/export.pdf",
+    response_class=Response,
+    responses={**PDF_RESPONSE, **errors(404)},
+)
+def export_training_pdf(training_id: int, request: Request, ctx: CanView, db: DB):
+    """Comparación del entrenamiento en PDF."""
+    report = _training_report(_get_training(db, ctx, training_id))
+    return pdf_report(db, report, actor=ctx.user.id, actor_name=actor_name(ctx.user), http=request)
 
 
 # --- dataset classification -----------------------------------------------------------------
@@ -813,16 +841,17 @@ def disagreements(
     responses={**CSV_RESPONSE, **errors(404, 409, 503)},
 )
 def export_dataset_classification(job_id: int, request: Request, ctx: CanView, db: DB):
-    """Resultado por fila en CSV (clase y puntaje de cada modelo)."""
+    """Resultado por fila en CSV para Excel (clase y puntaje de cada modelo)."""
     j = _get_job(db, ctx, job_id)
     frame = _result_frame(db, j)
     pseudo = [c for c in frame.columns if c.startswith(PSEUDO)]
-    header = ["fila", *[c[len(PSEUDO) :] for c in pseudo]]
+    names = {m.model_type.value: m.manifest["display_name"] for m in j.training.models}
+    header = ["Fila", *[c[len(PSEUDO) :] for c in pseudo]]
     if LABEL in frame.columns:
-        header.append("etiqueta_real")
+        header.append("Etiqueta real")
     for k in MODEL_ORDER:
-        header += [f"clase_{k}", f"puntaje_{k}"]
-    header.append("desacuerdo")
+        header += [f"Clase {names.get(k, k)}", f"Puntaje {names.get(k, k)}"]
+    header.append("Desacuerdo")
     mask = _disagree_mask(frame)
     rows = []
     for i, (_, r) in enumerate(frame.iterrows()):
@@ -833,12 +862,61 @@ def export_dataset_classification(job_id: int, request: Request, ctx: CanView, d
             row += [r[f"pred_{k}"], float(r[f"score_{k}"])]
         row.append(bool(mask[i]))
         rows.append(row)
-    return csv_response(
-        db,
+    report = Report(
         name=f"clasificacion-conjunto-{j.id}",
-        header=header,
+        title=f"Laboratorio: clasificación #{j.id} ({j.dataset.name})",
+        columns=header,
         rows=rows,
-        actor=ctx.user.id,
-        http=request,
-        filters={"idClasificacionConjunto": j.id},
+        audit_filters={"idClasificacionConjunto": j.id},
     )
+    return csv_report(db, report, actor=ctx.user.id, http=request)
+
+
+@router.get(
+    "/dataset-classifications/{job_id}/export.pdf",
+    response_class=Response,
+    responses={**PDF_RESPONSE, **errors(404, 409, 503)},
+)
+def export_dataset_classification_pdf(job_id: int, request: Request, ctx: CanView, db: DB):
+    """Comparación clásicos vs. cuántico en PDF: por modelo, F1, precisión y recall (si el
+    conjunto tiene etiqueta), tiempo por flujo y cantidad por clase predicha."""
+    d = dataset_classification_detail(job_id, ctx, db)
+    models = [*d.classical, *d.quantum]
+    classes = sorted({c for m in models for c in m.counts})
+    rows = [
+        [
+            m.display_name,
+            "Cuántico" if m.model_type == "qsvc" else "Clásico",
+            label(ROLE, m.role),
+            m.f1_macro,
+            m.precision_macro,
+            m.recall_macro,
+            m.time_per_flow_ms,
+            *[m.counts.get(c, 0) for c in classes],
+        ]
+        for m in models
+    ]
+    summary = f"{d.rows:,} filas clasificadas; {d.disagreements:,} con desacuerdo entre modelos."
+    notes = [summary.replace(",", ".")]
+    if not d.labeled:
+        notes.append("El conjunto no tiene etiqueta: no hay F1, precisión ni recall.")
+    report = Report(
+        name=f"comparacion-{d.id}",
+        title=f"Laboratorio: comparación clásicos vs. cuántico (#{d.id})",
+        columns=[
+            "Modelo",
+            "Tipo",
+            "Rol",
+            "F1 macro",
+            "Precisión macro",
+            "Recall macro",
+            "Tiempo por flujo (ms)",
+            *[f"Predichos {c}" for c in classes],
+        ],
+        rows=rows,
+        filters=[("Conjunto clasificado", d.dataset_name), ("Entrenamiento", f"#{d.training_id}")],
+        audit_filters={"idClasificacionConjunto": d.id},
+        decimals={3: 4, 4: 4, 5: 4, 6: 3},
+        notes=notes,
+    )
+    return pdf_report(db, report, actor=ctx.user.id, actor_name=actor_name(ctx.user), http=request)

@@ -8,6 +8,7 @@ would change what the user asked to classify, and the attributes must match the 
 """
 
 import hashlib
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -67,8 +68,15 @@ def _to_float(values: list[str]) -> tuple[np.ndarray | None, str | None]:
         try:
             out[i] = float(text)
         except ValueError:
-            return None, text[:40]
+            # Decimal comma (CSV saved by a Spanish-locale Excel or exported by RisQit):
+            # "0,25" or "-1,5e-3". Only possible in ";"- or tab-separated files.
+            if not _DECIMAL_COMMA.fullmatch(text):
+                return None, text[:40]
+            out[i] = float(text.replace(",", "."))
     return out, None
+
+
+_DECIMAL_COMMA = re.compile(r"[-+]?\d+,\d+(?:[eE][-+]?\d+)?")
 
 
 def _label_options(header: list[str], columns: dict[str, list[str]]) -> list[LabelOption]:

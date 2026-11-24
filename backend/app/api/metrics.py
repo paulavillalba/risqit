@@ -5,7 +5,8 @@ from collections import defaultdict
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -18,6 +19,17 @@ from app.db.enums import MetricName, MetricScope, ModelType, Permission, Task
 from app.db.models import Model, ModelMetric
 from app.registry.manifest import condition_id
 from app.services.auth import AuthContext
+from app.services.export import (
+    CSV_RESPONSE,
+    PDF_RESPONSE,
+    ROLE,
+    TASK,
+    Report,
+    actor_name,
+    csv_report,
+    label,
+    pdf_report,
+)
 
 router = APIRouter(prefix="/metrics", tags=["metrics"])
 CanView = Annotated[AuthContext, Depends(require_permission(Permission.VIEW_DASHBOARD))]
@@ -198,6 +210,107 @@ def summary(
         task=task, size=size, attack_proportion=float(p), condition=condition_id(task, size, p)
     )
     return Summary(condition=cond, average=avg, rows=rows)
+
+
+def _summary_report(data: Summary) -> Report:
+    def v(m: MetricValue | None):
+        return m.value if m else None
+
+    def sd(m: MetricValue | None):
+        return m.std if m else None
+
+    avg = data.average
+    rows = [
+        [
+            r.model.display_name,
+            label(ROLE, r.model.role),
+            r.model.version,
+            v(r.test.accuracy),
+            v(r.test.precision),
+            v(r.test.recall),
+            v(r.test.f1),
+            v(r.cv.f1),
+            sd(r.cv.f1),
+            v(r.test_repetitions_f1_macro),
+            sd(r.test_repetitions_f1_macro),
+            v(r.times.cv_search_s),
+            v(r.times.train_s),
+            v(r.times.inference_ms),
+        ]
+        for r in data.rows
+    ]
+    c = data.condition
+    return Report(
+        name=f"panel-{c.condition}",
+        title="Panel del experimento: resumen de la condición",
+        columns=[
+            "Modelo",
+            "Rol",
+            "Versión",
+            "Accuracy (prueba)",
+            f"Precisión {avg} (prueba)",
+            f"Recall {avg} (prueba)",
+            f"F1 {avg} (prueba)",
+            f"F1 {avg} (CV, media)",
+            f"F1 {avg} (CV, desvío)",
+            "F1 macro (5 repeticiones, media)",
+            "F1 macro (5 repeticiones, desvío)",
+            "Búsqueda CV (s)",
+            "Entrenamiento (s)",
+            "Inferencia por flujo (ms)",
+        ],
+        rows=rows,
+        filters=[
+            ("Tarea", label(TASK, c.task) or ""),
+            ("Tamaño", f"{c.size:,}".replace(",", ".")),
+            ("Proporción de ataque", f"{round(c.attack_proportion * 100)} %"),
+            ("Promedio", avg),
+        ],
+        audit_filters={"condicion": c.condition, "promedio": avg},
+        decimals={3: 4, 4: 4, 5: 4, 6: 4, 7: 4, 8: 4, 9: 4, 10: 4, 11: 2, 12: 2, 13: 4},
+        notes=[
+            "Prueba: conjunto de prueba común (10.000 flujos), modelo de la repetición 0. CV: "
+            "validación cruzada de 5 pliegues. Repeticiones: 5 submuestras distintas. El SVM "
+            "clásico es el control del QSVC."
+        ],
+    )
+
+
+SummaryQuery = Annotated[float, Query(gt=0, lt=1)]
+
+
+@router.get(
+    "/summary/export.csv", response_class=Response, responses={**CSV_RESPONSE, **errors(404)}
+)
+def export_summary(
+    request: Request,
+    ctx: CanView,
+    db: DB,
+    task: Task,
+    size: int,
+    prop: SummaryQuery,
+    avg: Literal["macro", "micro"] = "macro",
+):
+    """Resumen del Panel (los modelos de una condición) en CSV para Excel."""
+    report = _summary_report(summary(ctx, db, task, size, prop, avg))
+    return csv_report(db, report, actor=ctx.user.id, http=request)
+
+
+@router.get(
+    "/summary/export.pdf", response_class=Response, responses={**PDF_RESPONSE, **errors(404)}
+)
+def export_summary_pdf(
+    request: Request,
+    ctx: CanView,
+    db: DB,
+    task: Task,
+    size: int,
+    prop: SummaryQuery,
+    avg: Literal["macro", "micro"] = "macro",
+):
+    """Resumen del Panel (los modelos de una condición) en PDF."""
+    report = _summary_report(summary(ctx, db, task, size, prop, avg))
+    return pdf_report(db, report, actor=ctx.user.id, actor_name=actor_name(ctx.user), http=request)
 
 
 def _grid(db: Session, task: Task, metric: MetricName, where=()) -> list[GridPoint]:

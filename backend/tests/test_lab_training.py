@@ -173,9 +173,9 @@ def test_train_classify_compare_and_delete(db_url, db):
     assert page["total"] == comp["disagreements"]
 
     csv_text = analyst.get(f"/api/dataset-classifications/{job_id}/export.csv").text
-    exported = pd.read_csv(io.StringIO(csv_text.lstrip("﻿")))
-    assert '\'=HYPERLINK("http://evil")' in exported["etiqueta_real"].tolist()
-    assert not exported["etiqueta_real"].astype(str).str.startswith("=").any()
+    exported = pd.read_csv(io.StringIO(csv_text.lstrip("﻿")), sep=";")
+    assert '\'=HYPERLINK("http://evil")' in exported["Etiqueta real"].tolist()
+    assert not exported["Etiqueta real"].astype(str).str.startswith("=").any()
 
     # Lab models live in their own table: the experiment's registry and dashboard never see them.
     assert db.execute(select(func.count()).select_from(Model)).scalar_one() == 0

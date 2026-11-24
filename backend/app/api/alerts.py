@@ -16,7 +16,20 @@ from app.db.models import Alert, AlertComment, User
 from app.services import alerts as svc
 from app.services import audit
 from app.services.auth import AuthContext, permissions_of
-from app.services.export import CSV_RESPONSE, csv_response
+from app.services.export import (
+    ALERT_STATE,
+    CSV_RESPONSE,
+    ORIGIN,
+    PDF_RESPONSE,
+    SEVERITY,
+    TASK,
+    Report,
+    actor_name,
+    csv_report,
+    filters_text,
+    label,
+    pdf_report,
+)
 from app.services.results import load_requests, to_out
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
@@ -178,18 +191,7 @@ def assignees(ctx: CanManage, db: DB) -> list[UserRef]:
     ]
 
 
-@router.get("/export.csv", response_class=Response, responses=CSV_RESPONSE)
-def export_alerts(
-    request: Request,
-    ctx: CanView,
-    db: DB,
-    state: AlertState | None = None,
-    severity: Severity | None = None,
-    assignee_id: int | None = None,
-    from_: Annotated[datetime | None, Query(alias="from")] = None,
-    to: datetime | None = None,
-):
-    """Alertas filtradas en CSV."""
+def _alerts_report(db, state, severity, assignee_id, from_, to) -> Report:
     f = _filters(state, severity, assignee_id, from_, to)
     rows = db.execute(
         select(Alert, svc.severity_expr(), svc.comment_count_expr())
@@ -207,12 +209,12 @@ def export_alerts(
             [
                 a.id,
                 a.created_at,
-                a.severity.value,
-                a.state.value,
+                label(SEVERITY, a.severity),
+                label(ALERT_STATE, a.state),
                 a.assignee.username if a.assignee else None,
                 a.request.request_id,
-                a.request.origin.value,
-                a.request.task.value,
+                label(ORIGIN, a.request.origin),
+                label(TASK, a.request.task),
                 a.request.test_flow_id,
                 a.request.true_label.value if a.request.true_label else None,
                 preds.get("rf"),
@@ -223,32 +225,73 @@ def export_alerts(
                 a.comments,
             ]
         )
-    return csv_response(
-        db,
+    assignee = db.get(User, assignee_id) if assignee_id else None
+    return Report(
         name="alertas",
-        header=[
-            "alerta",
-            "fecha",
-            "severidad",
-            "estado",
-            "asignada_a",
-            "solicitud",
-            "origen",
-            "tarea",
-            "flow_id",
-            "etiqueta_real",
-            "clase_rf",
-            "clase_xgb",
-            "clase_qsvc",
-            "veredicto",
-            "fecha_cierre",
-            "comentarios",
+        title="Alertas",
+        columns=[
+            "Alerta",
+            "Fecha",
+            "Severidad",
+            "Estado",
+            "Asignada a",
+            "Solicitud",
+            "Origen",
+            "Tarea",
+            "Flujo de prueba",
+            "Etiqueta real",
+            "Clase RF",
+            "Clase XGBoost",
+            "Clase QSVC",
+            "Veredicto",
+            "Fecha de cierre",
+            "Comentarios",
         ],
         rows=out,
-        actor=ctx.user.id,
-        http=request,
-        filters={"estado": state, "severidad": severity, "asignada": assignee_id},
+        filters=filters_text(
+            [
+                ("Estado", label(ALERT_STATE, state)),
+                ("Severidad", label(SEVERITY, severity)),
+                ("Asignada a", assignee.username if assignee else None),
+                ("Desde", from_),
+                ("Hasta", to),
+            ]
+        ),
+        audit_filters={"estado": state, "severidad": severity, "asignada": assignee_id},
+        notes=["Severidad: alta si los 3 modelos marcan ataque, media si son 2, baja si es 1."],
     )
+
+
+@router.get("/export.csv", response_class=Response, responses=CSV_RESPONSE)
+def export_alerts(
+    request: Request,
+    ctx: CanView,
+    db: DB,
+    state: AlertState | None = None,
+    severity: Severity | None = None,
+    assignee_id: int | None = None,
+    from_: Annotated[datetime | None, Query(alias="from")] = None,
+    to: datetime | None = None,
+):
+    """Alertas filtradas en CSV para Excel."""
+    report = _alerts_report(db, state, severity, assignee_id, from_, to)
+    return csv_report(db, report, actor=ctx.user.id, http=request)
+
+
+@router.get("/export.pdf", response_class=Response, responses=PDF_RESPONSE)
+def export_alerts_pdf(
+    request: Request,
+    ctx: CanView,
+    db: DB,
+    state: AlertState | None = None,
+    severity: Severity | None = None,
+    assignee_id: int | None = None,
+    from_: Annotated[datetime | None, Query(alias="from")] = None,
+    to: datetime | None = None,
+):
+    """Alertas filtradas en PDF."""
+    report = _alerts_report(db, state, severity, assignee_id, from_, to)
+    return pdf_report(db, report, actor=ctx.user.id, actor_name=actor_name(ctx.user), http=request)
 
 
 @router.get("/{alert_id}", response_model=AlertDetail, responses=errors(404))

@@ -2,8 +2,10 @@
 injection protection. Synthetic models, rows and users only."""
 
 import io
+import re
 from datetime import UTC, datetime
 
+import numpy as np
 import pandas as pd
 import pytest
 from sqlalchemy import func, select
@@ -181,8 +183,11 @@ def test_alert_export(registry, db):
     auditor = logged_in(db, "synthetic-auditor", "Auditor")
     r = auditor.get("/api/alerts/export.csv")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
-    frame = pd.read_csv(io.StringIO(r.text.lstrip("﻿")))
-    assert frame.loc[0, "severidad"] == "alta" and frame.loc[0, "clase_qsvc"] == "Ataque"
+    assert r.content.startswith("﻿".encode())  # BOM for Excel
+    frame = pd.read_csv(io.StringIO(r.text.lstrip("﻿")), sep=";")
+    assert frame.loc[0, "Severidad"] == "Alta" and frame.loc[0, "Clase QSVC"] == "Ataque"
+    assert frame.loc[0, "Estado"] == "Nueva" and frame.loc[0, "Origen"] == "Registro manual"
+    assert re.fullmatch(r"\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2}", frame.loc[0, "Fecha"])
     assert (
         db.execute(select(AuditEvent).where(AuditEvent.event_type == EventType.EXPORT))
         .scalar_one()
@@ -227,16 +232,19 @@ def test_feedback_export_can_be_uploaded_again_for_retraining(registry, db):
         f"/api/history/{test_flow.json()['request_id']}/verdict", json={"true_class": "Benigno"}
     )
     r = analyst.get("/api/feedback/export.csv")
-    frame = pd.read_csv(io.StringIO(r.text.lstrip("﻿")))
-    assert list(frame.columns[:4]) == ["solicitud", "origen", "tarea", "flow_id"]
+    frame = pd.read_csv(io.StringIO(r.text.lstrip("﻿")), sep=";", decimal=",")
+    assert list(frame.columns[:4]) == ["Solicitud", "Origen", "Tarea", "Flujo de prueba"]
     assert FEATURES[0] in frame.columns and len(frame) == 25
-    test_row = frame[frame["origen"] == "prueba"].iloc[0]
-    assert test_row["flow_id"] == "F2" and pd.isna(test_row[FEATURES[0]])  # public set: id only
+    test_row = frame[frame["Origen"] == "Flujo de prueba"].iloc[0]
+    # Contract 2.4.0: test flows carry their attributes, read from the verified test set.
+    assert test_row["Flujo de prueba"] == "F2"
+    assert test_row[FEATURES[0]] == pytest.approx(float(np.float32(x[1][0])), rel=1e-5)
+    assert "," in r.text.split("\r\n")[1]  # decimal comma
 
     from app.lab import analysis
 
     result = analysis.analyze(
-        r.content, "entrenamiento", "clase_verificada", [], LIMITS, "", registry[1]
+        r.content, "entrenamiento", "Clase verificada", [], LIMITS, "", registry[1]
     )
     assert result.report.ok, [c for c in result.report.checklist if not c.ok]
     assert result.report.attributes == FEATURES  # ids and metadata excluded automatically
@@ -252,10 +260,12 @@ def test_feedback_export_can_be_uploaded_again_for_retraining(registry, db):
         ("\tx", "'\tx"),
         ("\rx", "'\rx"),
         ("normal", "normal"),
-        (-1.5, -1.5),
-        (3, 3),
+        (-1.5, "-1,5"),  # numbers are formatted by us: never prefixed
+        (3, "3"),
+        (0.000125, "0,000125"),
         (None, ""),
-        (True, "sí"),
+        (True, "Sí"),
+        (False, "No"),
     ],
 )
 def test_csv_cells_are_safe(value, expected):
@@ -263,5 +273,5 @@ def test_csv_cells_are_safe(value, expected):
 
 
 def test_csv_writer_protects_headers_and_rows():
-    text = to_csv(["=h"], [["=x"], [-2]])
-    assert text.splitlines() == ["'=h", "'=x", "-2"]
+    text = to_csv(["=h", "b"], [["=x", 1.5], [-2, "ok"]])
+    assert text.splitlines() == ["'=h;b", "'=x;1,5", "-2;ok"]
