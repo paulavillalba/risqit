@@ -32,6 +32,9 @@ class LoadedModel:
     model_obj: dict[str, Any]
     predictions: pd.DataFrame  # indexed by flow_id
     inference_ms: float | None  # per-flow inference time of the r = 0 run (manifest)
+    # Data fingerprints from the manifest: the common test set must match them (testset.py).
+    schema_sha256: str | None = None
+    test_content_sha256: str | None = None
 
 
 def verified_path(root: Path, rel: str, file: str, version: str, expected: str) -> Path:
@@ -63,4 +66,6 @@ def load(root: Path, row) -> LoadedModel:
         model_obj=model_obj,
         predictions=predictions,
         inference_ms=timing.get("inference_per_sample_ms"),
+        schema_sha256=row.manifest.get("data", {}).get("schema_sha256"),
+        test_content_sha256=row.manifest.get("data", {}).get("test_content_sha256"),
     )

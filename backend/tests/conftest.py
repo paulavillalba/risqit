@@ -25,7 +25,9 @@ from app.db.models import Profile, User
 from app.db.session import get_engine
 from app.main import app, start_registry
 from app.registry.store import STORE
+from app.registry.testset import TESTSET
 from app.security import passwords
+from app.services.mail import OUTBOX
 
 ORIGIN = "https://localhost"
 SECRET = "test-only-secret-not-used-anywhere-else"
@@ -95,11 +97,14 @@ def db_url(template_db, monkeypatch, tmp_path_factory) -> Iterator[URL]:
     monkeypatch.setenv("LAB_DIR", str(tmp_path_factory.mktemp("lab")))
     monkeypatch.setenv("PSEUDONYM_SECRET", "synthetic-test-pseudonym-secret")
     monkeypatch.setenv("EXPERIMENT_CONFIG", str(EXPERIMENT_CONFIG))
+    monkeypatch.setenv("MAIL_RETRY_DELAYS", "[0.05, 0.05]")
     STORE.clear()
+    TESTSET.clear()
     get_settings.cache_clear()
     get_engine.cache_clear()
     _session_factory.cache_clear()
     yield url
+    OUTBOX.wait()  # background mail threads write to this database: let them finish
     get_engine().dispose()
     STORE.clear()
     get_settings.cache_clear()
@@ -164,13 +169,17 @@ def artifact_dirs(synthetic_artifacts, tmp_path) -> tuple[Path, Path]:
     artifacts, results = synthetic_artifacts
     shutil.copytree(artifacts, tmp_path / "artifacts")
     shutil.copytree(results, tmp_path / "results")
+    shutil.copytree(artifacts.parent / "testset", tmp_path / "testset")
     return tmp_path / "artifacts", tmp_path / "results"
 
 
 def point_registry(monkeypatch, artifacts: Path, results: Path) -> None:
     monkeypatch.setenv("ARTIFACTS_DIR", str(artifacts))
     monkeypatch.setenv("RESULTS_DIR", str(results))
+    # The synthetic common test set is built next to artifacts/ (tests/artifacts.py).
+    monkeypatch.setenv("TESTSET_DIR", str(artifacts.parent / "testset"))
     get_settings.cache_clear()
+    TESTSET.clear()
 
 
 @pytest.fixture

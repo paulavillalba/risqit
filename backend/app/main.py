@@ -27,6 +27,7 @@ from app.config import get_settings
 from app.db.session import get_engine
 from app.registry import scan
 from app.registry.store import STORE
+from app.registry.testset import TESTSET, TestSetUnavailableError
 from app.security import origin
 from app.services import models as model_service
 from app.services.simulation import SIMULATOR
@@ -42,6 +43,10 @@ def start_registry() -> None:
         with Session(get_engine(), expire_on_commit=False) as db:
             report = scan.scan(db, Path(settings.artifacts_dir), Path(settings.results_dir))
             model_service.load_active(db, STORE)
+        try:  # verify the common test set now, so the first flow detail is fast
+            TESTSET.get(STORE)
+        except TestSetUnavailableError as exc:
+            log.warning("Atributos del conjunto de prueba no disponibles: %s", exc)
         log.info(
             "Registro: %d nuevos, %d rechazados, %d ya registrados, %d activados.",
             len(report.registered),
@@ -64,7 +69,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="RisQit API",
-    version="2.3.0",  # frozen contract (docs/openapi.json)
+    version="2.4.0",  # frozen contract (docs/openapi.json)
     description="Detección de intrusiones híbrida clásico-cuántica sobre CIC-IDS2017.",
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",

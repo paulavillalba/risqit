@@ -181,7 +181,7 @@ def make_artifact(root: Path, algorithm: str, task: str, size: int, prop: float)
         "task": task,
         "condition": {"id": cond, "size": size, "attack_proportion": prop},
         "repetition": 0,
-        "data": {"features": FEATURES},
+        "data": {"features": FEATURES, **TESTSET_HASHES},
         "hyperparameters": {"synthetic": True},
         "cv": {"summary": summary, "folds": [{}] * 5},
         "test": {"metrics": metrics | {"f1_macro": f1}},
@@ -245,8 +245,39 @@ def make_results(root: Path) -> None:
         w.writerows([*r, 2.0, 0.1, 1.0, 0.1, 0.02, 0.001, 5] for r in rows)
 
 
+TESTSET_HASHES: dict[str, str] = {}
+
+
+def make_testset(root: Path) -> Path:
+    """Synthetic data/processed/{test.parquet, schema.json}: the 40 synthetic test flows with
+    their attributes, and the fingerprints the manifests carry (contract 2.4.0)."""
+    from app.registry.testset import frame_fingerprint
+
+    folder = root / "testset"
+    folder.mkdir(parents=True, exist_ok=True)
+    ids, x, _, family = synthetic_test_set("multiclass")
+    frame = pd.DataFrame({"flow_id": ids.astype("int64"), "family": family})
+    for i, name in enumerate(FEATURES):
+        frame[name] = x[:, i].astype("float32")
+    frame.to_parquet(folder / "test.parquet", index=False)
+    schema = {
+        "synthetic": True,
+        "n_features": len(FEATURES),
+        "features": [
+            {"position": i, "name": n, "dtype": "float32"} for i, n in enumerate(FEATURES)
+        ],
+    }
+    (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    TESTSET_HASHES.update(
+        schema_sha256=file_sha256(folder / "schema.json"),
+        test_content_sha256=frame_fingerprint(pd.read_parquet(folder / "test.parquet")),
+    )
+    return folder
+
+
 def build(root: Path) -> tuple[Path, Path]:
     artifacts, results = root / "artifacts", root / "results"
+    make_testset(root)
     for task, size, prop in CONDITIONS:
         for algorithm in DISPLAY:
             make_artifact(artifacts, algorithm, task, size, prop)

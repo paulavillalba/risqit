@@ -25,6 +25,9 @@ class ActiveModels:
     def get(self, model_type: ModelType, task: Task) -> LoadedModel | None:
         return self._models.get((model_type, task))
 
+    def all(self) -> list[LoadedModel]:
+        return list(self._models.values())
+
     def for_task(self, task: Task) -> list[LoadedModel]:
         return [m for t in CLASSIFYING_TYPES if (m := self.get(t, task)) is not None]
 

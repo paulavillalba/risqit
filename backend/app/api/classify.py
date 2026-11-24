@@ -20,6 +20,7 @@ from app.api.schemas import ClassificationOut
 from app.db.enums import EventType, FlowOrigin, Permission, SettingKey, Task, TrafficClass
 from app.db.models import ClassificationRequest
 from app.registry.store import ActiveModels, get_store
+from app.registry.testset import TESTSET, TestSetUnavailableError
 from app.services import audit
 from app.services import classification as svc
 from app.services.auth import AuthContext
@@ -44,6 +45,27 @@ class TestFlowPage(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+class AttributeValue(BaseModel):
+    name: str
+    value: float
+
+
+class TestFlowDetail(BaseModel):
+    flow_id: int
+    true_label: TrafficClass
+    family: str
+    attributes: list[AttributeValue] | None = Field(
+        description="Los 68 atributos en el orden del esquema; null si el conjunto de prueba no "
+        "está disponible (ver `attributes_unavailable`)."
+    )
+    attributes_unavailable: str | None = None
+
+
+class AttributeList(BaseModel):
+    task: Task
+    features: list[str] = Field(description="Atributos que esperan los modelos activos, en orden.")
 
 
 class TestFlowRequest(BaseModel):
@@ -129,6 +151,47 @@ def test_flows(
         for i, r in chunk.iterrows()
     ]
     return TestFlowPage(items=items, total=len(flows), page=page, page_size=page_size)
+
+
+@router.get("/test-flows/{flow_id}", response_model=TestFlowDetail, responses=errors(404, 503))
+def test_flow_detail(flow_id: int, ctx: CanClassify, store: Store, task: Task) -> TestFlowDetail:
+    """Un flujo de prueba con sus 68 atributos, leídos del conjunto de prueba común (montado
+    de solo lectura y verificado contra las huellas de los manifiestos de los modelos activos)."""
+    try:
+        models = svc.active_models(store, task)
+    except svc.ModelsUnavailableError as exc:
+        raise _unavailable(exc) from exc
+    flows = models[next(iter(models))].predictions
+    if flow_id not in flows.index:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "El flujo no está en el conjunto de prueba.")
+    r = flows.loc[flow_id]
+    attributes, reason = None, None
+    try:
+        values = TESTSET.get(store).attributes(flow_id)
+        if values is not None:
+            attributes = [AttributeValue(name=k, value=v) for k, v in values.items()]
+        else:
+            reason = "El flujo no está en el conjunto de prueba montado."
+    except TestSetUnavailableError as exc:
+        reason = str(exc)
+    return TestFlowDetail(
+        flow_id=flow_id,
+        true_label=TrafficClass(str(r["y_true"])),
+        family=str(r["family"]),
+        attributes=attributes,
+        attributes_unavailable=reason,
+    )
+
+
+@router.get("/classify/attributes", response_model=AttributeList, responses=errors(503))
+def classify_attributes(ctx: CanClassify, store: Store, task: Task) -> AttributeList:
+    """Nombres de los atributos que esperan los modelos activos (formulario del registro
+    manual), en el orden del esquema."""
+    try:
+        models = svc.active_models(store, task)
+    except svc.ModelsUnavailableError as exc:
+        raise _unavailable(exc) from exc
+    return AttributeList(task=task, features=svc.features_of(models))
 
 
 @router.post(
