@@ -80,10 +80,17 @@ test("laboratorio: límites, informe previo con puertos excluidos, confirmación
   await expect(page.getByRole("heading", { name: "Informe previo" })).toBeVisible();
   const portRow = page.getByRole("row", { name: /dst_port/ });
   await expect(portRow).toContainText("Atajo: identifica el servicio, no el comportamiento");
+  await expect(portRow).toContainText("Excluida");
+  // Opt back in: re-analyzed automatically, the port becomes an attribute with a visible warning.
+  await page.getByLabel("Incluir dst_port igualmente").check();
+  await expect(page.getByText(/a pedido del analista/).first()).toBeVisible();
+  await expect(page.getByRole("row", { name: /dst_port/ })).toContainText("Atributo");
   await expect(page.getByRole("row", { name: /ip_origen/ })).toContainText("Ley 25.326");
   await expect(confirm()).toBeEnabled();
   await confirm().click();
   await expect(page.getByRole("heading", { name: `Conjunto «${name}»` })).toBeVisible();
+  // The opt-in is part of the stored record (ficha).
+  await expect(page.getByText(/Se incluyen como atributos, a pedido del analista/)).toBeVisible();
 
   // Training of the 4 models (trainer service), then the split view.
   await page.getByRole("button", { name: "Entrenar los 4 modelos" }).click();

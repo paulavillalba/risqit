@@ -192,3 +192,15 @@ tr.detail-row > td { background: #fbfbfa; padding: 1rem; }
   .page-header h1::after { content: " — RisQit"; font-weight: 400; color: #666; }
   @page { margin: 1.5cm; }
 }
+
+/* --- increment 8 charts ----------------------------------------------------------------------- */
+.figure { margin: 0 0 1rem; }
+.figure figcaption { font-weight: 600; margin-bottom: 0.25rem; }
+details summary { cursor: pointer; color: var(--brand); font-size: 0.85rem; margin: 0.25rem 0; }
+.heatmaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; }
+.heatmap caption { caption-side: top; text-align: left; font-weight: 600; padding-bottom: 0.35rem; }
+.heatmap td { text-align: center; font-variant-numeric: tabular-nums; border: 2px solid var(--surface); }
+@media print {
+  .heatmap td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  details { display: block; }
+}

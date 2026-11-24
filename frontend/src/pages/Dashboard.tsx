@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 import { api, call, type Schemas } from "../api/client";
+import { F1Curves, Heatmap, ImportanceChart } from "../components/charts";
 import { ModelParams } from "../components/ModelParams";
 import { ConfusionMatrix } from "../components/results";
 import { Field, PageHeader, PrintButton, QueryState } from "../components/ui";
@@ -97,6 +98,8 @@ export function DashboardPage() {
           )}
         </QueryState>
         {selected && <ModelDetail version={selected} />}
+        <F1Curves task={task} />
+        {task === "binaria" && <Heatmap />}
       </QueryState>
     </>
   );
@@ -209,6 +212,15 @@ function ModelDetail({ version }: { version: string }) {
             </div>
           </div>
           {detail.data.recall_by_family && <RecallByFamily data={detail.data.recall_by_family} />}
+          {(detail.data.model.model_type === "rf" || detail.data.model.model_type === "xgb") && (
+            <>
+              <h3>Importancia de atributos</h3>
+              <ImportanceChart version={version} color={MODEL_COLOR[detail.data.model.model_type]} />
+            </>
+          )}
+          {(detail.data.model.model_type === "qsvc" || detail.data.model.model_type === "svm") && (
+            <p className="small muted">La importancia por permutación se calcula solo para Random Forest y XGBoost.</p>
+          )}
           <h3>Parámetros de entrenamiento (manifiesto)</h3>
           <ModelParams version={version} />
           {detail.data.pr_curve && (

@@ -33,6 +33,32 @@ test("panel: tabla de modelos, matriz de confusión y métricas por clase", asyn
   await expect(page.getByRole("heading", { name: /Multiclase/ })).toBeVisible();
 });
 
+test("panel: curvas de F1 macro, mapa de calor (binaria) e importancia (solo RF y XGBoost)", async ({ page }) => {
+  await login(page, ANALYST);
+  await expect(page.getByRole("heading", { name: "Curvas de F1 macro" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /F1 macro vs\. tamaño/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /F1 macro vs\. proporción de ataque/ })).toBeVisible();
+  // Heatmap: binary only, one table per model, 5 sizes × 4 proportions.
+  const rfHeat = page.getByRole("table", { name: "Mapa de calor de Random Forest" });
+  await expect(rfHeat.locator("tbody tr")).toHaveCount(5);
+  await expect(rfHeat.locator("thead th")).toHaveCount(5);
+  await expect(page.getByRole("table", { name: /Mapa de calor de SVM clásico/ })).toBeVisible();
+  // Importance: the default selection is Random Forest → top 15 with the correlation note.
+  await expect(page.getByRole("img", { name: "Importancia por permutación, top 15" })).toBeVisible();
+  await expect(page.getByText(/atributos correlacionados se reparten la importancia/)).toBeVisible();
+  const importance = page.locator("figure", { hasText: "Importancia por permutación: top 15" });
+  await importance.getByText("Ver como tabla").click();
+  await expect(importance.locator("details[open] tbody tr")).toHaveCount(15);
+  // QSVC: no importance.
+  await page.getByRole("row", { name: /QSVC/ }).getByRole("button", { name: "Ver" }).click();
+  await expect(page.getByText("La importancia por permutación se calcula solo para Random Forest y XGBoost.")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Importancia por permutación, top 15" })).toHaveCount(0);
+  // Multiclass: curves yes, heatmap no.
+  await page.getByLabel("Tarea").selectOption("multiclase");
+  await expect(page.getByRole("img", { name: /F1 macro vs\. tamaño/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Mapa de calor/ })).toHaveCount(0);
+});
+
 test("clasificar un flujo de prueba: etiqueta real, RF y XGBoost al instante, QSVC del trabajador", async ({ page }) => {
   await login(page, ANALYST);
   await sidebar(page).getByRole("link", { name: "Clasificar" }).click();
