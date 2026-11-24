@@ -1,5 +1,5 @@
-import { X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from "lucide-react";
+import { cloneElement, isValidElement, useId, useState, type ReactElement, type ReactNode } from "react";
 import { ApiError } from "../api/client";
 import { STATE_LABEL } from "../lib/format";
 import { InfoTip as InfoTipInline } from "./InfoTip";
@@ -229,13 +229,37 @@ export function Tooltip({ text, children }: { text: string; children: ReactNode 
   );
 }
 
+/** Labelled field: the label names the control; the hint is linked with aria-describedby
+ * (outside the label, so it is not read as part of the name). */
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  const generated = useId();
+  if (!isValidElement(children)) {
+    return (
+      <label className="field">
+        <span className="field-label">{label}</span>
+        {children}
+        {hint && <span className="hint">{hint}</span>}
+      </label>
+    );
+  }
+  const props = children.props as { id?: string };
+  const id = props.id ?? generated;
+  const control = cloneElement(children as ReactElement<Record<string, unknown>>, {
+    id,
+    "aria-describedby": hint ? `${id}-hint` : undefined,
+  });
   return (
-    <label className="field">
-      <span className="field-label">{label}</span>
-      {children}
-      {hint && <span className="hint">{hint}</span>}
-    </label>
+    <div className="field">
+      <label className="field-label" htmlFor={id}>
+        {label}
+      </label>
+      {control}
+      {hint && (
+        <span id={`${id}-hint`} className="hint">
+          {hint}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -332,10 +356,15 @@ export function Tabs<T extends string>({
   );
 }
 
-export function Notice({ children, kind = "info" }: { children: ReactNode; kind?: "info" | "ok" | "warn" }) {
+const NOTICE_ICON = { info: Info, ok: CircleCheck, warn: TriangleAlert, error: CircleAlert };
+
+/** Notice in one of four tones; each theme has its own background, border and text colors. */
+export function Notice({ children, kind = "info" }: { children: ReactNode; kind?: "info" | "ok" | "warn" | "error" }) {
+  const Icon = NOTICE_ICON[kind];
   return (
-    <div className={`notice notice-${kind}`} role={kind === "ok" ? "status" : undefined}>
-      {children}
+    <div className={`notice notice-${kind}`} role={kind === "error" ? "alert" : kind === "info" ? undefined : "status"}>
+      <Icon className="notice-icon" size={18} aria-hidden="true" />
+      <div className="notice-body">{children}</div>
     </div>
   );
 }

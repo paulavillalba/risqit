@@ -7,7 +7,7 @@ import { useAuth } from "../lib/auth";
 import { int } from "../lib/format";
 import { P, locate, visibleNav } from "../lib/nav";
 import { store, useTheme } from "../lib/theme";
-import { ChromeContext, type HeaderInfo } from "./chrome";
+import { ChromeContext, pageTitle, type HeaderInfo } from "./chrome";
 import { InfoTip } from "./InfoTip";
 import { SIDEBAR_KEY, Sidebar, readCollapsed, type SidebarMode } from "./Sidebar";
 
@@ -56,6 +56,10 @@ export function Layout() {
   const fallback = locate(location.pathname)?.item;
   const title = header?.title ?? fallback?.label ?? "RisQit";
   const description = header?.description ?? fallback?.description;
+  // "RisQit · <page>" on every route change (the screens' PageHeader sets it too).
+  useEffect(() => {
+    document.title = title === "RisQit" ? "RisQit" : pageTitle(title);
+  }, [title, location.pathname]);
 
   return (
     <ChromeContext.Provider value={chromeValue}>
@@ -230,9 +234,9 @@ function UserMenu() {
         className="user-button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Menú de ${me.full_name || me.username}`}
         onClick={() => setOpen((o) => !o)}
       >
+        <span className="sr-only">Menú de</span>{" "}
         <span className="avatar" aria-hidden="true">
           {initials(me.full_name || me.username)}
         </span>

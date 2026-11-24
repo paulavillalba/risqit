@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
+import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from "react-router";
 import { ApiError, setUnauthorizedHandler } from "./api/client";
 import { Layout } from "./components/Layout";
-import { Loading } from "./components/ui";
-import { AuthProvider, useAuth } from "./lib/auth";
+import { Loading, Notice, PageHeader } from "./components/ui";
+import { AuthProvider, markSessionExpired, useAuth } from "./lib/auth";
 import { ThemeProvider } from "./lib/theme";
 import { LAB_READ, P, homePath } from "./lib/nav";
 import { AccountPage } from "./pages/Account";
@@ -15,7 +15,7 @@ import { ComparisonDetailPage, ComparisonPage } from "./pages/Comparison";
 import { DashboardPage } from "./pages/Dashboard";
 import { DatasetDetailPage, DatasetsPage, NewDatasetPage } from "./pages/Datasets";
 import { HistoryPage } from "./pages/History";
-import { LoginPage } from "./pages/Login";
+import { LoginPage, RecoverPage, ResetPage } from "./pages/Login";
 import { ModelsPage } from "./pages/Models";
 import { ProfilesPage } from "./pages/Profiles";
 import { SettingsPage } from "./pages/Settings";
@@ -35,17 +35,34 @@ export function makeQueryClient() {
   });
 }
 
-/** Sends the user to the login screen when a request answers 401 (expired session). */
+const PUBLIC_PATHS = ["/login", "/recuperar", "/restablecer"];
+
+/** Sends the user to the login screen when a request answers 401. "Tu sesión venció" is shown
+ * only if there was a session; the public screens (login, password recovery) stay put. */
 function SessionWatcher({ client }: { client: QueryClient }) {
   const navigate = useNavigate();
-  const location = useLocation();
   useEffect(() => {
     setUnauthorizedHandler(() => {
+      // Several requests can answer 401 at once: only the first one redirects (the current path
+      // is read from the browser, not from this render), so "Tu sesión venció" is not lost.
+      if (PUBLIC_PATHS.includes(window.location.pathname)) return;
+      if (client.getQueryData(["me"])) markSessionExpired();
       client.setQueryData(["me"], null);
-      if (location.pathname !== "/login") navigate("/login", { state: { expired: true } });
+      navigate("/login");
     });
-  }, [client, navigate, location.pathname]);
+  }, [client, navigate]);
   return null;
+}
+
+function NotFoundPage() {
+  return (
+    <>
+      <PageHeader title="Página no encontrada" description="La dirección no corresponde a ninguna pantalla" />
+      <Notice kind="warn">
+        La página no existe. Volvé al <Link to="/">inicio</Link> o elegí una pantalla en el menú.
+      </Notice>
+    </>
+  );
 }
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -58,7 +75,13 @@ function RequireAuth({ children }: { children: ReactNode }) {
 /** Screen guard: without permission, a message instead of the screen (the API also says 403). */
 function Guard({ anyOf, children }: { anyOf: string[]; children: ReactNode }) {
   const { can } = useAuth();
-  if (!can(...anyOf)) return <p className="error">No tenés permiso para ver esta pantalla.</p>;
+  if (!can(...anyOf))
+    return (
+      <>
+        <PageHeader title="Sin permiso" />
+        <Notice kind="error">No tenés permiso para ver esta pantalla.</Notice>
+      </>
+    );
   return <>{children}</>;
 }
 
@@ -73,6 +96,8 @@ export function AppRoutes({ client }: { client: QueryClient }) {
       <SessionWatcher client={client} />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/recuperar" element={<RecoverPage />} />
+        <Route path="/restablecer" element={<ResetPage />} />
         <Route
           element={
             <RequireAuth>
@@ -101,7 +126,7 @@ export function AppRoutes({ client }: { client: QueryClient }) {
           <Route path="admin/modelos" element={<Guard anyOf={[P.EDIT_SETTINGS]}><ModelsPage /></Guard>} />
           <Route path="admin/configuracion" element={<Guard anyOf={[P.EDIT_SETTINGS]}><SettingsPage /></Guard>} />
           <Route path="admin/estado" element={<Guard anyOf={[P.VIEW_SYSTEM_STATUS]}><SystemStatusPage /></Guard>} />
-          <Route path="*" element={<p>La página no existe.</p>} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
     </>

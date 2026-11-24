@@ -30,6 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     staleTime: 60_000,
   });
   const logout = useCallback(async () => {
+    clearSessionExpired();
     try {
       await call(api.POST("/api/auth/logout"));
     } finally {
@@ -64,4 +65,18 @@ export function useAuth(): AuthValue {
 export function Can({ anyOf, children }: { anyOf: string[]; children: ReactNode }) {
   const { can } = useAuth();
   return can(...anyOf) ? <>{children}</> : null;
+}
+
+/** Set when a request answers 401 while the user had a session; the login screen shows
+ * "Tu sesión venció" once. Kept outside the navigation state: several redirects to the login
+ * screen can race (the route guard also redirects), and the last one would drop that state. */
+let expiredFlag = false;
+export function markSessionExpired() {
+  expiredFlag = true;
+}
+export function sessionExpired(): boolean {
+  return expiredFlag;
+}
+export function clearSessionExpired() {
+  expiredFlag = false;
 }

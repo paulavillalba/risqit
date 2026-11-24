@@ -12,7 +12,8 @@ export function int(v: number | null | undefined): string {
 }
 
 export function pct(v: number | null | undefined, digits = 1): string {
-  return v === null || v === undefined ? "—" : `${nf(digits).format(v * 100)} %`;
+  // Non-breaking space: "98,0 %" never splits across lines.
+  return v === null || v === undefined ? "—" : `${nf(digits).format(v * 100)}\u00a0%`;
 }
 
 /** Mean ± SD (as in the thesis tables). */

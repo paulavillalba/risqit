@@ -17,6 +17,7 @@ import {
 } from "recharts";
 import { api, call, type Schemas } from "../api/client";
 import { int, meanSd, num, pct } from "../lib/format";
+import { accessibleShade, hslToHex } from "../lib/colors";
 import { useTheme } from "../lib/theme";
 import { Card, ModelName, QueryState } from "./ui";
 
@@ -185,12 +186,7 @@ function Curve({
  * on the light theme, dim → bright on the dark one. */
 function cellColor(v: number, lo: number, hi: number, dark: boolean) {
   const t = hi > lo ? (v - lo) / (hi - lo) : 1;
-  if (dark) {
-    const l = 20 + t * 52; // 20 % → 72 %
-    return { background: `hsl(258 70% ${l}%)`, color: l > 55 ? "#0b1024" : "#eef0fa" };
-  }
-  const l = 96 - t * 58; // 96 % → 38 %
-  return { background: `hsl(258 75% ${l}%)`, color: l < 62 ? "#fff" : "#0b1024" };
+  return accessibleShade((x) => (dark ? hslToHex(258, 70, 20 + x * 52) : hslToHex(258, 75, 96 - x * 58)), t);
 }
 
 export function Heatmap() {

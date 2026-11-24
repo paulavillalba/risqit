@@ -18,6 +18,18 @@ export interface Chrome {
 
 export const ChromeContext = createContext<Chrome | null>(null);
 
+/** Browser tab title: "RisQit · <page>" on every screen. */
+export function pageTitle(page: string) {
+  return `RisQit · ${page}`;
+}
+
+/** For screens outside the app shell (login, password reset, errors). */
+export function useDocumentTitle(page: string) {
+  useLayoutEffect(() => {
+    document.title = pageTitle(page);
+  }, [page]);
+}
+
 export function PageHeader({
   title,
   description,
@@ -31,9 +43,8 @@ export function PageHeader({
 }) {
   const chrome = useContext(ChromeContext);
   useLayoutEffect(() => {
-    if (!chrome) return;
-    chrome.setHeader({ title, description, info });
-    document.title = `${title} · RisQit`;
+    document.title = pageTitle(title);
+    chrome?.setHeader({ title, description, info });
   }, [chrome, title, description, info]);
   useLayoutEffect(() => () => chrome?.setHeader(null), [chrome]);
   if (chrome) {

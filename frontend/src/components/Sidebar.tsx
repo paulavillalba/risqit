@@ -73,7 +73,6 @@ export function Sidebar({
             {rail ? "Expandir menú" : mode === "drawer-open" ? "Cerrar menú" : "Contraer menú"}
           </span>
         </button>
-        {!rail && <span className="brand-sub">Detección híbrida clásico-cuántica</span>}
       </div>
       <nav className="nav">
         {groups.map((g) =>
