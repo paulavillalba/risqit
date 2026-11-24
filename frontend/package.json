@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "lint": "tsc -b --noEmit",
+    "lint": "tsc -b --noEmit && openapi-typescript ../docs/openapi.json -o src/api/schema.d.ts --check",
     "test": "vitest run",
     "gen:api": "openapi-typescript ../docs/openapi.json -o src/api/schema.d.ts"
   },
