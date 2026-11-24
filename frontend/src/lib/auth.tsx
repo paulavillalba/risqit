@@ -1,0 +1,63 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
+import { ApiError, api, call, type Me } from "../api/client";
+import { hasAny } from "./nav";
+
+interface AuthValue {
+  me: Me | null;
+  loading: boolean;
+  /** True if the user has ANY of the permissions. */
+  can: (...anyOf: string[]) => boolean;
+  refresh: () => Promise<unknown>;
+  logout: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const qc = useQueryClient();
+  const me = useQuery({
+    queryKey: ["me"],
+    queryFn: async () => {
+      try {
+        return await call(api.GET("/api/auth/me"));
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) return null;
+        throw e;
+      }
+    },
+    retry: false,
+    staleTime: 60_000,
+  });
+  const logout = useCallback(async () => {
+    try {
+      await call(api.POST("/api/auth/logout"));
+    } finally {
+      qc.clear();
+      qc.setQueryData(["me"], null);
+    }
+  }, [qc]);
+  const value = useMemo<AuthValue>(
+    () => ({
+      me: me.data ?? null,
+      loading: me.isPending,
+      can: (...anyOf) => hasAny(me.data?.permissions ?? [], anyOf),
+      refresh: () => me.refetch(),
+      logout,
+    }),
+    [me, logout],
+  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth outside AuthProvider");
+  return ctx;
+}
+
+/** Renders children only with one of the permissions (the API enforces it anyway). */
+export function Can({ anyOf, children }: { anyOf: string[]; children: ReactNode }) {
+  const { can } = useAuth();
+  return can(...anyOf) ? <>{children}</> : null;
+}
