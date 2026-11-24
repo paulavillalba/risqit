@@ -1,7 +1,7 @@
 // Extended scope (increment 6B screens): alerts, live simulation, system status, laboratory
 // (upload with the pre-validation report, training and split comparison) and reports.
 import { expect, test } from "@playwright/test";
-import { ADMIN, ANALYST, AUDITOR, login, sidebar } from "./users";
+import { ADMIN, ANALYST, AUDITOR, login, navTo, sidebar } from "./users";
 
 /** Synthetic CSV (synthetic: true): two classes, 3 numeric attributes, a port and an IP. */
 function syntheticCsv(rows = 20, seed = 1): string {
@@ -18,19 +18,20 @@ function syntheticCsv(rows = 20, seed = 1): string {
 
 test("simulación en vivo: inicia, muestra el feed y se detiene", async ({ page }) => {
   await login(page, ANALYST);
-  await sidebar(page).getByRole("link", { name: "Simulación en vivo" }).click();
+  await navTo(page, "Simulación en vivo");
   await page.getByLabel(/Tasa/).fill("10");
   await page.getByRole("button", { name: "Iniciar" }).click();
   await expect(page.getByText(/En curso/)).toBeVisible();
-  const rows = page.locator("table tbody tr");
-  await expect(rows.first()).toBeVisible({ timeout: 20_000 });
+  const feed = page.getByRole("log", { name: "Feed de la simulación" });
+  await expect(feed.locator(".line").first()).toBeVisible({ timeout: 20_000 });
+  await expect(feed.locator(".line .ok, .line .alert").first()).toBeVisible(); // OK / ALERT status
   await page.getByRole("button", { name: "Detener" }).click();
   await expect(page.getByText(/Última simulación/)).toBeVisible();
 });
 
 test("alertas: lista, detalle, comentario y cierre con veredicto", async ({ page }) => {
   await login(page, ANALYST);
-  await sidebar(page).getByRole("link", { name: "Alertas" }).click();
+  await navTo(page, "Alertas");
   await page.getByLabel("Estado").selectOption("nueva");
   await page.getByRole("link", { name: /^Alerta \d+$/ }).first().click();
   await expect(page.getByRole("heading", { name: "Gestionar" })).toBeVisible();
@@ -44,7 +45,7 @@ test("alertas: lista, detalle, comentario y cierre con veredicto", async ({ page
 
 test("auditor: ve las alertas pero no puede gestionarlas", async ({ page }) => {
   await login(page, AUDITOR);
-  await sidebar(page).getByRole("link", { name: "Alertas" }).click();
+  await navTo(page, "Alertas");
   await page.getByRole("link", { name: /^Alerta \d+$/ }).first().click();
   await expect(page.getByRole("heading", { name: /Solicitud clasificada/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Gestionar" })).toHaveCount(0);
@@ -53,7 +54,7 @@ test("auditor: ve las alertas pero no puede gestionarlas", async ({ page }) => {
 
 test("estado del sistema: colas, trabajadores y modelos", async ({ page }) => {
   await login(page, ADMIN);
-  await sidebar(page).getByRole("link", { name: "Estado del sistema" }).click();
+  await navTo(page, "Estado del sistema");
   await expect(page.getByRole("heading", { name: "Colas" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "cuantico" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Modelos activos cargados" })).toBeVisible();
@@ -65,7 +66,7 @@ test("laboratorio: límites, informe previo con puertos excluidos, confirmación
 }, testInfo) => {
   test.setTimeout(300_000);
   await login(page, ANALYST);
-  await sidebar(page).getByRole("link", { name: "Conjuntos de datos" }).click();
+  await navTo(page, "Conjuntos de datos");
   await page.getByRole("link", { name: "Subir conjunto" }).click();
   await expect(page.getByText(/Tamaño máximo: \d+ MB/)).toBeVisible(); // before choosing the file
   const name = `sintético ${testInfo.project.name}`;
@@ -97,7 +98,7 @@ test("laboratorio: límites, informe previo con puertos excluidos, confirmación
   await expect(page.getByRole("heading", { name: /^Entrenamiento \d+$/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Clásicos" })).toBeVisible({ timeout: 240_000 });
   await expect(page.getByRole("heading", { name: "Cuántico" })).toBeVisible();
-  await expect(page.getByText("SVM clásico (control)")).toBeVisible();
+  await expect(page.locator("h3", { hasText: "SVM clásico (control)" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Exportar CSV" })).toBeVisible();
 });
 

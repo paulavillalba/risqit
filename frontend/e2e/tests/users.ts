@@ -17,3 +17,22 @@ export async function login(page: Page, user: { username: string; password: stri
 export function sidebar(page: Page) {
   return page.getByRole("complementary", { name: "Navegación principal" });
 }
+
+/** Opens every collapsed sidebar group (accordions), so all allowed links are visible. */
+export async function expandNav(page: Page) {
+  const nav = sidebar(page);
+  const closed = nav.locator('button.nav-group-toggle[aria-expanded="false"]');
+  while ((await closed.count()) > 0) await closed.first().click();
+}
+
+/** Click a sidebar item, opening its group first if needed. */
+export async function navTo(page: Page, item: string) {
+  const link = sidebar(page).getByRole("link", { name: item, exact: true });
+  if (!(await link.isVisible())) await expandNav(page);
+  await link.click();
+}
+
+export async function logout(page: Page) {
+  await page.getByRole("button", { name: /^Menú de / }).click();
+  await page.getByRole("menuitem", { name: "Cerrar sesión" }).click();
+}

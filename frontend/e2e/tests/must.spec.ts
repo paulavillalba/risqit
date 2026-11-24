@@ -1,7 +1,7 @@
 // Must functions of the specification in the three browsers: authentication and session,
 // dashboard, classification (with the QSVC from the worker), validation, history, permissions.
 import { expect, test } from "@playwright/test";
-import { ADMIN, ANALYST, AUDITOR, login, sidebar } from "./users";
+import { ADMIN, ANALYST, AUDITOR, expandNav, login, logout, navTo, sidebar } from "./users";
 
 test("inicio de sesión fallido muestra un mensaje genérico", async ({ page }) => {
   await page.goto("/login");
@@ -30,7 +30,7 @@ test("panel: tabla de modelos, matriz de confusión y métricas por clase", asyn
   await expect(page.getByRole("heading", { name: "Parámetros de entrenamiento (manifiesto)" })).toBeVisible();
   await expect(page.getByText("Hiperparámetros elegidos")).toBeVisible();
   await page.getByLabel("Tarea").selectOption("multiclase");
-  await expect(page.getByRole("heading", { name: /Multiclase/ })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Matriz de confusión" })).toContainText("PortScan");
 });
 
 test("panel: curvas de F1 macro, mapa de calor (binaria) e importancia (solo RF y XGBoost)", async ({ page }) => {
@@ -61,7 +61,7 @@ test("panel: curvas de F1 macro, mapa de calor (binaria) e importancia (solo RF 
 
 test("clasificar un flujo de prueba: etiqueta real, RF y XGBoost al instante, QSVC del trabajador", async ({ page }) => {
   await login(page, ANALYST);
-  await sidebar(page).getByRole("link", { name: "Clasificar" }).click();
+  await navTo(page, "Clasificar");
   await page.getByLabel("Etiqueta real").selectOption("Ataque");
   await page.getByRole("button", { name: "Clasificar" }).first().click();
   const result = page.locator("section", { has: page.getByRole("heading", { name: "Resultado" }) });
@@ -88,7 +88,7 @@ test("registro manual: la validación indica qué atributo falla", async ({ page
 
 test("historial: la clasificación aparece con su detalle y exportación", async ({ page }) => {
   await login(page, ANALYST);
-  await sidebar(page).getByRole("link", { name: "Historial" }).click();
+  await navTo(page, "Historial");
   await expect(page.getByRole("heading", { name: "Historial de clasificaciones" })).toBeVisible();
   await page.getByRole("button", { name: "Detalle" }).first().click();
   await expect(page.getByText("Clase predicha").first()).toBeVisible();
@@ -101,24 +101,26 @@ test("historial: la clasificación aparece con su detalle y exportación", async
 test("administrador: barra completa, configuración, modelos, usuarios, perfiles y auditoría", async ({ page }) => {
   await login(page, ADMIN);
   const nav = sidebar(page);
+  await expandNav(page);
   for (const item of ["Usuarios", "Perfiles", "Auditoría", "Modelos", "Configuración", "Estado del sistema"]) {
     await expect(nav.getByRole("link", { name: item })).toBeVisible();
   }
-  await nav.getByRole("link", { name: "Configuración" }).click();
+  await navTo(page, "Configuración");
   await expect(page.getByText("lote_tamano_maximo_mb")).toBeVisible();
-  await nav.getByRole("link", { name: "Modelos" }).click();
+  await navTo(page, "Modelos");
   await expect(page.getByRole("heading", { name: "Modelos activos" })).toBeVisible();
-  await nav.getByRole("link", { name: "Usuarios" }).click();
+  await navTo(page, "Usuarios");
   await expect(page.getByRole("cell", { name: ANALYST.username })).toBeVisible();
-  await nav.getByRole("link", { name: "Perfiles" }).click();
+  await navTo(page, "Perfiles");
   await expect(page.getByRole("cell", { name: /Auditor/ })).toBeVisible();
-  await nav.getByRole("link", { name: "Auditoría" }).click();
+  await navTo(page, "Auditoría");
   await expect(page.getByRole("cell", { name: "inicio sesion" }).first()).toBeVisible();
 });
 
 test("auditor: solo lectura, sin controles de modificación", async ({ page }) => {
   await login(page, AUDITOR);
   const nav = sidebar(page);
+  await expandNav(page);
   await expect(nav.getByRole("link")).toHaveText([
     "Panel",
     "Alertas",
@@ -129,10 +131,10 @@ test("auditor: solo lectura, sin controles de modificación", async ({ page }) =
     "Auditoría",
     "Estado del sistema",
   ]);
-  await nav.getByRole("link", { name: "Historial" }).click();
+  await navTo(page, "Historial");
   await page.getByRole("button", { name: "Detalle" }).first().click();
   await expect(page.getByRole("button", { name: "Guardar veredicto" })).toHaveCount(0);
-  await nav.getByRole("link", { name: "Conjuntos de datos" }).click();
+  await navTo(page, "Conjuntos de datos");
   await expect(page.getByText("Subir conjunto")).toHaveCount(0);
   await page.goto("/admin/usuarios");
   await expect(page.getByText("No tenés permiso para ver esta pantalla.")).toBeVisible();
@@ -140,7 +142,7 @@ test("auditor: solo lectura, sin controles de modificación", async ({ page }) =
 
 test("cerrar sesión revoca la sesión", async ({ page }) => {
   await login(page, ANALYST);
-  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await logout(page);
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/panel");
   await expect(page).toHaveURL(/\/login$/);
