@@ -1,22 +1,45 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip as RTooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { api, call, type Schemas } from "../api/client";
 import { F1Curves, Heatmap, ImportanceChart } from "../components/charts";
 import { ModelParams } from "../components/ModelParams";
 import { ConfusionMatrix } from "../components/results";
-import { Field, PageHeader, PrintButton, QueryState } from "../components/ui";
-import { MODEL_COLOR } from "../lib/colors";
-import { int, meanSd, num, pct, seconds, TASK_LABEL } from "../lib/format";
+import {
+  Badge,
+  Card,
+  FilterSelect,
+  ModelName,
+  PageHeader,
+  PrintButton,
+  QueryState,
+  Segmented,
+} from "../components/ui";
+import { MODEL_SHORT } from "../lib/colors";
+import { dateTime, int, meanSd, num, pct, seconds, TASK_LABEL } from "../lib/format";
+import { useTheme } from "../lib/theme";
 
 type Task = Schemas["Task"];
+type Row = Schemas["SummaryRow"];
 const TICKS = [0, 0.2, 0.4, 0.6, 0.8, 1];
+const ACTIVE_TYPES = ["rf", "xgb", "qsvc"];
 
 export function DashboardPage() {
   const [task, setTask] = useState<Task>("binaria");
   const [condition, setCondition] = useState<string>("");
   const [avg, setAvg] = useState<"macro" | "micro">("macro");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string>("rf");
 
   const conditions = useQuery({
     queryKey: ["conditions", task],
@@ -38,66 +61,91 @@ export function DashboardPage() {
     queryKey: ["summary", task, cond?.size, cond?.attack_proportion, avg],
     enabled: !!cond,
     queryFn: () =>
-      call(
-        api.GET("/api/metrics/summary", {
-          params: { query: { task, size: cond!.size, prop: cond!.attack_proportion, avg } },
-        }),
-      ),
+      call(api.GET("/api/metrics/summary", { params: { query: { task, size: cond!.size, prop: cond!.attack_proportion, avg } } })),
   });
-  useEffect(() => {
-    const rows = summary.data?.rows;
-    if (rows?.length && !rows.some((r) => r.model.version === selected)) setSelected(rows[0].model.version);
-  }, [summary.data, selected]);
+  const rows = summary.data?.rows ?? [];
+  const details = useQueries({
+    queries: rows.map((r) => ({
+      queryKey: ["metric-detail", r.model.version],
+      queryFn: () => call(api.GET("/api/metrics/{version}", { params: { path: { version: r.model.version } } })),
+    })),
+  });
+  const detailOf = (type: string) => details[rows.findIndex((r) => r.model.model_type === type)]?.data;
+  const selectedRow = rows.find((r) => r.model.model_type === selected) ?? rows[0];
 
   return (
     <>
-      <PageHeader title="Panel del experimento">
+      <PageHeader
+        title="Panel del experimento"
+        description="Comparación de los modelos sobre el conjunto de prueba común de 10.000 flujos"
+        info="Resultados del protocolo experimental sobre CIC-IDS2017. Los modelos entrenados en el laboratorio no aparecen acá. El SVM clásico (control) separa «método de kernel vs. árboles» de «cuántico vs. clásico»; no es un cuarto paradigma."
+      >
         <PrintButton />
       </PageHeader>
-      <p className="muted">
-        Resultados del protocolo experimental sobre CIC-IDS2017 (conjunto de prueba común de 10.000 flujos). Los modelos
-        entrenados en el laboratorio no aparecen acá.
-      </p>
-      <div className="filters no-print">
-        <Field label="Tarea">
-          <select value={task} onChange={(e) => setTask(e.target.value as Task)}>
-            <option value="binaria">Binaria</option>
-            <option value="multiclase">Multiclase</option>
-          </select>
-        </Field>
-        <Field label="Condición (tamaño · proporción de ataque)">
-          <select value={condition} onChange={(e) => setCondition(e.target.value)} disabled={!conditions.data}>
-            {conditions.data?.map((c) => (
-              <option key={c.condition} value={c.condition}>
-                n = {int(c.size)} · {pct(c.attack_proportion, 0)}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Promedio">
-          <select value={avg} onChange={(e) => setAvg(e.target.value as "macro" | "micro")}>
-            <option value="macro">Macro</option>
-            <option value="micro">Micro</option>
-          </select>
-        </Field>
-      </div>
+
+      <section className="card filter-card no-print" aria-label="Filtros del panel">
+        <FilterSelect label="Tarea" value={task} onChange={(v) => setTask(v as Task)}>
+          <option value="binaria">Binaria (benigno / ataque)</option>
+          <option value="multiclase">Multiclase (familias de ataque)</option>
+        </FilterSelect>
+        <FilterSelect label="Promedio" value={avg} onChange={(v) => setAvg(v as "macro" | "micro")}>
+          <option value="macro">Macro</option>
+          <option value="micro">Micro</option>
+        </FilterSelect>
+        <FilterSelect label="Condición" value={condition} onChange={setCondition} disabled={!conditions.data}>
+          {conditions.data?.map((c) => (
+            <option key={c.condition} value={c.condition}>
+              n = {int(c.size)} · {pct(c.attack_proportion, 0)} de ataque
+            </option>
+          ))}
+        </FilterSelect>
+        {summary.dataUpdatedAt > 0 && <span className="updated">Actualizado {dateTime(new Date(summary.dataUpdatedAt).toISOString())}</span>}
+      </section>
+
       <QueryState query={conditions} empty={conditions.data?.length === 0}>
         <QueryState query={summary.isFetching && !summary.data ? { isPending: true, error: null } : summary}>
           {summary.data && (
-            <section className="card">
-              <h2>
+            <>
+              <h2 className="sr-only">
                 {TASK_LABEL[task]} · n = {int(cond?.size)} · {pct(cond?.attack_proportion, 0)} de ataque
               </h2>
-              <SummaryTable rows={summary.data.rows} avg={avg} selected={selected} onSelect={setSelected} />
-              <p className="small muted">
-                Prueba: modelo de la repetición 0 evaluado una vez en el conjunto de prueba. Repeticiones: media ± desvío
-                del F1 macro de prueba entre las 5 repeticiones. CV: media ± desvío entre los 5 pliegues. El SVM clásico
-                (control) separa "método de kernel vs. árboles" de "cuántico vs. clásico"; no es un cuarto paradigma.
-              </p>
-            </section>
+              <Kpis rows={rows.filter((r) => ACTIVE_TYPES.includes(r.model.model_type))} avg={avg} />
+              <ComparisonTable
+                rows={rows}
+                avg={avg}
+                task={task}
+                ap={(type) => (detailOf(type)?.pr_curve?.average_precision as number | undefined) ?? null}
+                selected={selectedRow?.model.version ?? null}
+                onSelect={setSelected}
+              />
+              <div className="grid-2 row-gap">
+                <Card
+                  title="Matriz de confusión"
+                  actions={
+                    <Segmented
+                      label="Modelo de la matriz"
+                      value={ACTIVE_TYPES.includes(selected) ? selected : "rf"}
+                      onChange={setSelected}
+                      options={rows
+                        .filter((r) => ACTIVE_TYPES.includes(r.model.model_type))
+                        .map((r) => ({ id: r.model.model_type, label: MODEL_SHORT[r.model.model_type] }))}
+                    />
+                  }
+                >
+                  {detailOf(selectedRow?.model.model_type ?? "rf") ? (
+                    <ConfusionMatrix data={detailOf(selectedRow!.model.model_type)!.confusion_matrix} />
+                  ) : (
+                    <QueryState query={{ isPending: true, error: null }}>{null}</QueryState>
+                  )}
+                </Card>
+                <Card title="F1 por clase" subtitle="conjunto de prueba">
+                  <F1ByClass rows={rows.filter((r) => ACTIVE_TYPES.includes(r.model.model_type))} details={details.map((d) => d.data)} allRows={rows} />
+                </Card>
+              </div>
+              {selectedRow && <ModelDetail row={selectedRow} />}
+            </>
           )}
         </QueryState>
-        {selected && <ModelDetail version={selected} />}
         <F1Curves task={task} />
         {task === "binaria" && <Heatmap />}
       </QueryState>
@@ -105,59 +153,310 @@ export function DashboardPage() {
   );
 }
 
-function SummaryTable({
+function Kpis({ rows, avg }: { rows: Row[]; avg: string }) {
+  const { modelColor } = useTheme();
+  return (
+    <div className="kpis">
+      {rows.map((r) => (
+        <article key={r.model.version} className="kpi" style={{ borderLeftColor: modelColor[r.model.model_type] }} aria-label={`Indicadores de ${r.model.display_name}`}>
+          <div className="kpi-head">
+            <span className="kpi-name">
+              <ModelName color={modelColor[r.model.model_type]} name={r.model.display_name.replace(" (simulado)", "")} />
+              {r.model.model_type === "qsvc" && <Badge value="simulado" kind="violet" />}
+            </span>
+            <span className="kpi-version">
+              {r.model.version.split("-").pop()}
+              {r.model.active && <Badge value="activo" kind="ok" />}
+            </span>
+          </div>
+          <div className="kpi-big">
+            <strong>{num(r.test.f1?.value)}</strong>
+            <span>F1 {avg}</span>
+          </div>
+          <dl className="kpi-row">
+            <div>
+              <dt>Precisión</dt>
+              <dd>{num(r.test.precision?.value)}</dd>
+            </div>
+            <div>
+              <dt>Exhaustividad</dt>
+              <dd>{num(r.test.recall?.value)}</dd>
+            </div>
+            <div>
+              <dt>Entrenamiento</dt>
+              <dd>{seconds(r.times.train_s?.value)}</dd>
+            </div>
+          </dl>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+/** Index of the best row per column among the compared paradigms (the control is excluded). */
+function bestIndex(rows: Row[], get: (r: Row) => number | null | undefined, lowerIsBetter = false): number {
+  let best = -1;
+  let bestVal = lowerIsBetter ? Infinity : -Infinity;
+  rows.forEach((r, i) => {
+    const v = get(r);
+    if (r.model.model_type === "svm" || v === null || v === undefined) return;
+    if (lowerIsBetter ? v < bestVal : v > bestVal) {
+      bestVal = v;
+      best = i;
+    }
+  });
+  return best;
+}
+
+function ComparisonTable({
   rows,
   avg,
+  task,
+  ap,
   selected,
   onSelect,
 }: {
-  rows: Schemas["SummaryRow"][];
+  rows: Row[];
   avg: string;
+  task: Task;
+  ap: (type: string) => number | null;
   selected: string | null;
-  onSelect: (v: string) => void;
+  onSelect: (type: string) => void;
 }) {
+  const { modelColor } = useTheme();
+  const cols: { head: string; get: (r: Row) => number | null | undefined; show: (r: Row) => string; low?: boolean }[] = [
+    { head: "Exactitud", get: (r) => r.test.accuracy?.value, show: (r) => meanSd(r.test.accuracy) },
+    { head: `Precisión ${avg}`, get: (r) => r.test.precision?.value, show: (r) => meanSd(r.test.precision) },
+    { head: `Exhaustividad ${avg}`, get: (r) => r.test.recall?.value, show: (r) => meanSd(r.test.recall) },
+    { head: `F1 ${avg}`, get: (r) => r.test.f1?.value, show: (r) => meanSd(r.test.f1) },
+    { head: "F1 macro (5 rep.)", get: (r) => r.test_repetitions_f1_macro?.value, show: (r) => meanSd(r.test_repetitions_f1_macro) },
+    { head: `F1 ${avg} (CV)`, get: (r) => r.cv.f1?.value, show: (r) => meanSd(r.cv.f1) },
+    ...(task === "binaria"
+      ? [{ head: "AUC-PR", get: (r: Row) => ap(r.model.model_type), show: (r: Row) => num(ap(r.model.model_type)) }]
+      : []),
+    { head: "Entrenamiento", get: (r) => r.times.train_s?.value, show: (r) => seconds(r.times.train_s?.value), low: true },
+    {
+      head: "Inferencia / flujo",
+      get: (r) => r.times.inference_ms?.value,
+      show: (r) => (r.times.inference_ms ? `${num(r.times.inference_ms.value, 3)} ms` : "—"),
+      low: true,
+    },
+  ];
+  const bests = cols.map((c) => bestIndex(rows, c.get, c.low));
   return (
-    <div className="table-wrap">
-      <table className="table">
+    <Card
+      className="flush"
+      title="Comparación de modelos"
+      subtitle="Prueba: valor único · CV: media ± desvío entre pliegues · 5 rep.: media ± desvío entre repeticiones"
+      info="● marca el mejor valor de cada columna entre RF, XGBoost y QSVC (el SVM de control no compite). La prueba usa el modelo de la repetición 0, evaluado una sola vez."
+    >
+      <div className="table-wrap">
+        <table className="table" aria-label="Comparación de modelos">
+          <thead>
+            <tr>
+              <th>Modelo</th>
+              {cols.map((c) => (
+                <th key={c.head} className="num">
+                  {c.head}
+                </th>
+              ))}
+              <th className="no-print">
+                <span className="sr-only">Detalle</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr
+                key={r.model.version}
+                className={[r.model.version === selected ? "selected" : "", r.model.model_type === "svm" ? "control-row" : ""].join(" ").trim() || undefined}
+              >
+                <td>
+                  <ModelName color={modelColor[r.model.model_type]} dashed={r.model.model_type === "svm"} name={r.model.display_name} />
+                  {r.model.model_type === "svm" && <Badge value="control" kind="neutral">Control</Badge>}
+                </td>
+                {cols.map((c, j) => (
+                  <td key={c.head} className="num">
+                    <span className={bests[j] === i ? "best" : undefined}>{c.show(r)}</span>
+                    {bests[j] === i && <span className="sr-only"> (mejor)</span>}
+                  </td>
+                ))}
+                <td className="no-print">
+                  <button type="button" className="link" onClick={() => onSelect(r.model.model_type)}>
+                    Ver
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
+function F1ByClass({
+  rows,
+  details,
+  allRows,
+}: {
+  rows: Row[];
+  details: (Schemas["MetricDetail"] | undefined)[];
+  allRows: Row[];
+}) {
+  const { modelColor, chart } = useTheme();
+  const byType = (t: string) => details[allRows.findIndex((r) => r.model.model_type === t)];
+  const types = rows.map((r) => r.model.model_type);
+  const first = types.map(byType).find(Boolean);
+  if (!first) return <QueryState query={{ isPending: true, error: null }}>{null}</QueryState>;
+  const data = first.per_class.map((c) => {
+    const row: Record<string, string | number | null> = { cls: c.traffic_class };
+    for (const t of types) row[t] = byType(t)?.per_class.find((x) => x.traffic_class === c.traffic_class)?.test.f1?.value ?? null;
+    return row;
+  });
+  return (
+    <figure className="figure">
+      <div className="chart" role="img" aria-label="F1 por clase de cada modelo">
+        <ResponsiveContainer width="100%" height={300}>
+          <BarChart data={data} margin={{ top: 4, right: 8, bottom: 4, left: -8 }} barGap={2} barCategoryGap="22%">
+            <CartesianGrid stroke={chart.grid} vertical={false} />
+            <XAxis dataKey="cls" tick={{ fill: chart.ink2, fontSize: 12 }} interval={0} />
+            <YAxis domain={[0, 1]} ticks={[0, 0.25, 0.5, 0.75, 1]} tickFormatter={(v: number) => num(v, 2)} tick={{ fill: chart.ink2, fontSize: 12 }} />
+            <RTooltip
+              formatter={(v, name) => [num(Number(v)), String(name)]}
+              contentStyle={{ background: chart.surface, borderColor: chart.grid, color: chart.ink }}
+              itemStyle={{ color: chart.ink }}
+              cursor={{ fill: chart.grid, opacity: 0.35 }}
+            />
+            <Legend
+              verticalAlign="top"
+              align="right"
+              height={28}
+              wrapperStyle={{ fontSize: 12, color: chart.ink2 }}
+              itemSorter={(item) => (types as string[]).indexOf(String(item.dataKey))}
+            />
+            {types.map((t) => (
+              <Bar key={t} dataKey={t} name={MODEL_SHORT[t]} fill={modelColor[t]} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <details>
+        <summary>Ver como tabla</summary>
+        <table className="table compact">
+          <thead>
+            <tr>
+              <th>Clase</th>
+              {types.map((t) => (
+                <th key={t} className="num">
+                  {MODEL_SHORT[t]}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((d) => (
+              <tr key={String(d.cls)}>
+                <td>{d.cls}</td>
+                {types.map((t) => (
+                  <td key={t} className="num">
+                    {num(d[t] as number | null)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </figure>
+  );
+}
+
+function ModelDetail({ row }: { row: Row }) {
+  const { modelColor } = useTheme();
+  const version = row.model.version;
+  const type = row.model.model_type;
+  const detail = useQuery({
+    queryKey: ["metric-detail", version],
+    queryFn: () => call(api.GET("/api/metrics/{version}", { params: { path: { version } } })),
+  });
+  return (
+    <Card
+      title={<ModelName color={modelColor[type]} dashed={type === "svm"} name={`Detalle de ${row.model.display_name}`} />}
+      subtitle={<span className="mono">{version}</span>}
+      accent={modelColor[type]}
+    >
+      <QueryState query={detail}>
+        {detail.data && (
+          <>
+            <div className="grid-2">
+              <div>
+                <h3>Métricas por clase</h3>
+                <table className="table compact">
+                  <thead>
+                    <tr>
+                      <th>Clase</th>
+                      <th className="num">Precisión</th>
+                      <th className="num">Exhaustividad</th>
+                      <th className="num">F1</th>
+                      <th className="num">Soporte</th>
+                      <th className="num">F1 (CV)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {detail.data.per_class.map((c) => (
+                      <tr key={c.traffic_class}>
+                        <td>{c.traffic_class}</td>
+                        <td className="num">{num(c.test.precision?.value)}</td>
+                        <td className="num">{num(c.test.recall?.value)}</td>
+                        <td className="num">{num(c.test.f1?.value)}</td>
+                        <td className="num">{int(c.test.soporte?.value)}</td>
+                        <td className="num">{meanSd(c.cv.f1)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {detail.data.recall_by_family && <RecallByFamily data={detail.data.recall_by_family} />}
+            </div>
+            {detail.data.pr_curve && <PrCurve curve={detail.data.pr_curve} color={modelColor[type]} label={detail.data.model.score_label} />}
+            {(type === "rf" || type === "xgb") && (
+              <>
+                <h3>Importancia de atributos</h3>
+                <ImportanceChart version={version} color={modelColor[type]} />
+              </>
+            )}
+            {(type === "qsvc" || type === "svm") && (
+              <p className="small muted">La importancia por permutación se calcula solo para Random Forest y XGBoost.</p>
+            )}
+            <h3>Parámetros de entrenamiento (manifiesto)</h3>
+            <ModelParams version={version} />
+          </>
+        )}
+      </QueryState>
+    </Card>
+  );
+}
+
+function RecallByFamily({ data }: { data: Record<string, unknown> }) {
+  const rows = Object.entries(data as Record<string, { n: number; recall?: number; specificity?: number }>);
+  return (
+    <div>
+      <h3>Exhaustividad de ataque por familia</h3>
+      <table className="table compact">
         <thead>
           <tr>
-            <th>Modelo</th>
-            <th>Accuracy (prueba)</th>
-            <th>Precisión {avg}</th>
-            <th>Recall {avg}</th>
-            <th>F1 {avg} (prueba)</th>
-            <th>F1 macro (5 repeticiones)</th>
-            <th>F1 {avg} (CV)</th>
-            <th>Búsqueda CV</th>
-            <th>Entrenamiento</th>
-            <th>Inferencia por flujo</th>
-            <th className="no-print">Detalle</th>
+            <th>Familia</th>
+            <th className="num">Flujos</th>
+            <th className="num">Exhaustividad</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
-            <tr key={r.model.version} className={r.model.version === selected ? "selected" : undefined}>
-              <td>
-                <span className="swatch" style={{ background: MODEL_COLOR[r.model.model_type] }} aria-hidden="true" />
-                {r.model.display_name}
-                {r.model.active && <span className="badge badge-ok">activo</span>}
-              </td>
-              <td>{meanSd(r.test.accuracy)}</td>
-              <td>{meanSd(r.test.precision)}</td>
-              <td>{meanSd(r.test.recall)}</td>
-              <td>
-                <strong>{meanSd(r.test.f1)}</strong>
-              </td>
-              <td>{meanSd(r.test_repetitions_f1_macro)}</td>
-              <td>{meanSd(r.cv.f1)}</td>
-              <td>{seconds(r.times.cv_search_s?.value)}</td>
-              <td>{seconds(r.times.train_s?.value)}</td>
-              <td>{r.times.inference_ms ? `${num(r.times.inference_ms.value, 3)} ms` : "—"}</td>
-              <td className="no-print">
-                <button type="button" className="link" onClick={() => onSelect(r.model.version)}>
-                  Ver
-                </button>
-              </td>
+          {rows.map(([fam, v]) => (
+            <tr key={fam}>
+              <td>{fam}</td>
+              <td className="num">{int(v.n)}</td>
+              <td className="num">{v.recall !== undefined ? num(v.recall) : `especificidad ${num(v.specificity)}`}</td>
             </tr>
           ))}
         </tbody>
@@ -166,103 +465,10 @@ function SummaryTable({
   );
 }
 
-function ModelDetail({ version }: { version: string }) {
-  const detail = useQuery({
-    queryKey: ["metric-detail", version],
-    queryFn: () => call(api.GET("/api/metrics/{version}", { params: { path: { version } } })),
-  });
-  return (
-    <QueryState query={detail}>
-      {detail.data && (
-        <section className="card">
-          <h2>
-            {detail.data.model.display_name} <span className="muted small">{version}</span>
-          </h2>
-          <div className="grid-2">
-            <div>
-              <h3>Matriz de confusión (prueba)</h3>
-              <ConfusionMatrix data={detail.data.confusion_matrix} />
-            </div>
-            <div>
-              <h3>Métricas por clase</h3>
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Clase</th>
-                    <th>Precisión</th>
-                    <th>Recall</th>
-                    <th>F1</th>
-                    <th>Soporte</th>
-                    <th>F1 (CV)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {detail.data.per_class.map((c) => (
-                    <tr key={c.traffic_class}>
-                      <td>{c.traffic_class}</td>
-                      <td>{num(c.test.precision?.value)}</td>
-                      <td>{num(c.test.recall?.value)}</td>
-                      <td>{num(c.test.f1?.value)}</td>
-                      <td>{int(c.test.soporte?.value)}</td>
-                      <td>{meanSd(c.cv.f1)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-          {detail.data.recall_by_family && <RecallByFamily data={detail.data.recall_by_family} />}
-          {(detail.data.model.model_type === "rf" || detail.data.model.model_type === "xgb") && (
-            <>
-              <h3>Importancia de atributos</h3>
-              <ImportanceChart version={version} color={MODEL_COLOR[detail.data.model.model_type]} />
-            </>
-          )}
-          {(detail.data.model.model_type === "qsvc" || detail.data.model.model_type === "svm") && (
-            <p className="small muted">La importancia por permutación se calcula solo para Random Forest y XGBoost.</p>
-          )}
-          <h3>Parámetros de entrenamiento (manifiesto)</h3>
-          <ModelParams version={version} />
-          {detail.data.pr_curve && (
-            <PrCurve curve={detail.data.pr_curve} color={MODEL_COLOR[detail.data.model.model_type]} label={detail.data.model.score_label} />
-          )}
-        </section>
-      )}
-    </QueryState>
-  );
-}
-
-function RecallByFamily({ data }: { data: Record<string, unknown> }) {
-  const rows = Object.entries(data as Record<string, { n: number; recall?: number; specificity?: number }>);
-  return (
-    <>
-      <h3>Recall de ataque por familia (tarea binaria, prueba)</h3>
-      <table className="table compact">
-        <thead>
-          <tr>
-            <th>Familia</th>
-            <th>Flujos</th>
-            <th>Recall</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([fam, v]) => (
-            <tr key={fam}>
-              <td>{fam}</td>
-              <td>{int(v.n)}</td>
-              <td>{v.recall !== undefined ? num(v.recall) : `especificidad ${num(v.specificity)}`}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </>
-  );
-}
-
 function PrCurve({ curve, color, label }: { curve: Record<string, unknown>; color: string; label: string }) {
+  const { chart } = useTheme();
   const precision = (curve.precision as number[] | undefined) ?? [];
   const recall = (curve.recall as number[] | undefined) ?? [];
-  // Thin the points for drawing (the tooltip still reads real values).
   const step = Math.max(1, Math.floor(precision.length / 300));
   const points = precision
     .map((p, i) => ({ recall: recall[i], precision: p }))
@@ -271,26 +477,34 @@ function PrCurve({ curve, color, label }: { curve: Record<string, unknown>; colo
   return (
     <>
       <h3>
-        Curva precisión-recall (clase {String(curve.positive_class ?? "Ataque")}; AP ={" "}
-        {num(curve.average_precision as number | undefined)})
+        Curva precisión-exhaustividad (clase {String(curve.positive_class ?? "Ataque")}; AP = {num(curve.average_precision as number | undefined)})
       </h3>
       <p className="small muted">Construida con el puntaje del modelo ({label}).</p>
       <div className="chart" role="img" aria-label="Curva precisión-recall">
-        <ResponsiveContainer width="100%" height={280}>
+        <ResponsiveContainer width="100%" height={260}>
           <LineChart data={points} margin={{ top: 8, right: 16, bottom: 24, left: 8 }}>
-            <CartesianGrid stroke="#e7e6e2" vertical={false} />
+            <CartesianGrid stroke={chart.grid} vertical={false} />
             <XAxis
               dataKey="recall"
               type="number"
               domain={[0, 1]}
               ticks={TICKS}
               tickFormatter={(v: number) => num(v, 1)}
-              label={{ value: "Recall", position: "insideBottom", offset: -12 }}
+              tick={{ fill: chart.ink2, fontSize: 12 }}
+              label={{ value: "Exhaustividad (recall)", position: "insideBottom", offset: -12, fill: chart.ink2, fontSize: 12 }}
             />
-            <YAxis domain={[0, 1]} ticks={TICKS} tickFormatter={(v: number) => num(v, 1)} label={{ value: "Precisión", angle: -90, position: "insideLeft" }} />
+            <YAxis
+              domain={[0, 1]}
+              ticks={TICKS}
+              tickFormatter={(v: number) => num(v, 1)}
+              tick={{ fill: chart.ink2, fontSize: 12 }}
+              label={{ value: "Precisión", angle: -90, position: "insideLeft", fill: chart.ink2, fontSize: 12 }}
+            />
             <RTooltip
               formatter={(v) => num(Number(v))}
-              labelFormatter={(v) => `Recall ${num(Number(v))}`}
+              labelFormatter={(v) => `Exhaustividad ${num(Number(v))}`}
+              contentStyle={{ background: chart.surface, borderColor: chart.grid, color: chart.ink }}
+              itemStyle={{ color: chart.ink }}
             />
             <Line type="stepAfter" dataKey="precision" name="Precisión" stroke={color} strokeWidth={2} dot={false} isAnimationActive={false} />
           </LineChart>

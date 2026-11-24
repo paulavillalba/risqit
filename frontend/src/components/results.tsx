@@ -1,6 +1,7 @@
 import type { Schemas } from "../api/client";
-import { dateTime, int, num, ORIGIN_LABEL, TASK_LABEL } from "../lib/format";
-import { Badge, Tooltip } from "./ui";
+import { dateTime, int, num, ORIGIN_LABEL, pct, TASK_LABEL } from "../lib/format";
+import { useTheme } from "../lib/theme";
+import { Badge, ClassBadge, Tooltip } from "./ui";
 
 const MARGIN_TIP =
   "Margen de decisión del SVM: distancia con signo a la frontera de la clase predicha. No es una probabilidad.";
@@ -47,11 +48,7 @@ export function ResultsTable({ c }: { c: Schemas["ClassificationOut"] }) {
               {r.attempts > 1 && <div className="small muted">intentos: {r.attempts}</div>}
             </td>
             <td>
-              {r.predicted_class ? (
-                <strong className={r.predicted_class === "Benigno" ? "benign" : "attack"}>{r.predicted_class}</strong>
-              ) : (
-                "—"
-              )}
+              <ClassBadge value={r.predicted_class} wrong={!!c.true_label && !!r.predicted_class && r.predicted_class !== c.true_label} />
             </td>
             <td>{r.state === "completado" ? <ScoreCell score={r.score} label={r.score_label} /> : "—"}</td>
             <td>{r.time_ms === null || r.time_ms === undefined ? "—" : `${num(r.time_ms, 2)} ms`}</td>
@@ -104,41 +101,67 @@ export function RequestSummary({ c }: { c: Schemas["ClassificationOut"] }) {
   );
 }
 
-/** Confusion matrix {labels, matrix}: rows = real class, columns = predicted. */
-export function ConfusionMatrix({ data, title }: { data: { labels?: unknown; matrix?: unknown } | null | undefined; title?: string }) {
+/** Row-normalized confusion matrix: diagonal in green tones, errors in soft red; the count is
+ * in each cell's tooltip and in the accessible label. */
+export function ConfusionMatrix({ data, title = "Matriz de confusión" }: { data: { labels?: unknown; matrix?: unknown } | null | undefined; title?: string }) {
+  const { theme } = useTheme();
   const labels = (data?.labels as string[] | undefined) ?? [];
   const matrix = (data?.matrix as number[][] | undefined) ?? [];
   if (!labels.length) return <p className="muted">Sin matriz de confusión.</p>;
-  const max = Math.max(1, ...matrix.flat());
+  const dark = theme === "dark";
   return (
-    <table className="table confusion" aria-label={title ?? "Matriz de confusión"}>
-      {title && <caption>{title}</caption>}
-      <thead>
-        <tr>
-          <th scope="col">Real \ Predicha</th>
-          {labels.map((l) => (
-            <th key={l} scope="col">
-              {l}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {matrix.map((row, i) => (
-          <tr key={labels[i]}>
-            <th scope="row">{labels[i]}</th>
-            {row.map((v, j) => (
-              <td
-                key={j}
-                className={i === j ? "diag" : undefined}
-                style={{ background: `rgba(37, 99, 235, ${(0.08 + 0.6 * (v / max)).toFixed(3)})` }}
-              >
-                {int(v)}
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <>
+      <div className="table-wrap">
+        <table className="table confusion" aria-label={title}>
+          <thead>
+            <tr>
+              <th scope="col">
+                <span className="sr-only">Real \ Predicha</span>
+              </th>
+              {labels.map((l) => (
+                <th key={l} scope="col">
+                  {l}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {matrix.map((row, i) => {
+              const total = row.reduce((a, b) => a + b, 0) || 1;
+              return (
+                <tr key={labels[i]}>
+                  <th scope="row">{labels[i]}</th>
+                  {row.map((v, j) => {
+                    const p = v / total;
+                    const diag = i === j;
+                    const a = diag ? 0.15 + 0.85 * p : p === 0 ? 0 : 0.12 + 0.88 * Math.min(1, p * 4);
+                    const rgb = diag ? (dark ? "16, 185, 129" : "13, 148, 116") : dark ? "244, 63, 94" : "225, 29, 72";
+                    const strong = diag ? a > 0.55 : a > 0.6;
+                    return (
+                      <td
+                        key={j}
+                        title={`${labels[i]} → ${labels[j]}: ${int(v)} flujos (${pct(p, 1)})`}
+                        style={{
+                          background: a ? `rgba(${rgb}, ${a.toFixed(3)})` : undefined,
+                          color: strong ? "#fff" : undefined,
+                          fontWeight: diag ? 600 : undefined,
+                        }}
+                      >
+                        {num(p, 2)}
+                        <span className="sr-only"> ({int(v)} flujos)</span>
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="small muted" style={{ textAlign: "right", margin: "8px 0 0" }}>
+        Filas: clase real · Columnas: clase asignada · proporción por fila (cantidad al pasar el cursor)
+      </p>
+    </>
   );
 }
+

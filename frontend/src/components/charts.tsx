@@ -16,14 +16,12 @@ import {
   YAxis,
 } from "recharts";
 import { api, call, type Schemas } from "../api/client";
-import { MODEL_COLOR } from "../lib/colors";
 import { int, meanSd, num, pct } from "../lib/format";
-import { QueryState } from "./ui";
+import { useTheme } from "../lib/theme";
+import { Card, ModelName, QueryState } from "./ui";
 
 type Point = Schemas["GridPoint"];
 const ORDER = ["rf", "xgb", "qsvc", "svm"];
-const GRID = "#e7e6e2";
-const INK_2 = "#52514e";
 
 /** Mean ± SD over the 5 repetitions when available (thesis figures), else the single test run. */
 function value(p: Point) {
@@ -48,12 +46,11 @@ export function F1Curves({ task }: { task: Schemas["Task"] }) {
     queryFn: () => call(api.GET("/api/metrics/curves", { params: { query: { task, axis: "imbalance" } } })),
   });
   return (
-    <section className="card">
-      <h2>Curvas de F1 macro</h2>
-      <p className="small muted">
-        F1 macro en el conjunto de prueba: media ± desvío entre las 5 repeticiones (barras de error). El SVM clásico
-        (control) va en línea punteada. El eje vertical no empieza en 0, para que se vean las diferencias.
-      </p>
+    <Card
+      title="Curvas de F1 macro"
+      subtitle="media ± desvío entre las 5 repeticiones"
+      info="F1 macro en el conjunto de prueba; las barras de error son el desvío entre repeticiones. El SVM clásico (control) va en línea punteada. El eje vertical no empieza en 0, para que se vean las diferencias."
+    >
       <div className="grid-2">
         <QueryState query={size} empty={size.data?.length === 0}>
           {size.data && (
@@ -79,7 +76,7 @@ export function F1Curves({ task }: { task: Schemas["Task"] }) {
           )}
         </QueryState>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -98,6 +95,7 @@ function Curve({
   xFormat: (v: number) => string;
   descending?: boolean;
 }) {
+  const { modelColor, chart } = useTheme();
   const series = seriesOf(points);
   const xs = [...new Set(points.map((p) => p[xKey]))].sort((a, b) => (descending ? b - a : a - b));
   // One row per x; columns <type> (mean) and <type>_sd (error bar). Categorical x: the sizes
@@ -121,18 +119,19 @@ function Curve({
       <div className="chart" role="img" aria-label={title}>
         <ResponsiveContainer width="100%" height={300}>
           <LineChart data={rows} margin={{ top: 8, right: 16, bottom: 28, left: 4 }}>
-            <CartesianGrid stroke={GRID} vertical={false} />
-            <XAxis dataKey="x" tick={{ fill: INK_2, fontSize: 12 }} label={{ value: xLabel, position: "insideBottom", offset: -16, fill: INK_2, fontSize: 12 }} />
-            <YAxis domain={[yMin, 1]} ticks={ticks} tickFormatter={(v: number) => num(v, 2)} tick={{ fill: INK_2, fontSize: 12 }} />
+            <CartesianGrid stroke={chart.grid} vertical={false} />
+            <XAxis dataKey="x" tick={{ fill: chart.ink2, fontSize: 12 }} label={{ value: xLabel, position: "insideBottom", offset: -16, fill: chart.ink2, fontSize: 12 }} />
+            <YAxis domain={[yMin, 1]} ticks={ticks} tickFormatter={(v: number) => num(v, 2)} tick={{ fill: chart.ink2, fontSize: 12 }} />
             <Tooltip
               formatter={(v, name) => [num(Number(v)), String(name)]}
-              itemStyle={{ color: "#1d1d1b" }}
+              contentStyle={{ background: chart.surface, borderColor: chart.grid, color: chart.ink }}
+              itemStyle={{ color: chart.ink }}
               itemSorter={(item) => ORDER.indexOf(String(item.dataKey))}
             />
             <Legend
               verticalAlign="top"
               height={28}
-              wrapperStyle={{ fontSize: 12 }}
+              wrapperStyle={{ fontSize: 12, color: chart.ink2 }}
               itemSorter={(item) => ORDER.indexOf(String(item.dataKey))}
             />
             {series.map((s) => (
@@ -140,14 +139,14 @@ function Curve({
                 key={s.type}
                 dataKey={s.type}
                 name={s.name}
-                stroke={MODEL_COLOR[s.type]}
+                stroke={modelColor[s.type]}
                 strokeWidth={2}
                 strokeDasharray={s.type === "svm" ? "5 4" : undefined}
-                dot={{ r: 4, strokeWidth: 2, fill: "#fff" }}
+                dot={{ r: 4, strokeWidth: 2, fill: chart.surface }}
                 isAnimationActive={false}
                 connectNulls
               >
-                <ErrorBar dataKey={`${s.type}_sd`} width={4} stroke={MODEL_COLOR[s.type]} />
+                <ErrorBar dataKey={`${s.type}_sd`} width={4} stroke={modelColor[s.type]} />
               </Line>
             ))}
           </LineChart>
@@ -182,14 +181,20 @@ function Curve({
 
 // --- 8.4 heatmap ----------------------------------------------------------------------------------
 
-/** Sequential single-hue scale (light → dark blue) on a shared domain for every model. */
-function cellColor(v: number, lo: number, hi: number) {
+/** Sequential single-hue scale (brand violet) on a shared domain for every model: light → dark
+ * on the light theme, dim → bright on the dark one. */
+function cellColor(v: number, lo: number, hi: number, dark: boolean) {
   const t = hi > lo ? (v - lo) / (hi - lo) : 1;
-  const l = 96 - t * 58; // lightness 96 % → 38 %
-  return { background: `hsl(214 70% ${l}%)`, color: l < 60 ? "#fff" : "#1d1d1b" };
+  if (dark) {
+    const l = 20 + t * 52; // 20 % → 72 %
+    return { background: `hsl(258 70% ${l}%)`, color: l > 55 ? "#0b1024" : "#eef0fa" };
+  }
+  const l = 96 - t * 58; // 96 % → 38 %
+  return { background: `hsl(258 75% ${l}%)`, color: l < 62 ? "#fff" : "#0b1024" };
 }
 
 export function Heatmap() {
+  const { modelColor, theme } = useTheme();
   const grid = useQuery({
     queryKey: ["grid", "binaria"],
     queryFn: () => call(api.GET("/api/metrics/grid", { params: { query: { task: "binaria", metric: "f1_macro" } } })),
@@ -201,19 +206,17 @@ export function Heatmap() {
   const lo = Math.min(...vals);
   const hi = Math.max(...vals);
   return (
-    <section className="card">
-      <h2>Mapa de calor: F1 macro por tamaño × proporción de ataque (tarea binaria)</h2>
-      <p className="small muted">
-        Media de las 5 repeticiones en el conjunto de prueba (el desvío, al pasar el cursor). Misma escala de color para
-        los cuatro modelos: de {num(lo)} (claro) a {num(hi)} (oscuro). Solo la binaria, que es un diseño factorial.
-      </p>
+    <Card
+      title="Mapa de calor: F1 macro por tamaño × proporción de ataque"
+      subtitle={`tarea binaria · escala común de ${num(lo)} a ${num(hi)}`}
+      info="Media de las 5 repeticiones en el conjunto de prueba (el desvío, al pasar el cursor). Misma escala de color para los cuatro modelos. Solo la binaria, que es un diseño factorial."
+    >
       <QueryState query={grid} empty={points.length === 0}>
         <div className="heatmaps">
           {seriesOf(points).map((s) => (
             <table key={s.type} className="table heatmap" aria-label={`Mapa de calor de ${s.name}`}>
               <caption>
-                <span className="swatch" style={{ background: MODEL_COLOR[s.type] }} aria-hidden="true" />
-                {s.name}
+                <ModelName color={modelColor[s.type]} dashed={s.type === "svm"} name={s.name} />
               </caption>
               <thead>
                 <tr>
@@ -232,7 +235,7 @@ export function Heatmap() {
                     {props.map((p) => {
                       const v = value(points.find((x) => x.model_type === s.type && x.size === n && x.attack_proportion === p) ?? ({} as Point));
                       return v ? (
-                        <td key={p} style={cellColor(v.value, lo, hi)} title={`F1 macro ${meanSd(v)}`}>
+                        <td key={p} style={cellColor(v.value, lo, hi, theme === "dark")} title={`F1 macro ${meanSd(v)}`}>
                           {num(v.value, 2)}
                         </td>
                       ) : (
@@ -246,13 +249,14 @@ export function Heatmap() {
           ))}
         </div>
       </QueryState>
-    </section>
+    </Card>
   );
 }
 
 // --- 8.3 permutation importance -------------------------------------------------------------------
 
 export function ImportanceChart({ version, color }: { version: string; color: string }) {
+  const { chart } = useTheme();
   const q = useQuery({
     queryKey: ["importance", version],
     queryFn: () =>
@@ -271,12 +275,17 @@ export function ImportanceChart({ version, color }: { version: string; color: st
           <div className="chart" role="img" aria-label="Importancia por permutación, top 15">
             <ResponsiveContainer width="100%" height={Math.max(220, rows.length * 26 + 40)}>
               <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 24, bottom: 4, left: 8 }} barCategoryGap={4}>
-                <CartesianGrid stroke={GRID} horizontal={false} />
-                <XAxis type="number" tickFormatter={(v: number) => num(v, 3)} tick={{ fill: INK_2, fontSize: 12 }} />
-                <YAxis type="category" dataKey="name" width={190} tick={{ fill: INK_2, fontSize: 12 }} interval={0} />
-                <Tooltip formatter={(v) => num(Number(v), 4)} />
+                <CartesianGrid stroke={chart.grid} horizontal={false} />
+                <XAxis type="number" tickFormatter={(v: number) => num(v, 3)} tick={{ fill: chart.ink2, fontSize: 12 }} />
+                <YAxis type="category" dataKey="name" width={190} tick={{ fill: chart.ink2, fontSize: 12 }} interval={0} />
+                <Tooltip
+                  formatter={(v) => num(Number(v), 4)}
+                  contentStyle={{ background: chart.surface, borderColor: chart.grid, color: chart.ink }}
+                  itemStyle={{ color: chart.ink }}
+                  cursor={{ fill: chart.grid, opacity: 0.35 }}
+                />
                 <Bar dataKey="mean" name="Caída del F1 macro" fill={color} radius={[0, 4, 4, 0]} isAnimationActive={false}>
-                  <ErrorBar dataKey="sd" width={4} stroke={INK_2} direction="x" />
+                  <ErrorBar dataKey="sd" width={4} stroke={chart.ink2} direction="x" />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
