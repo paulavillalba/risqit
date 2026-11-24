@@ -83,9 +83,54 @@ export interface paths {
         head?: never;
         /**
          * Update Me
-         * @description Cambia los datos propios (por ahora, el nombre completo). Queda auditado.
+         * @description Cambia los datos propios (nombre completo y correo). Queda auditado.
          */
         patch: operations["update_me_api_auth_me_patch"];
+        trace?: never;
+    };
+    "/api/auth/recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Recovery
+         * @description «¿Olvidaste tu contraseña?»: con un nombre de usuario o un correo. La respuesta es siempre
+         *     la misma, exista o no la cuenta. Si corresponde, se envía (fuera del pedido) un correo con un
+         *     enlace y un código de 6 dígitos, válidos por 30 minutos y de un solo uso. Límite: 3 pedidos
+         *     por cuenta y 10 por dirección IP cada 15 minutos. Queda auditado.
+         */
+        post: operations["request_recovery_api_auth_recovery_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Password
+         * @description Restablece la contraseña con el enlace (`token`) o con el código (`identifier` + `code`).
+         *     Cinco códigos incorrectos invalidan la recuperación. Misma política de contraseñas; al
+         *     terminar se cierran todas las sesiones del usuario. Queda auditado.
+         */
+        post: operations["reset_password_api_auth_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/auth/password": {
@@ -117,7 +162,7 @@ export interface paths {
         };
         /**
          * List Users
-         * @description Usuarios con su perfil.
+         * @description Usuarios con su perfil, su correo y su último acceso.
          */
         get: operations["list_users_api_users_get"];
         put?: never;
@@ -150,6 +195,27 @@ export interface paths {
          * @description Activa/desactiva, cambia el perfil o el nombre completo, o restablece la contraseña.
          */
         patch: operations["update_user_api_users__user_id__patch"];
+        trace?: never;
+    };
+    "/api/users/{user_id}/recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Recovery
+         * @description Envía al usuario el correo de recuperación (enlace + código), como si lo hubiera pedido
+         *     él. Necesita un usuario activo con correo; respeta el límite por cuenta. Queda auditado.
+         */
+        post: operations["send_recovery_api_users__user_id__recovery_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/permissions": {
@@ -344,6 +410,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/config/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mail Status
+         * @description Cómo se envían los correos (MAIL_MODE del .env), sin mostrar secretos.
+         */
+        get: operations["mail_status_api_config_mail_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/config/mail/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail Test
+         * @description «Probar envío de correo»: manda un correo de prueba al usuario que lo pide. El envío
+         *     ocurre fuera del pedido (con reintentos); la interfaz consulta el resultado con
+         *     `GET /api/config/mail/test/{job_id}`. El resultado queda en el registro de eventos.
+         */
+        post: operations["mail_test_api_config_mail_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/config/mail/test/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mail Test Status
+         * @description Estado del correo de prueba: enviando (con el intento actual), enviado o fallido (con el
+         *     error del servidor explicado en español).
+         */
+        get: operations["mail_test_status_api_config_mail_test__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/metrics/conditions": {
         parameters: {
             query?: never;
@@ -376,6 +505,46 @@ export interface paths {
          * @description Tabla del tablero: los modelos de una condición lado a lado (métricas y tiempos).
          */
         get: operations["summary_api_metrics_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metrics/summary/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Summary
+         * @description Resumen del Panel (los modelos de una condición) en CSV para Excel.
+         */
+        get: operations["export_summary_api_metrics_summary_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metrics/summary/export.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Summary Pdf
+         * @description Resumen del Panel (los modelos de una condición) en PDF.
+         */
+        get: operations["export_summary_pdf_api_metrics_summary_export_pdf_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -476,6 +645,48 @@ export interface paths {
          * @description Flujos del conjunto de prueba común, con su etiqueta real en la tarea.
          */
         get: operations["test_flows_api_test_flows_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/test-flows/{flow_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Test Flow Detail
+         * @description Un flujo de prueba con sus 68 atributos, leídos del conjunto de prueba común (montado
+         *     de solo lectura y verificado contra las huellas de los manifiestos de los modelos activos).
+         */
+        get: operations["test_flow_detail_api_test_flows__flow_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/classify/attributes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Classify Attributes
+         * @description Nombres de los atributos que esperan los modelos activos (formulario del registro
+         *     manual), en el orden del esquema.
+         */
+        get: operations["classify_attributes_api_classify_attributes_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -619,9 +830,29 @@ export interface paths {
         };
         /**
          * Export History
-         * @description Historial filtrado en CSV (hasta 50.000 filas).
+         * @description Historial filtrado en CSV para Excel (hasta 50.000 filas).
          */
         get: operations["export_history_api_history_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/history/export.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export History Pdf
+         * @description Historial filtrado en PDF (hasta 2.000 filas; el CSV tiene todas).
+         */
+        get: operations["export_history_pdf_api_history_export_pdf_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -659,12 +890,32 @@ export interface paths {
         };
         /**
          * Export Feedback
-         * @description Retroalimentación como CSV etiquetado para reentrenar: los atributos de los registros
-         *     manuales y de lote; para los flujos de prueba y simulados, solo su `flow_id` (conjunto
-         *     público). Las columnas de identificación son texto, así que al volver a subir el archivo
-         *     como conjunto de datos quedan excluidas automáticamente y no se usan como atributos.
+         * @description Retroalimentación como CSV etiquetado para reentrenar, con los atributos de cada flujo:
+         *     los de los registros manuales y de lote, y los de los flujos de prueba y simulados (leídos
+         *     del conjunto de prueba verificado). Las columnas de identificación son texto, así que al
+         *     volver a subir el archivo como conjunto de datos quedan excluidas automáticamente.
          */
         get: operations["export_feedback_api_feedback_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feedback/export.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Feedback Pdf
+         * @description Retroalimentación en PDF (sin los atributos, que están en el CSV).
+         */
+        get: operations["export_feedback_pdf_api_feedback_export_pdf_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -722,9 +973,29 @@ export interface paths {
         };
         /**
          * Export Alerts
-         * @description Alertas filtradas en CSV.
+         * @description Alertas filtradas en CSV para Excel.
          */
         get: operations["export_alerts_api_alerts_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/export.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Alerts Pdf
+         * @description Alertas filtradas en PDF.
+         */
+        get: operations["export_alerts_pdf_api_alerts_export_pdf_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1026,9 +1297,29 @@ export interface paths {
         };
         /**
          * Export Training
-         * @description Comparación del entrenamiento en CSV.
+         * @description Comparación del entrenamiento en CSV para Excel.
          */
         get: operations["export_training_api_trainings__training_id__export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trainings/{training_id}/export.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Training Pdf
+         * @description Comparación del entrenamiento en PDF.
+         */
+        get: operations["export_training_pdf_api_trainings__training_id__export_pdf_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1113,9 +1404,30 @@ export interface paths {
         };
         /**
          * Export Dataset Classification
-         * @description Resultado por fila en CSV (clase y puntaje de cada modelo).
+         * @description Resultado por fila en CSV para Excel (clase y puntaje de cada modelo).
          */
         get: operations["export_dataset_classification_api_dataset_classifications__job_id__export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dataset-classifications/{job_id}/export.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Dataset Classification Pdf
+         * @description Comparación clásicos vs. cuántico en PDF: por modelo, F1, precisión y recall (si el
+         *     conjunto tiene etiqueta), tiempo por flujo y cantidad por clase predicha.
+         */
+        get: operations["export_dataset_classification_pdf_api_dataset_classifications__job_id__export_pdf_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1232,6 +1544,22 @@ export interface components {
             assignee_id?: number | null;
             /** @description Clase real al confirmar (obligatoria) o falso positivo (Benigno, implícita) */
             verdict_class?: components["schemas"]["TrafficClass"] | null;
+        };
+        /** AttributeList */
+        AttributeList: {
+            task: components["schemas"]["Task"];
+            /**
+             * Features
+             * @description Atributos que esperan los modelos activos, en orden.
+             */
+            features: string[];
+        };
+        /** AttributeValue */
+        AttributeValue: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: number;
         };
         /** AuditEventOut */
         AuditEventOut: {
@@ -1733,7 +2061,7 @@ export interface components {
          * EventType
          * @enum {string}
          */
-        EventType: "inicio_sesion" | "inicio_sesion_fallido" | "bloqueo_usuario" | "cierre_sesion" | "cambio_contrasena" | "alta_usuario" | "modificacion_usuario" | "desactivacion_usuario" | "alta_perfil" | "modificacion_perfil" | "desactivacion_perfil" | "cambio_permisos_perfil" | "registro_modelo" | "rechazo_artefacto" | "cambio_modelo_activo" | "cambio_configuracion" | "clasificacion_lote" | "acceso_denegado" | "carga_conjunto" | "eliminacion_conjunto" | "alta_entrenamiento" | "fin_entrenamiento" | "alta_clasificacion_conjunto" | "cambio_estado_alerta" | "asignacion_alerta" | "comentario_alerta" | "retroalimentacion" | "inicio_simulacion" | "fin_simulacion" | "exportacion";
+        EventType: "inicio_sesion" | "inicio_sesion_fallido" | "bloqueo_usuario" | "cierre_sesion" | "cambio_contrasena" | "alta_usuario" | "modificacion_usuario" | "desactivacion_usuario" | "alta_perfil" | "modificacion_perfil" | "desactivacion_perfil" | "cambio_permisos_perfil" | "registro_modelo" | "rechazo_artefacto" | "cambio_modelo_activo" | "cambio_configuracion" | "clasificacion_lote" | "acceso_denegado" | "carga_conjunto" | "eliminacion_conjunto" | "alta_entrenamiento" | "fin_entrenamiento" | "alta_clasificacion_conjunto" | "cambio_estado_alerta" | "asignacion_alerta" | "comentario_alerta" | "retroalimentacion" | "inicio_simulacion" | "fin_simulacion" | "exportacion" | "solicitud_recuperacion" | "restablecimiento_contrasena" | "envio_correo" | "fallo_envio_correo";
         /** FeedPage */
         FeedPage: {
             /** Items */
@@ -1916,6 +2244,36 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** MailStatus */
+        MailStatus: {
+            /** Mode */
+            mode: string;
+            /** Server */
+            server: string | null;
+            /** Sender */
+            sender: string | null;
+            /** Configured */
+            configured: boolean;
+            /** Problem */
+            problem: string | null;
+            /** Mailpit Ui */
+            mailpit_ui: string | null;
+        };
+        /** MailTestJob */
+        MailTestJob: {
+            /** Id */
+            id: string;
+            /** To */
+            to: string;
+            /** State */
+            state: string;
+            /** Attempt */
+            attempt: number;
+            /** Attempts */
+            attempts: number;
+            /** Error */
+            error: string | null;
+        };
         /**
          * ManualRequest
          * @example {
@@ -1939,6 +2297,8 @@ export interface components {
             username: string;
             /** Full Name */
             full_name: string | null;
+            /** Email */
+            email?: string | null;
             profile: components["schemas"]["ProfileRef"];
             /** Permissions */
             permissions: string[];
@@ -1947,9 +2307,14 @@ export interface components {
         MeUpdate: {
             /**
              * Full Name
-             * @description Nombre completo; null o vacío lo borra.
+             * @description Nombre completo; null o vacío lo borra; si se omite, no cambia.
              */
             full_name?: string | null;
+            /**
+             * Email
+             * @description Correo (para recuperar la contraseña); null o vacío lo borra; si se omite, no cambia.
+             */
+            email?: string | null;
         };
         /** MetricDetail */
         MetricDetail: {
@@ -2258,6 +2623,38 @@ export interface components {
             /** Retried */
             retried: number;
         };
+        /** RecoveryAccepted */
+        RecoveryAccepted: {
+            /** Message */
+            message: string;
+        };
+        /** RecoveryRequest */
+        RecoveryRequest: {
+            /**
+             * Identifier
+             * @description Nombre de usuario o correo.
+             */
+            identifier: string;
+        };
+        /** RecoverySent */
+        RecoverySent: {
+            /** Message */
+            message: string;
+        };
+        /**
+         * ResetRequest
+         * @description Con el enlace (`token`) o con el código de 6 dígitos (`identifier` + `code`).
+         */
+        ResetRequest: {
+            /** New Password */
+            new_password: string;
+            /** Token */
+            token?: string | null;
+            /** Identifier */
+            identifier?: string | null;
+            /** Code */
+            code?: string | null;
+        };
         /** ScanOut */
         ScanOut: {
             /** Registered */
@@ -2402,6 +2799,21 @@ export interface components {
             /** Family */
             family: string;
         };
+        /** TestFlowDetail */
+        TestFlowDetail: {
+            /** Flow Id */
+            flow_id: number;
+            true_label: components["schemas"]["TrafficClass"];
+            /** Family */
+            family: string;
+            /**
+             * Attributes
+             * @description Los 68 atributos en el orden del esquema; null si el conjunto de prueba no está disponible (ver `attributes_unavailable`).
+             */
+            attributes: components["schemas"]["AttributeValue"][] | null;
+            /** Attributes Unavailable */
+            attributes_unavailable?: string | null;
+        };
         /** TestFlowPage */
         TestFlowPage: {
             /** Items */
@@ -2511,6 +2923,8 @@ export interface components {
             profile_id: number;
             /** Full Name */
             full_name?: string | null;
+            /** Email */
+            email?: string | null;
         };
         /** UserOut */
         UserOut: {
@@ -2520,6 +2934,8 @@ export interface components {
             username: string;
             /** Full Name */
             full_name: string | null;
+            /** Email */
+            email?: string | null;
             /** Active */
             active: boolean;
             profile: components["schemas"]["UserProfile"];
@@ -2530,6 +2946,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Last Login At
+             * @description Inicio de la última sesión (null si nunca inició sesión).
+             */
+            last_login_at?: string | null;
         };
         /** UserProfile */
         UserProfile: {
@@ -2560,6 +2981,11 @@ export interface components {
              * @description Nombre completo: null o vacío lo borra; si se omite, no cambia.
              */
             full_name?: string | null;
+            /**
+             * Email
+             * @description Correo: null o vacío lo borra; si se omite, no cambia.
+             */
+            email?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -2792,6 +3218,124 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_recovery_api_auth_recovery_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryAccepted"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_password_api_auth_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Pedido incorrecto. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
             /** @description Sin sesión, o la sesión venció o fue revocada. */
@@ -3046,6 +3590,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_recovery_api_users__user_id__recovery_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoverySent"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El recurso no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Demasiados pedidos en poco tiempo. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };
@@ -3653,6 +4264,140 @@ export interface operations {
             };
         };
     };
+    mail_status_api_config_mail_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailStatus"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    mail_test_api_config_mail_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailTestJob"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    mail_test_status_api_config_mail_test__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailTestJob"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El recurso no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     conditions_api_metrics_conditions_get: {
         parameters: {
             query?: {
@@ -3723,6 +4468,128 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Summary"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El recurso no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_summary_api_metrics_summary_export_csv_get: {
+        parameters: {
+            query: {
+                task: components["schemas"]["Task"];
+                size: number;
+                prop: number;
+                avg?: "macro" | "micro";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archivo CSV para Excel en español (UTF-8 con BOM, separador «;», coma decimal). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El recurso no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_summary_pdf_api_metrics_summary_export_pdf_get: {
+        parameters: {
+            query: {
+                task: components["schemas"]["Task"];
+                size: number;
+                prop: number;
+                avg?: "macro" | "micro";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reporte PDF (logo, filtros, autor y fecha, «Página X de Y»). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             /** @description Sin sesión, o la sesión venció o fue revocada. */
@@ -4002,6 +4869,133 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestFlowPage"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Los modelos necesarios no están disponibles (no cargados o fallaron la verificación). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    test_flow_detail_api_test_flows__flow_id__get: {
+        parameters: {
+            query: {
+                task: components["schemas"]["Task"];
+            };
+            header?: never;
+            path: {
+                flow_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestFlowDetail"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El recurso no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Los modelos necesarios no están disponibles (no cargados o fallaron la verificación). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    classify_attributes_api_classify_attributes_get: {
+        parameters: {
+            query: {
+                task: components["schemas"]["Task"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributeList"];
                 };
             };
             /** @description Sin sesión, o la sesión venció o fue revocada. */
@@ -4424,13 +5418,67 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Archivo CSV (UTF-8 con BOM). */
+            /** @description Archivo CSV para Excel en español (UTF-8 con BOM, separador «;», coma decimal). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "text/csv": string;
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_history_pdf_api_history_export_pdf_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                model?: components["schemas"]["ModelType"] | null;
+                origin?: components["schemas"]["FlowOrigin"] | null;
+                label?: components["schemas"]["TrafficClass"] | null;
+                disagreement?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reporte PDF (logo, filtros, autor y fecha, «Página X de Y»). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             /** @description Sin sesión, o la sesión venció o fue revocada. */
@@ -4533,13 +5581,51 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Archivo CSV (UTF-8 con BOM). */
+            /** @description Archivo CSV para Excel en español (UTF-8 con BOM, separador «;», coma decimal). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "text/csv": string;
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    export_feedback_pdf_api_feedback_export_pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reporte PDF (logo, filtros, autor y fecha, «Página X de Y»). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             /** @description Sin sesión, o la sesión venció o fue revocada. */
@@ -4670,13 +5756,66 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Archivo CSV (UTF-8 con BOM). */
+            /** @description Archivo CSV para Excel en español (UTF-8 con BOM, separador «;», coma decimal). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "text/csv": string;
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_alerts_pdf_api_alerts_export_pdf_get: {
+        parameters: {
+            query?: {
+                state?: components["schemas"]["AlertState"] | null;
+                severity?: components["schemas"]["Severity"] | null;
+                assignee_id?: number | null;
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reporte PDF (logo, filtros, autor y fecha, «Página X de Y»). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             /** @description Sin sesión, o la sesión venció o fue revocada. */
@@ -5662,13 +6801,71 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Archivo CSV (UTF-8 con BOM). */
+            /** @description Archivo CSV para Excel en español (UTF-8 con BOM, separador «;», coma decimal). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "text/csv": string;
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El recurso no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_training_pdf_api_trainings__training_id__export_pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                training_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reporte PDF (logo, filtros, autor y fecha, «Página X de Y»). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             /** @description Sin sesión, o la sesión venció o fue revocada. */
@@ -5982,13 +7179,89 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Archivo CSV (UTF-8 con BOM). */
+            /** @description Archivo CSV para Excel en español (UTF-8 con BOM, separador «;», coma decimal). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "text/csv": string;
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, o el Origin no está permitido. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El recurso no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Los modelos necesarios no están disponibles (no cargados o fallaron la verificación). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    export_dataset_classification_pdf_api_dataset_classifications__job_id__export_pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reporte PDF (logo, filtros, autor y fecha, «Página X de Y»). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             /** @description Sin sesión, o la sesión venció o fue revocada. */
