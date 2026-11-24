@@ -79,6 +79,7 @@ def test_permission_routes_map_to_the_approved_codes():
         ("POST", "/api/classify/batch"): classify,
         ("GET", "/api/classifications/{request_id}"): classify,
         ("GET", "/api/history"): hist,
+        ("GET", "/api/history/summary"): hist,
         ("GET", "/api/history/export.csv"): hist,
         ("PUT", "/api/history/{request_id}/verdict"): {"registrar_retroalimentacion"},
         ("GET", "/api/feedback/export.csv"): {"registrar_retroalimentacion"},

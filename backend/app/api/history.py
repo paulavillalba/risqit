@@ -11,7 +11,7 @@ from sqlalchemy import exists, func, select
 from app.api.deps import DB, require_permission
 from app.api.errors import errors
 from app.api.schemas import ClassificationOut
-from app.db.enums import FeedbackOrigin, FlowOrigin, ModelType, Permission, TrafficClass
+from app.db.enums import FeedbackOrigin, FlowOrigin, JobState, ModelType, Permission, TrafficClass
 from app.db.models import Classification, ClassificationRequest, Feedback, Model, User
 from app.registry.store import ActiveModels, get_store
 from app.services import alerts
@@ -33,13 +33,55 @@ class HistoryPage(BaseModel):
     page_size: int
 
 
+class HistorySummary(BaseModel):
+    """Exact counts for the same filters as the listing (summary tiles)."""
+
+    total: int
+    known_label: int  # true label known: test/simulation flows, or an analyst's verdict
+    disagreements: int  # completed models predicted different classes
+    pending_qsvc: int  # QSVC still pending or in process, among these requests
+
+
 class VerdictIn(BaseModel):
     true_class: TrafficClass
 
 
-def _filters(from_, to, model, origin, label):
+def _disagreement():
+    """True when the completed models of the request predicted more than one class."""
+    R = ClassificationRequest
+    distinct = (
+        select(func.count(func.distinct(Classification.predicted_class)))
+        .where(Classification.request_id == R.id, Classification.state == JobState.DONE)
+        .scalar_subquery()
+    )
+    return distinct > 1
+
+
+def _known_label():
+    R = ClassificationRequest
+    return R.true_label.is_not(None) | exists(
+        select(Feedback.id).where(Feedback.request_id == R.id)
+    )
+
+
+def _pending_qsvc():
+    R = ClassificationRequest
+    return exists(
+        select(Classification.id)
+        .join(Model, Model.id == Classification.model_id)
+        .where(
+            Classification.request_id == R.id,
+            Model.model_type == ModelType.QSVC,
+            Classification.state.in_([JobState.PENDING, JobState.RUNNING]),
+        )
+    )
+
+
+def _filters(from_, to, model, origin, label, disagreement=None):
     R = ClassificationRequest
     filters = []
+    if disagreement is not None:
+        filters.append(_disagreement() if disagreement else ~_disagreement())
     if from_ is not None:
         filters.append(R.requested_at >= from_)
     if to is not None:
@@ -71,15 +113,17 @@ def history(
     model: ModelType | None = None,
     origin: FlowOrigin | None = None,
     label: TrafficClass | None = None,
+    disagreement: bool | None = None,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> HistoryPage:
     """Historial de solicitudes, de la más reciente a la más vieja.
 
     `model` y `label` filtran por resultado: solicitudes en las que ese modelo (o cualquiera,
-    si no se indica) predijo esa clase."""
+    si no se indica) predijo esa clase. `disagreement=true` deja solo los desacuerdos entre
+    modelos (los que ya respondieron predijeron clases distintas); `false`, solo los acuerdos."""
     R = ClassificationRequest
-    filters = _filters(from_, to, model, origin, label)
+    filters = _filters(from_, to, model, origin, label, disagreement)
     total = db.execute(select(func.count()).select_from(R).where(*filters)).scalar_one()
     ids = (
         db.execute(
@@ -94,6 +138,33 @@ def history(
     )
     return HistoryPage(
         items=to_out(db, load_requests(db, ids)), total=total, page=page, page_size=page_size
+    )
+
+
+@router.get("/summary", response_model=HistorySummary)
+def history_summary(
+    ctx: CanViewHistory,
+    db: DB,
+    from_: FromQ = None,
+    to: datetime | None = None,
+    model: ModelType | None = None,
+    origin: FlowOrigin | None = None,
+    label: TrafficClass | None = None,
+    disagreement: bool | None = None,
+) -> HistorySummary:
+    """Conteos exactos para los mismos filtros del historial: total, con etiqueta real conocida
+    (flujos de prueba o simulación, o con veredicto), desacuerdos y QSVC pendientes."""
+    R = ClassificationRequest
+    filters = _filters(from_, to, model, origin, label, disagreement)
+
+    def count(*extra) -> int:
+        return db.execute(select(func.count()).select_from(R).where(*filters, *extra)).scalar_one()
+
+    return HistorySummary(
+        total=count(),
+        known_label=count(_known_label()),
+        disagreements=count(_disagreement()),
+        pending_qsvc=count(_pending_qsvc()),
     )
 
 
@@ -120,13 +191,14 @@ def export_history(
     model: ModelType | None = None,
     origin: FlowOrigin | None = None,
     label: TrafficClass | None = None,
+    disagreement: bool | None = None,
 ):
     """Historial filtrado en CSV (hasta 50.000 filas)."""
     R = ClassificationRequest
     ids = (
         db.execute(
             select(R.id)
-            .where(*_filters(from_, to, model, origin, label))
+            .where(*_filters(from_, to, model, origin, label, disagreement))
             .order_by(R.id)
             .limit(EXPORT_LIMIT)
         )
@@ -178,7 +250,14 @@ def export_history(
         rows=rows,
         actor=ctx.user.id,
         http=request,
-        filters={"desde": from_, "hasta": to, "modelo": model, "origen": origin, "clase": label},
+        filters={
+            "desde": from_,
+            "hasta": to,
+            "modelo": model,
+            "origen": origin,
+            "clase": label,
+            "desacuerdo": disagreement,
+        },
     )
 
 

@@ -89,6 +89,66 @@ def test_permission_catalog_is_listed(db_url, db):
 # --- users ----------------------------------------------------------------------------------
 
 
+def test_full_name_is_optional_editable_and_audited(db_url, db):
+    """Contract 2.3.0: optional full name, set by an admin or by the user; changes audited."""
+    admin = logged_in(db, "synthetic-admin")
+    analyst_profile = profile_id(db, "Analista")
+    created = admin.post(
+        "/api/users",
+        json={
+            "username": "synthetic.named",
+            "password": PASSWORD,
+            "profile_id": analyst_profile,
+            "full_name": "  Ana   Sintética ",
+        },
+    ).json()
+    assert created["full_name"] == "Ana Sintética"  # trimmed, inner spaces collapsed
+    uid = created["id"]
+    # omitted → unchanged; another field changes without touching it
+    r = admin.patch(f"/api/users/{uid}", json={"active": True}).json()
+    assert r["full_name"] == "Ana Sintética"
+    r = admin.patch(f"/api/users/{uid}", json={"full_name": "Ana María Sintética"}).json()
+    assert r["full_name"] == "Ana María Sintética"
+    assert admin.patch(f"/api/users/{uid}", json={"full_name": "x" * 101}).status_code == 422
+    assert admin.patch(f"/api/users/{uid}", json={"full_name": "a\tb\x07"}).status_code == 422
+
+    # the user edits their own name in "Mi cuenta"; the menu reads it from /api/auth/me
+    me = new_client()
+    assert login(me, "synthetic.named").status_code == 200
+    assert me.get("/api/auth/me").json()["full_name"] == "Ana María Sintética"
+    assert me.patch("/api/auth/me", json={"full_name": "Ana S."}).json()["full_name"] == "Ana S."
+    assert me.patch("/api/auth/me", json={"full_name": ""}).json()["full_name"] is None  # cleared
+    assert me.get("/api/auth/me").json()["full_name"] is None
+    events = (
+        db.execute(
+            select(AuditEvent)
+            .where(AuditEvent.event_type == EventType.USER_UPDATED)
+            .order_by(AuditEvent.id)
+        )
+        .scalars()
+        .all()
+    )
+    changes = [
+        e.detail["cambios"]["nombreCompleto"]
+        for e in events
+        if "nombreCompleto" in e.detail["cambios"]
+    ]
+    assert changes == [
+        {"antes": "Ana Sintética", "despues": "Ana María Sintética"},
+        {"antes": "Ana María Sintética", "despues": "Ana S."},
+        {"antes": "Ana S.", "despues": None},
+    ]
+    assert events[-1].user_id == uid and events[-1].detail["propio"] is True
+    # the database also refuses untrimmed or too long names
+    for bad in (" Ana", "x" * 101, ""):
+        with pytest.raises(DBAPIError):
+            db.execute(
+                text('UPDATE usuario SET "nombreCompletoUsuario" = :v WHERE "idUsuario" = :i'),
+                {"v": bad, "i": uid},
+            )
+        db.rollback()
+
+
 def test_create_user_validates_and_audits(db_url, db):
     admin = logged_in(db, "synthetic-admin")
     analyst = profile_id(db, "Analista")
@@ -240,7 +300,11 @@ def test_guard_under_concurrency_via_the_api(db_url, db):
         t.start()
     for t in threads:
         t.join()
-    assert sorted(r.status_code for r in results.values()) == [200, 409]
+    # Exactly one succeeds. The other is refused: 409 by the guard, or 401 if the winner's
+    # deactivation (which revokes the loser's sessions) committed before the loser's request
+    # was authenticated. Both are correct; the invariant below is what matters.
+    codes = sorted(r.status_code for r in results.values())
+    assert codes[0] == 200 and codes[1] in (401, 409), codes
     db.expire_all()
     assert db.execute(select(User).where(User.active)).scalars().all().__len__() == 1
 

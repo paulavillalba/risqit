@@ -138,6 +138,11 @@ class User(Base):
     __table_args__ = (
         CheckConstraint("\"nombreUsuario\" ~ '^[a-z0-9._-]{3,50}$'", name="nombre"),
         CheckConstraint('"intentosFallidosUsuario" >= 0', name="intentos"),
+        CheckConstraint(
+            '"nombreCompletoUsuario" IS NULL OR (char_length("nombreCompletoUsuario") BETWEEN 1 '
+            'AND 100 AND "nombreCompletoUsuario" = btrim("nombreCompletoUsuario"))',
+            name="nombre_completo",
+        ),
     )
 
     id: Mapped[int] = pk("idUsuario")
@@ -145,6 +150,8 @@ class User(Base):
         "idPerfil", ForeignKey("perfil.idPerfil", ondelete="RESTRICT"), nullable=False, index=True
     )
     username: Mapped[str] = mapped_column("nombreUsuario", Text, nullable=False, unique=True)
+    # Optional display name (contract 2.3.0); the username stays the login identifier.
+    full_name: Mapped[str | None] = mapped_column("nombreCompletoUsuario", Text)
     password_hash: Mapped[str] = mapped_column("hashContrasenaUsuario", Text, nullable=False)
     active: Mapped[bool] = mapped_column(
         "activoUsuario", Boolean, nullable=False, server_default=text("true")

@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
@@ -7,7 +9,7 @@ from app.config import get_settings
 from app.db.enums import EventType
 from app.security import passwords, tokens
 from app.security.constants import GENERIC_LOGIN_ERROR
-from app.services import audit, auth
+from app.services import audit, auth, fullname
 from app.services.auth import AuthContext
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -27,8 +29,15 @@ class ProfileRef(BaseModel):
 class Me(BaseModel):
     id: int
     username: str
+    full_name: str | None
     profile: ProfileRef
     permissions: list[str]
+
+
+class MeUpdate(BaseModel):
+    full_name: str | None = Field(
+        default=None, max_length=200, description="Nombre completo; null o vacío lo borra."
+    )
 
 
 class PasswordChange(BaseModel):
@@ -41,6 +50,7 @@ def _me(ctx: AuthContext) -> Me:
     return Me(
         id=ctx.user.id,
         username=ctx.user.username,
+        full_name=ctx.user.full_name,
         profile=ProfileRef(id=profile.id, name=profile.name, active=profile.active),
         permissions=sorted(ctx.permissions),
     )
@@ -88,6 +98,33 @@ def logout(request: Request, response: Response, ctx: CurrentSession, db: DB) ->
 def me(ctx: CurrentSession) -> Me:
     """Usuario actual, su perfil y sus permisos (la interfaz los usa solo para ocultar)."""
     return _me(ctx)
+
+
+@router.patch("/me", response_model=Me)
+def update_me(body: MeUpdate, request: Request, ctx: CurrentSession, db: DB) -> Me:
+    """Cambia los datos propios (por ahora, el nombre completo). Queda auditado."""
+    user = db.merge(ctx.user)
+    try:
+        new_name = fullname.normalize(body.full_name)
+    except fullname.FullNameError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    if new_name != user.full_name:
+        audit.record(
+            db,
+            EventType.USER_UPDATED,
+            user_id=user.id,
+            request=request,
+            detail={
+                "idUsuario": user.id,
+                "nombreUsuario": user.username,
+                "cambios": {"nombreCompleto": {"antes": user.full_name, "despues": new_name}},
+                "propio": True,
+            },
+        )
+        user.full_name = new_name
+        db.commit()
+        db.refresh(user)
+    return _me(replace(ctx, user=user))
 
 
 @router.post("/password", status_code=status.HTTP_204_NO_CONTENT, responses=errors(400))

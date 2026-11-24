@@ -212,6 +212,55 @@ def test_history_filters_pagination_and_disagreement(registry, db):
         assert item["disagreement"] is (len(classes) > 1)
 
 
+def test_history_disagreement_filter_and_exact_summary(registry, db):
+    """`disagreement` filters server-side and /history/summary counts exactly, for the same
+    filters, what the listing shows (synthetic artifacts and rows)."""
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    for flow in range(1, 13):
+        analyst.post("/api/classify/test-flow", json={"flow_id": flow, "task": "binaria"})
+    manual = analyst.post(
+        "/api/classify/manual", json={"task": "binaria", "csv_row": _row(_sample())}
+    ).json()  # the QSVC stays pending: no worker runs in this test
+    analyst.put(f"/api/history/{manual['request_id']}/verdict", json={"true_class": "Benigno"})
+    auditor = logged_in(db, "synthetic-auditor", "Auditor")
+    everything = auditor.get("/api/history", params={"page_size": 100}).json()["items"]
+    assert len(everything) == 13
+
+    def expected(items):
+        return {
+            "total": len(items),
+            "known_label": sum(bool(i["true_label"] or i["verdict"]) for i in items),
+            "disagreements": sum(i["disagreement"] for i in items),
+            "pending_qsvc": sum(
+                any(
+                    r["model_type"] == "qsvc" and r["state"] in ("pendiente", "en_proceso")
+                    for r in i["results"]
+                )
+                for i in items
+            ),
+        }
+
+    assert auditor.get("/api/history/summary").json() == expected(everything)
+    assert expected(everything)["known_label"] == 13 and expected(everything)["pending_qsvc"] == 1
+
+    only = auditor.get("/api/history", params={"disagreement": "true", "page_size": 100}).json()
+    assert [i["request_id"] for i in only["items"]] == [
+        i["request_id"] for i in everything if i["disagreement"]
+    ]
+    assert 0 < only["total"] < 13  # the synthetic flows include both cases
+    assert all(i["disagreement"] for i in only["items"])
+    agree = auditor.get("/api/history", params={"disagreement": "false", "page_size": 100}).json()
+    assert agree["total"] + only["total"] == 13
+    assert not any(i["disagreement"] for i in agree["items"])
+
+    for params in ({"origin": "prueba"}, {"disagreement": "true"}, {"origin": "manual"}):
+        items = auditor.get("/api/history", params={**params, "page_size": 100}).json()["items"]
+        assert auditor.get("/api/history/summary", params=params).json() == expected(items)
+    assert (
+        auditor.get("/api/history/export.csv", params={"disagreement": "true"}).status_code == 200
+    )
+
+
 def test_history_requires_permission(registry, db):
     admin = logged_in(db, "synthetic-admin")
     created = admin.post("/api/profiles", json={"name": "Solo panel", "permissions": ["ver_panel"]})

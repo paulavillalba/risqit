@@ -3,7 +3,7 @@
   "info": {
     "title": "RisQit API",
     "description": "Detección de intrusiones híbrida clásico-cuántica sobre CIC-IDS2017.",
-    "version": "2.2.0"
+    "version": "2.3.0"
   },
   "paths": {
     "/api/health": {
@@ -153,6 +153,66 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Update Me",
+        "description": "Cambia los datos propios (por ahora, el nombre completo). Queda auditado.",
+        "operationId": "update_me_api_auth_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -347,7 +407,7 @@
           "users"
         ],
         "summary": "Update User",
-        "description": "Activa/desactiva, cambia el perfil o restablece la contraseña de un usuario.",
+        "description": "Activa/desactiva, cambia el perfil o el nombre completo, o restablece la contraseña.",
         "operationId": "update_user_api_users__user_id__patch",
         "parameters": [
           {
@@ -2196,7 +2256,7 @@
           "history"
         ],
         "summary": "History",
-        "description": "Historial de solicitudes, de la más reciente a la más vieja.\n\n`model` y `label` filtran por resultado: solicitudes en las que ese modelo (o cualquiera,\nsi no se indica) predijo esa clase.",
+        "description": "Historial de solicitudes, de la más reciente a la más vieja.\n\n`model` y `label` filtran por resultado: solicitudes en las que ese modelo (o cualquiera,\nsi no se indica) predijo esa clase. `disagreement=true` deja solo los desacuerdos entre\nmodelos (los que ya respondieron predijeron clases distintas); `false`, solo los acuerdos.",
         "operationId": "history_api_history_get",
         "parameters": [
           {
@@ -2282,6 +2342,22 @@
             }
           },
           {
+            "name": "disagreement",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Disagreement"
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -2312,6 +2388,158 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HistoryPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, o el Origin no está permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/history/summary": {
+      "get": {
+        "tags": [
+          "history"
+        ],
+        "summary": "History Summary",
+        "description": "Conteos exactos para los mismos filtros del historial: total, con etiqueta real conocida\n(flujos de prueba o simulación, o con veredicto), desacuerdos y QSVC pendientes.",
+        "operationId": "history_summary_api_history_summary_get",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ModelType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/FlowOrigin"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          },
+          {
+            "name": "label",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TrafficClass"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Label"
+            }
+          },
+          {
+            "name": "disagreement",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Disagreement"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistorySummary"
                 }
               }
             }
@@ -2438,6 +2666,22 @@
                 }
               ],
               "title": "Label"
+            }
+          },
+          {
+            "name": "disagreement",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Disagreement"
             }
           }
         ],
@@ -6634,6 +6878,35 @@
         ],
         "title": "HistoryPage"
       },
+      "HistorySummary": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "known_label": {
+            "type": "integer",
+            "title": "Known Label"
+          },
+          "disagreements": {
+            "type": "integer",
+            "title": "Disagreements"
+          },
+          "pending_qsvc": {
+            "type": "integer",
+            "title": "Pending Qsvc"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "known_label",
+          "disagreements",
+          "pending_qsvc"
+        ],
+        "title": "HistorySummary",
+        "description": "Exact counts for the same filters as the listing (summary tiles)."
+      },
       "Importance": {
         "properties": {
           "version": {
@@ -7034,6 +7307,17 @@
             "type": "string",
             "title": "Username"
           },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
           "profile": {
             "$ref": "#/components/schemas/ProfileRef"
           },
@@ -7049,10 +7333,30 @@
         "required": [
           "id",
           "username",
+          "full_name",
           "profile",
           "permissions"
         ],
         "title": "Me"
+      },
+      "MeUpdate": {
+        "properties": {
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name",
+            "description": "Nombre completo; null o vacío lo borra."
+          }
+        },
+        "type": "object",
+        "title": "MeUpdate"
       },
       "MetricDetail": {
         "properties": {
@@ -8843,6 +9147,18 @@
           "profile_id": {
             "type": "integer",
             "title": "Profile Id"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
           }
         },
         "type": "object",
@@ -8862,6 +9178,17 @@
           "username": {
             "type": "string",
             "title": "Username"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
           },
           "active": {
             "type": "boolean",
@@ -8892,6 +9219,7 @@
         "required": [
           "id",
           "username",
+          "full_name",
           "active",
           "profile",
           "locked_until",
@@ -8976,6 +9304,19 @@
               }
             ],
             "title": "Password"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name",
+            "description": "Nombre completo: null o vacío lo borra; si se omite, no cambia."
           }
         },
         "type": "object",

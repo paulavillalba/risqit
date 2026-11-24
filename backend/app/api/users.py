@@ -13,7 +13,7 @@ from app.api.errors import errors, guarded_commit
 from app.db.enums import EventType, Permission
 from app.db.models import Profile, User
 from app.security import passwords
-from app.services import audit, auth, guard
+from app.services import audit, auth, fullname, guard
 from app.services.auth import AuthContext
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -31,6 +31,7 @@ class UserProfile(BaseModel):
 class UserOut(BaseModel):
     id: int
     username: str
+    full_name: str | None
     active: bool
     profile: UserProfile
     locked_until: datetime | None
@@ -41,18 +42,25 @@ class UserCreate(BaseModel):
     username: str = Field(min_length=1, max_length=100)
     password: str = Field(min_length=1, max_length=passwords.MAX_LENGTH)
     profile_id: int
+    full_name: str | None = Field(default=None, max_length=200)
 
 
 class UserUpdate(BaseModel):
     active: bool | None = None
     profile_id: int | None = None
     password: str | None = Field(default=None, min_length=1, max_length=passwords.MAX_LENGTH)
+    full_name: str | None = Field(
+        default=None,
+        max_length=200,
+        description="Nombre completo: null o vacío lo borra; si se omite, no cambia.",
+    )
 
 
 def _out(user: User) -> UserOut:
     return UserOut(
         id=user.id,
         username=user.username,
+        full_name=user.full_name,
         active=user.active,
         profile=UserProfile(id=user.profile.id, name=user.profile.name, active=user.profile.active),
         locked_until=user.locked_until,
@@ -95,8 +103,13 @@ def create_user(body: UserCreate, request: Request, ctx: CanManageUsers, db: DB)
     except passwords.PasswordPolicyError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     profile = _assignable_profile(db, body.profile_id, ctx)
+    try:
+        full_name = fullname.normalize(body.full_name)
+    except fullname.FullNameError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     user = User(
         username=username,
+        full_name=full_name,
         password_hash=passwords.hash_password(body.password),
         profile_id=profile.id,
     )
@@ -116,6 +129,7 @@ def create_user(body: UserCreate, request: Request, ctx: CanManageUsers, db: DB)
         detail={
             "idUsuario": user.id,
             "nombreUsuario": username,
+            "nombreCompleto": full_name,
             "idPerfil": profile.id,
             "nombrePerfil": profile.name,
         },
@@ -133,7 +147,7 @@ def create_user(body: UserCreate, request: Request, ctx: CanManageUsers, db: DB)
 def update_user(
     user_id: int, body: UserUpdate, request: Request, ctx: CanManageUsers, db: DB
 ) -> UserOut:
-    """Activa/desactiva, cambia el perfil o restablece la contraseña de un usuario."""
+    """Activa/desactiva, cambia el perfil o el nombre completo, o restablece la contraseña."""
     guard.lock(db)
     user = db.get(User, user_id)
     if user is None:
@@ -160,6 +174,14 @@ def update_user(
         user.failed_attempts = 0
         user.locked_until = None
         changes["contrasena"] = "restablecida"
+    if "full_name" in body.model_fields_set:
+        try:
+            new_name = fullname.normalize(body.full_name)
+        except fullname.FullNameError as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+        if new_name != user.full_name:
+            changes["nombreCompleto"] = {"antes": user.full_name, "despues": new_name}
+            user.full_name = new_name
     deactivated = body.active is False and user.active
     if body.active is not None and body.active != user.active:
         changes["activo"] = {"antes": user.active, "despues": body.active}
