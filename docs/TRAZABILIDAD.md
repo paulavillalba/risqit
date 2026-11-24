@@ -94,7 +94,7 @@ el total de cada suite.
 
 | Requisito | Pruebas |
 |---|---|
-| Correo del usuario: opcional, único sin distinguir mayúsculas, validado, en Usuarios y Mi cuenta, auditado | `srv/test_recovery_mail.py::test_email_is_optional_unique_case_insensitive_and_audited`, `::test_own_email_in_my_account`; `srv/test_migration.py` (ida y vuelta hasta `0005`, convención de nombres); `ui/screens.test.tsx` («mi cuenta: guardar el nombre y el correo…») |
+| Correo del usuario: opcional, único sin distinguir mayúsculas, validado, en Usuarios y Mi cuenta, auditado | `srv/test_recovery_mail.py::test_email_is_required_on_create_unique_case_insensitive_and_audited`, `::test_own_email_in_my_account`; `srv/test_migration.py` (ida y vuelta hasta `0005`, convención de nombres); `ui/screens.test.tsx` («mi cuenta: guardar el nombre y el correo…») |
 | Recuperación: respuesta genérica, enlace + código de 6 dígitos, 30 min, un uso, 5 intentos, solo hashes, límites por cuenta e IP, sesiones revocadas, auditada | `srv/test_recovery_mail.py` (`test_recovery_answer_is_generic…`, `test_rate_limits_per_account_and_per_ip`, `test_reset_with_the_code_revokes_sessions_and_is_single_use`, `test_reset_with_the_link_clears_the_lockout`, `test_five_wrong_codes_invalidate_the_recovery`, `test_an_expired_recovery_is_rejected`); `ui/round.test.tsx`; `e2e/round.spec.ts` («recuperar la contraseña con el código del correo y después con el enlace», con Mailpit) × 3 navegadores |
 | Envío fuera del pedido, con reintentos, errores SMTP en castellano, auditado; Mailpit en pruebas; «Probar envío de correo» | `srv/test_recovery_mail.py` (`test_test_email_button`, `test_a_failing_server_is_retried_and_explained_in_spanish`, `test_smtp_errors_are_explained_in_spanish`, `test_message_has_text_html_and_the_inline_logo`); `ui/round.test.tsx` («configuración: probar el envío…»); `e2e/round.spec.ts` («configuración: «Probar envío de correo»…») |
 | Conjunto de prueba montado de solo lectura y verificado contra los manifiestos; atributos del flujo; exportación de la retroalimentación con atributos | `srv/test_exports_testset.py` (`test_fingerprint_is_the_experiments`, `test_flow_detail_shows_the_verified_attributes`, `test_a_test_set_that_does_not_match_the_manifests_is_not_shown` × 3); `srv/test_alerts_feedback.py::test_feedback_export_can_be_uploaded_again_for_retraining` |
@@ -103,6 +103,17 @@ el total de cada suite.
 | Contraste WCAG AA en los dos temas (avisos, errores, matriz, mapa de calor) | `e2e/round.spec.ts` (axe-core, 4 pruebas); `ui/contrast.test.ts` |
 | Usuarios, Perfiles, Configuración y Modelos sin edición en la tabla (menú ⋯, panel lateral, confirmación) | `ui/round.test.tsx` (2 de usuarios); `e2e/round.spec.ts` («usuarios: panel de alta…») |
 | Título de la pestaña «RisQit · <pantalla>»; recorrido de cada pantalla por perfil sin errores de consola, CSP ni pedidos | `e2e/round.spec.ts` («título de la pestaña…», «recorrido: …» × 3 perfiles) |
+
+## 3d. Cambios del contrato 2.5.0 (24/11)
+
+| Requisito | Pruebas |
+|---|---|
+| Cambio obligatorio de contraseña: lo activa el alta o el restablecimiento por un administrador; no el restablecimiento por correo ni Mi cuenta; `create-admin` lo deja apagado | `srv/test_forced_password.py` (`test_created_user_must_change_and_the_change_clears_the_flag`, `test_admin_reset_sets_the_flag_again_and_my_account_change_does_not`, `test_email_recovery_never_sets_the_flag_and_clears_a_pending_one`, `test_cli_first_admin_chooses_their_own_password`); `srv/test_migration.py` (ida y vuelta hasta `0006`) |
+| Mientras está pendiente, toda ruta salvo `me`, `password` y `logout` responde 403 `cambio_contrasena_requerido`, auditado | `srv/test_authorization.py::test_pending_password_change_blocks_every_route_but_three` (recorre todas las rutas); `srv/test_forced_password.py::test_logout_is_allowed_while_the_change_is_pending` |
+| Pantalla «Elegí tu contraseña» sin navegación; cualquier pantalla lleva ahí; distinta de la actual; demás sesiones revocadas; `cambio_contrasena_obligatorio` | `ui/password.test.tsx` («con el cambio pendiente…»); `e2e/forced.spec.ts` («cambio obligatorio…», con axe-core) × 3 navegadores |
+| Correo obligatorio al crear; «Sin correo» para los existentes; «Debe elegir contraseña» en Usuarios | `srv/test_profiles.py::test_create_user_validates_and_audits`; `srv/test_forced_password.py::test_users_list_shows_the_pending_change`; `ui/round.test.tsx` (usuarios); `e2e/forced.spec.ts` |
+| Lista de requisitos en vivo (ícono + texto, `aria-live`), lista de contraseñas comunes igual a la del servidor, medidor de seguridad, «Mostrar contraseña», botón deshabilitado hasta cumplir, en los 5 lugares | `ui/password.test.tsx` (4 pruebas, incluida la comparación de las dos listas); `ui/round.test.tsx` («restablecer con el enlace…»); `e2e/forced.spec.ts` («Mostrar contraseña…»); `e2e/round.spec.ts` (alta, recuperación, Mi cuenta) |
+| Matriz de confusión: un decimal y cada fila suma 100,0 % (mayor resto); colores visibles en los dos temas | `ui/round.test.tsx` («porcentajes por fila…», «matriz de confusión binaria…»); `ui/contrast.test.ts` (4 pruebas); `e2e/round.spec.ts` (axe-core en el Panel) |
 
 ## 4. Verificación de RNF-05 (clon limpio)
 

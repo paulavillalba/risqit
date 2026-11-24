@@ -112,3 +112,32 @@ la carrera de redirecciones que se arregló en esta ronda. `make preview` regene
 - Los títulos de los ejes van dentro de la tabla, pegados a los rótulos; la matriz queda centrada.
 - Suite: Vitest 48 ✓, Playwright 115 ✓ (6 omitidas) en los tres navegadores, lint limpio; capturas
   regeneradas.
+
+## Contrato 2.5.0: cambio obligatorio de contraseña y requisitos en vivo (24/11)
+
+- **Cambio obligatorio** (migración `0006`, `db-schema.md` §20): el alta y el restablecimiento por un
+  administrador marcan la cuenta; hasta elegir una contraseña propia solo se ve «Elegí tu
+  contraseña» (actual, nueva, confirmación, requisitos y «Cerrar sesión») y la API responde 403
+  `cambio_contrasena_requerido` a todo salvo `me`, `password` y `logout`. Al cambiarla: distinta de
+  la actual, demás sesiones revocadas, evento `cambio_contrasena_obligatorio`.
+- **Correo obligatorio al crear usuarios**; los que no tienen muestran «Sin correo» en Usuarios, y
+  los que deben elegir contraseña, «Debe elegir contraseña».
+- **Requisitos en vivo** con un componente común (`components/password.tsx`) en el alta, el
+  restablecimiento por un administrador, Mi cuenta, el primer ingreso y la recuperación por correo;
+  la lista de contraseñas comunes es la misma del servidor (`public/common-passwords.txt`, una prueba
+  compara los dos archivos). Política citada en el README: NIST SP 800-63B-4 (2025), «Password
+  Verifiers» ítem 5 y Apéndice A.
+
+**Decisiones (avisame si preferís otra cosa):**
+
+1. **La recuperación por correo también apaga una marca pendiente:** quien restablece por correo
+   eligió la contraseña él mismo, que es lo que el cambio obligatorio busca.
+2. **«Es distinta de la actual»** aparece como quinto requisito donde se conoce la actual (Mi cuenta
+   y primer ingreso) y el servidor lo exige en todo cambio de contraseña propia.
+3. **Requisito sin comprobar:** en la recuperación con el enlace, o si se escribió un correo, el
+   navegador no conoce el nombre de usuario; ese requisito figura «lo comprueba el servidor al
+   guardar» y no bloquea el botón. Lo mismo si la lista de comunes no se pudo descargar.
+4. **Medidor:** Débil si falla un requisito; Fuerte desde 16 caracteres con al menos 8 distintos;
+   Aceptable en el resto. Es orientativo y no bloquea nada.
+5. Un administrador todavía puede **borrar** el correo de un usuario existente desde Editar (la
+   regla nueva es para el alta); avisame si querés impedirlo.

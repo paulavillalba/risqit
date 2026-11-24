@@ -920,3 +920,29 @@ Migración `0005`. Cambios aditivos: no se quita ni se renombra nada.
    se niega si el registro ya usa los valores nuevos.
 
 Resultado: 20 tablas (sin cambios), 78 operaciones en el contrato (eran 63).
+
+## 20. Cambios del contrato 2.5.0 (24/11): cambio obligatorio de contraseña
+
+Migración `0006`. Cambios aditivos, salvo que el correo pasa a ser **obligatorio al crear** un
+usuario desde la API (los usuarios existentes sin correo siguen funcionando; Usuarios les muestra
+«Sin correo»). La columna sigue admitiendo nulos por esos usuarios.
+
+1. **`usuario.debeCambiarContrasenaUsuario`** (boolean, no nulo, por defecto `false`): la
+   contraseña la puso un administrador. Depende solo de `idUsuario` (3FN sin cambios) y no hace
+   falta una tabla: es un estado actual de la cuenta, no una historia (la historia está en
+   `registroEvento`).
+   - Se pone en `true` cuando un administrador **crea** el usuario o le **restablece** la
+     contraseña desde Usuarios.
+   - Se pone en `false` cuando el usuario cambia la contraseña (pantalla «Elegí tu contraseña» o
+     Mi cuenta) o la restablece **por correo** (la eligió él mismo).
+   - `make create-admin` lo deja en `false`: el primer administrador elige su propia contraseña.
+2. Mientras está en `true`, toda ruta salvo `GET /api/auth/me`, `POST /api/auth/password` y
+   `POST /api/auth/logout` responde **403** con `{"detail": …, "code":
+   "cambio_contrasena_requerido"}` (la misma dependencia `require_session` de todas las rutas; cada
+   rechazo queda en `acceso_denegado`). La contraseña nueva tiene que cumplir la política y ser
+   distinta de la actual; al cambiarla se revocan las demás sesiones.
+3. **`enumTipoEvento`** suma `cambio_contrasena_obligatorio` (en bloque autocommit). El
+   `downgrade` reconstruye el tipo y se niega si el registro ya lo usa.
+
+Resultado: 20 tablas (sin cambios), 78 operaciones (sin cambios; cambian `Me`, `UserOut`,
+`UserCreate` y `ErrorOut`).

@@ -233,8 +233,29 @@ El laboratorio y la retroalimentación pueden recibir datos de terceros. Medidas
 
 ## 9. Seguridad
 
-Argon2id; contraseñas de 12 caracteres o más contrastadas con una lista local de contraseñas
-comunes, sin reglas de composición; 5 fallos seguidos bloquean 15 minutos con un mensaje genérico.
+### Política de contraseñas
+
+- **Al menos 12 caracteres** (hasta 128), **no puede ser una contraseña común** (lista local de
+  `backend/app/security/common_passwords.txt`, la misma que usa el navegador) y **no puede ser igual
+  al nombre de usuario**. Se guarda con Argon2id.
+- **Sin reglas de composición** (no se exigen mayúsculas, números ni símbolos). Así lo indica
+  NIST SP 800-63B-4 (2025), *Digital Identity Guidelines: Authentication and Authenticator
+  Management*, sección «Password Verifiers», ítem 5, y el Apéndice A («Strength of Passwords»): esas
+  reglas no mejoran la seguridad real y llevan a contraseñas previsibles; lo que ayuda es el largo y
+  descartar las contraseñas conocidas.
+- En todos los lugares donde se elige una contraseña (alta y restablecimiento por un
+  administrador, Mi cuenta, primer ingreso y recuperación por correo) se ve **una lista de
+  requisitos que se marca en vivo**, un **medidor orientativo** (Débil / Aceptable / Fuerte) y
+  **«Mostrar contraseña»**. El botón queda deshabilitado hasta cumplir todo; el servidor vuelve a
+  validar y es quien decide.
+- **Cambio obligatorio:** una cuenta creada por un administrador, o a la que un administrador le
+  restableció la contraseña, solo ve «Elegí tu contraseña» hasta elegir una propia (distinta de la
+  actual); la API rechaza todo lo demás con 403 `cambio_contrasena_requerido`. La recuperación por
+  correo y el cambio en Mi cuenta no lo activan. Al crear un usuario el correo es obligatorio.
+
+### Resto
+
+5 fallos seguidos bloquean 15 minutos con un mensaje genérico.
 Sesión del lado del servidor (en la base solo el hash del token), cookie `HttpOnly; Secure;
 SameSite=Strict` firmada, vencimiento a los 30 minutos de inactividad, cierre de sesión que la
 revoca. Verificación de `Origin` en los métodos que modifican. Recuperación de contraseña: respuesta

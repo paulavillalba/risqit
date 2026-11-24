@@ -199,6 +199,13 @@ tema oscuro, matriz de confusión rediseñada, Clasificar con panel de resultado
 exportaciones CSV y PDF, revisión de cada pantalla por perfil y título de pestaña. Detalle:
 `docs/checkpoints/ronda-24-11.md`.
 
+## Contraseñas y matriz (contrato 2.5.0) ☑
+
+Cambio obligatorio de contraseña en el primer ingreso y tras un restablecimiento por un
+administrador (migración `0006`, `db-schema.md` §20), correo obligatorio al crear usuarios, lista
+de requisitos en vivo con medidor y «Mostrar contraseña» en los cinco lugares donde se elige una
+contraseña, y ajustes de la matriz de confusión. Detalle: `docs/checkpoints/ronda-24-11.md`.
+
 ---
 
 ## Calendario orientativo (entrega 30/11)

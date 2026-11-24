@@ -20,3 +20,7 @@ recuperación, con datos sintéticos escritos en los campos), `matriz-confusion-
 `clasificar-panel` (panel lateral con el resultado de los tres modelos y los atributos de un flujo
 de prueba), `usuarios` y `usuarios-panel` (tabla de solo lectura y panel «Nuevo usuario») y
 `configuracion` (tarjeta de correo y parámetros).
+
+**Contrato 2.5.0:** `elegir-contrasena` (cambio obligatorio del primer ingreso, con la lista de
+requisitos en vivo y el medidor; usuario sintético); `restablecer` ahora muestra también los
+requisitos.
