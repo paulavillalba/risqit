@@ -166,6 +166,27 @@ def test_own_email_in_my_account(db):
 # --- recovery request ----------------------------------------------------------------------
 
 
+def test_own_email_can_be_changed_but_not_cleared_in_my_account(db):
+    """Decided 25/11: the same rule as for administrators, for the user's own email."""
+    me = logged_in(db, "synthetic-me", "Analista")
+    address = synthetic_address()
+    assert me.patch("/api/auth/me", json={"email": address}).status_code == 200
+    for cleared in (None, "", "   "):
+        r = me.patch("/api/auth/me", json={"email": cleared})
+        assert r.status_code == 422, cleared
+        assert r.json()["detail"].startswith("No podés borrar tu correo")
+    r = me.patch("/api/auth/me", json={"full_name": "Otro Nombre", "email": None})
+    assert r.status_code == 422  # rejected as a whole
+    current = me.get("/api/auth/me").json()
+    assert current["email"] == address and current["full_name"] is None
+    other = synthetic_address()
+    assert me.patch("/api/auth/me", json={"email": other}).json()["email"] == other
+    # A user that never had an email can still edit the rest (sending the empty field again).
+    legacy = logged_in(db, "synthetic-sin-correo", "Analista")
+    r = legacy.patch("/api/auth/me", json={"full_name": "Usuario Viejo", "email": None})
+    assert r.status_code == 200 and r.json()["email"] is None
+
+
 def test_recovery_answer_is_generic_and_the_email_has_a_link_and_a_code(client, db):
     user, address = user_with_email(db, "synthetic-olvido")
     answers = [

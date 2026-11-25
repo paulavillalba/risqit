@@ -50,8 +50,10 @@ class MeUpdate(BaseModel):
     email: str | None = Field(
         default=None,
         max_length=320,
-        description="Correo (para recuperar la contraseña); null o vacío lo borra; si se omite, "
-        "no cambia.",
+        description=(
+            "Correo (para recuperar la contraseña): si se omite, no cambia. Se puede cambiar por "
+            "otro, pero no borrar (null o vacío responde 422 si ya hay uno)."
+        ),
     )
 
 
@@ -147,6 +149,13 @@ def update_me(body: MeUpdate, request: Request, ctx: CurrentSession, db: DB) -> 
                 user.full_name = new_name
         if "email" in body.model_fields_set:
             new_email = emailaddr.normalize(body.email)
+            if new_email is None and user.email is not None:
+                # Same rule as for administrators (25/11): change it, never clear it.
+                raise HTTPException(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    "No podés borrar tu correo: lo necesita la recuperación de contraseña. "
+                    "Podés cambiarlo por otro.",
+                )
             if new_email != user.email:
                 changes["correo"] = {"antes": user.email, "despues": new_email}
                 user.email = new_email

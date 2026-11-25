@@ -13,13 +13,22 @@ export function AccountPage() {
   const [email, setEmail] = useState(me?.email ?? "");
   const saveData = useMutation({
     mutationFn: () =>
-      call(api.PATCH("/api/auth/me", { body: { full_name: fullName.trim() || null, email: email.trim() || null } })),
+      call(
+        api.PATCH("/api/auth/me", {
+          body: {
+            full_name: fullName.trim() || null,
+            // The email can be changed but not cleared (25/11); sent only when it changed.
+            ...(email.trim().toLowerCase() !== (me?.email ?? "") ? { email: email.trim() || null } : {}),
+          },
+        }),
+      ),
     onSuccess: (data) => {
       qc.setQueryData(["me"], data);
       setFullName(data.full_name ?? "");
       setEmail(data.email ?? "");
     },
   });
+  const emailRequired = me?.email != null; // users without one (created before 2.5.0) may stay so
   const dataChanged = fullName.trim() !== (me?.full_name ?? "") || email.trim().toLowerCase() !== (me?.email ?? "");
   const [current, setCurrent] = useState("");
   const pw = useNewPassword(me?.username ?? null, current);
@@ -54,8 +63,8 @@ export function AccountPage() {
       <section className="card">
         <h2>Datos personales</h2>
         <p className="muted small">
-          Opcionales. El nombre se muestra en el menú de usuario; el correo sirve para recuperar la contraseña si la
-          olvidás.
+          El nombre es opcional y se muestra en el menú de usuario. El correo sirve para recuperar la contraseña si la
+          olvidás: se puede cambiar, pero no borrar.
         </p>
         <form
           className="form-narrow"
@@ -67,12 +76,26 @@ export function AccountPage() {
           <Field label="Nombre completo">
             <input maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Por ejemplo, Ana Pérez" />
           </Field>
-          <Field label="Correo" hint="Lo vas a usar en «¿Olvidaste tu contraseña?». No puede repetirse entre usuarios.">
-            <input type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nombre@dominio.com" />
+          <Field
+            label={emailRequired ? "Correo (obligatorio)" : "Correo"}
+            hint={
+              emailRequired
+                ? "Lo vas a usar en «¿Olvidaste tu contraseña?». Se puede cambiar, pero no borrar. No puede repetirse entre usuarios."
+                : "Sin correo no vas a poder recuperar la contraseña: cargalo. No puede repetirse entre usuarios."
+            }
+          >
+            <input
+              type="email"
+              maxLength={254}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="nombre@dominio.com"
+              required={emailRequired}
+            />
           </Field>
           <ErrorBox error={saveData.error} />
           {saveData.isSuccess && !dataChanged && <Notice kind="ok">Datos guardados.</Notice>}
-          <button type="submit" disabled={saveData.isPending || !dataChanged}>
+          <button type="submit" disabled={saveData.isPending || !dataChanged || (emailRequired && !email.trim())}>
             {saveData.isPending ? "Guardando…" : "Guardar datos"}
           </button>
         </form>

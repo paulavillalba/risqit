@@ -143,3 +143,32 @@ test("los ejemplos que sirve la interfaz son los mismos de docs/ejemplos", () =>
   expect(header).not.toMatch(/label|etiqueta|family/i);
   expect(docsManual.trim().split("\n")).toHaveLength(2);
 });
+
+test("mi cuenta: el correo propio se puede cambiar pero no borrar; sin correo, el resto se edita igual", async () => {
+  const { AccountPage } = await import("../pages/Account");
+  const withEmail = { ...synthMe("Analista"), email: "yo@ejemplo.test" };
+  const calls = mockApi({
+    "GET /api/auth/me": withEmail,
+    "PATCH /api/auth/me": (_u: URL, init: { body: unknown }) => ({ body: { ...withEmail, ...(init.body as object) } }),
+  });
+  const { unmount } = renderWith(<AccountPage />);
+  const email = (await screen.findByLabelText("Correo (obligatorio)")) as HTMLInputElement;
+  expect(email.required).toBe(true);
+  await userEvent.clear(email);
+  expect(screen.getByRole("button", { name: "Guardar datos" }).hasAttribute("disabled")).toBe(true);
+  await userEvent.type(email, "otro@ejemplo.test");
+  await userEvent.click(screen.getByRole("button", { name: "Guardar datos" }));
+  await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ full_name: null, email: "otro@ejemplo.test" }));
+  unmount();
+
+  const noEmail = { ...synthMe("Analista"), email: null };
+  const later = mockApi({
+    "GET /api/auth/me": noEmail,
+    "PATCH /api/auth/me": (_u: URL, init: { body: unknown }) => ({ body: { ...noEmail, ...(init.body as object) } }),
+  });
+  renderWith(<AccountPage />);
+  expect(((await screen.findByLabelText("Correo")) as HTMLInputElement).required).toBe(false);
+  await userEvent.type(screen.getByLabelText("Nombre completo"), "Usuario Viejo");
+  await userEvent.click(screen.getByRole("button", { name: "Guardar datos" }));
+  await waitFor(() => expect(later.find((c) => c.method === "PATCH")?.body).toEqual({ full_name: "Usuario Viejo" }));
+});
