@@ -3004,7 +3004,7 @@ export interface components {
             full_name?: string | null;
             /**
              * Email
-             * @description Correo: null o vacío lo borra; si se omite, no cambia.
+             * @description Correo: si se omite, no cambia. Se puede cambiar por otro, pero no borrar (null o vacío responde 422 si el usuario ya tiene uno): lo necesita la recuperación de contraseña.
              */
             email?: string | null;
         };

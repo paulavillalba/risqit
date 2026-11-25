@@ -159,9 +159,11 @@ function UserForm({
   const password = pw.password;
   const save = useMutation({
     mutationFn: () => {
-      const common = { full_name: fullName.trim() || null, email: email.trim() || null };
+      const common = { full_name: fullName.trim() || null };
       if (user) {
         const body: Schemas["UserUpdate"] = { ...common };
+        // The email can be changed but not cleared (decided 25/11); sent only when it changed.
+        if (email.trim().toLowerCase() !== (user.email ?? "")) body.email = email.trim() || null;
         if (Number(profileId) !== user.profile.id) body.profile_id = Number(profileId);
         return call(api.PATCH("/api/users/{user_id}", { params: { path: { user_id: user.id } }, body }));
       }
@@ -175,6 +177,9 @@ function UserForm({
     },
   });
   const id = "user-form";
+  // Required on create and for users that already have one; users without an email (created
+  // before contract 2.5.0) can still be edited until someone adds it.
+  const emailRequired = !user || user.email != null;
   function submit(e: FormEvent) {
     e.preventDefault();
     if (user || pw.ready) save.mutate();
@@ -190,7 +195,7 @@ function UserForm({
           <button type="button" className="secondary" onClick={onClose}>
             Cancelar
           </button>
-          <button type="submit" form={id} disabled={save.isPending || (!user && (!pw.ready || !email.trim()))}>
+          <button type="submit" form={id} disabled={save.isPending || (emailRequired && !email.trim()) || (!user && !pw.ready)}>
             {save.isPending ? "Guardando…" : user ? "Guardar cambios" : "Crear usuario"}
           </button>
         </>
@@ -212,8 +217,12 @@ function UserForm({
           <input maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} />
         </Field>
         <Field
-          label={user ? "Correo" : "Correo (obligatorio)"}
-          hint="Para recuperar la contraseña por correo. No puede repetirse entre usuarios."
+          label={emailRequired ? "Correo (obligatorio)" : "Correo"}
+          hint={
+            emailRequired
+              ? "Para recuperar la contraseña por correo. Se puede cambiar, pero no borrar. No puede repetirse entre usuarios."
+              : "Este usuario no tiene correo y no puede recuperar la contraseña; cargalo para habilitarlo. No puede repetirse entre usuarios."
+          }
         >
           <input
             type="email"
@@ -221,7 +230,7 @@ function UserForm({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="off"
-            required={!user}
+            required={emailRequired}
           />
         </Field>
         <Field label="Perfil">

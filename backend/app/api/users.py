@@ -75,7 +75,11 @@ class UserUpdate(BaseModel):
     email: str | None = Field(
         default=None,
         max_length=320,
-        description="Correo: null o vacío lo borra; si se omite, no cambia.",
+        description=(
+            "Correo: si se omite, no cambia. Se puede cambiar por otro, pero no borrar "
+            "(null o vacío responde 422 si el usuario ya tiene uno): "
+            "lo necesita la recuperación de contraseña."
+        ),
     )
 
 
@@ -239,6 +243,14 @@ def update_user(
             new_email = emailaddr.normalize(body.email)
         except emailaddr.EmailError as exc:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+        if new_email is None and user.email is not None:
+            # Decided 25/11: an administrator may change the email but not clear it (recovery
+            # needs it). Users that never had one keep working until someone adds it.
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "El correo no se puede borrar: lo necesita la recuperación de contraseña. "
+                "Podés cambiarlo por otro.",
+            )
         if new_email != user.email:
             taken = (
                 new_email is not None

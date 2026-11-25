@@ -3,7 +3,7 @@
   "info": {
     "title": "RisQit API",
     "description": "Detección de intrusiones híbrida clásico-cuántica sobre CIC-IDS2017.",
-    "version": "2.5.0"
+    "version": "2.5.1"
   },
   "paths": {
     "/api/health": {
@@ -10961,7 +10961,7 @@
               }
             ],
             "title": "Email",
-            "description": "Correo: null o vacío lo borra; si se omite, no cambia."
+            "description": "Correo: si se omite, no cambia. Se puede cambiar por otro, pero no borrar (null o vacío responde 422 si el usuario ya tiene uno): lo necesita la recuperación de contraseña."
           }
         },
         "type": "object",

@@ -108,6 +108,38 @@ test("usuarios: tabla de solo lectura con acciones en el menú ⋯ y edición en
   expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ full_name: "Ana Sintética", email: "nueva@ejemplo.test" });
 });
 
+test("usuarios: el correo se puede cambiar pero no borrar; quien no tiene sigue editable", async () => {
+  const calls = mockApi({
+    "GET /api/auth/me": synthMe("Administrador"),
+    "GET /api/users": [user({}), user({ id: 3, username: "synthetic-sin-correo", email: null, full_name: null })],
+    "GET /api/profiles": [{ id: 2, name: "Analista", active: true, description: null, permissions: [], user_count: 2 }],
+    "PATCH /api/users/3": (_u: URL, init: { body: unknown }) => ({ body: user({ id: 3, username: "synthetic-sin-correo", email: null, ...(init.body as object) }) }),
+  });
+  renderWith(<UsersPage />);
+  // With an email: required, and «Guardar cambios» stays disabled while it is empty.
+  await userEvent.click(await screen.findByRole("button", { name: "Acciones de synthetic-ana" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Editar" }));
+  let panel = await screen.findByRole("dialog", { name: "Editar synthetic-ana" });
+  let email = within(panel).getByLabelText(/^Correo \(obligatorio\)/) as HTMLInputElement;
+  expect(email.required).toBe(true);
+  expect(within(panel).getByText(/Se puede cambiar, pero no borrar/)).toBeTruthy();
+  await userEvent.clear(email);
+  expect(within(panel).getByRole("button", { name: "Guardar cambios" }).hasAttribute("disabled")).toBe(true);
+  await userEvent.click(within(panel).getByRole("button", { name: "Cancelar" }));
+  // Without an email: optional, and saving another field does not send the email at all.
+  await userEvent.click(screen.getByRole("button", { name: "Acciones de synthetic-sin-correo" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Editar" }));
+  panel = await screen.findByRole("dialog", { name: "Editar synthetic-sin-correo" });
+  email = within(panel).getByLabelText(/^Correo/) as HTMLInputElement;
+  expect(email.required).toBe(false);
+  expect(within(panel).getByText(/no tiene correo y no puede recuperar la contraseña/)).toBeTruthy();
+  await userEvent.type(within(panel).getByLabelText("Nombre completo (opcional)"), "Usuario Viejo");
+  await userEvent.click(within(panel).getByRole("button", { name: "Guardar cambios" }));
+  expect(await screen.findByText("Cambios guardados para synthetic-sin-correo.")).toBeTruthy();
+  expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ full_name: "Usuario Viejo" });
+  expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(1);
+});
+
 test("usuarios: desactivar pide confirmación", async () => {
   const calls = mockApi({
     "GET /api/auth/me": synthMe("Administrador"),

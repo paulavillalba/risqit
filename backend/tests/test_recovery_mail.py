@@ -103,19 +103,48 @@ def test_email_is_required_on_create_unique_case_insensitive_and_audited(db):
     other = synthetic_address()
     r = admin.patch(f"/api/users/{uid}", json={"email": other.upper()})
     assert r.status_code == 200 and r.json()["email"] == other
-    assert admin.patch(f"/api/users/{uid}", json={"email": None}).json()["email"] is None
     changes = [
         e.detail["cambios"]["correo"]
         for e in events(db, EventType.USER_UPDATED)
         if "correo" in e.detail["cambios"]
     ]
-    assert changes == [
-        {"antes": address, "despues": other},
-        {"antes": other, "despues": None},
-    ]
+    assert changes == [{"antes": address, "despues": other}]
     users = {u["username"]: u for u in admin.get("/api/users").json()}
     assert users["synthetic-admin"]["last_login_at"] is not None
     assert users["synthetic-ana"]["last_login_at"] is None
+
+
+def test_administrator_changes_the_email_but_cannot_clear_it(db):
+    """Decided 25/11: the email can be changed but not cleared (recovery needs it); users that
+    never had one keep working (badge «Sin correo») until someone adds it."""
+    admin = logged_in(db, "synthetic-admin")
+    user, address = user_with_email(db, "synthetic-con-correo")
+    for cleared in (None, "", "   "):
+        r = admin.patch(f"/api/users/{user.id}", json={"email": cleared})
+        assert r.status_code == 422 and "no se puede borrar" in r.json()["detail"], cleared
+    db.expire_all()
+    assert db.get(User, user.id).email == address
+    assert not [e for e in events(db, EventType.USER_UPDATED) if "correo" in e.detail["cambios"]]
+    # Rejected as a whole: the other fields of the same request are not applied either.
+    r = admin.patch(f"/api/users/{user.id}", json={"full_name": "Otro Nombre", "email": None})
+    assert r.status_code == 422
+    db.expire_all()
+    assert db.get(User, user.id).full_name is None
+
+    # A user without an email keeps working: other edits (sending the empty field again) succeed.
+    legacy = make_user(db, "synthetic-sin-correo", "Analista")
+    assert legacy.email is None
+    r = admin.patch(f"/api/users/{legacy.id}", json={"full_name": "Usuario Viejo", "email": None})
+    assert r.status_code == 200 and r.json()["email"] is None
+    assert r.json()["full_name"] == "Usuario Viejo"
+    assert login(new_client(), "synthetic-sin-correo").status_code == 200
+    listed = {u["username"]: u for u in admin.get("/api/users").json()}
+    assert listed["synthetic-sin-correo"]["email"] is None
+    # ...until someone adds one; from then on it cannot be cleared either.
+    new_address = synthetic_address()
+    r = admin.patch(f"/api/users/{legacy.id}", json={"email": new_address})
+    assert r.status_code == 200 and r.json()["email"] == new_address
+    assert admin.patch(f"/api/users/{legacy.id}", json={"email": None}).status_code == 422
 
 
 def test_own_email_in_my_account(db):
