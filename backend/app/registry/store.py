@@ -21,6 +21,7 @@ class ActiveModels:
         self._lock = threading.Lock()
         self._models: dict[tuple[ModelType, Task], LoadedModel] = {}
         self.unavailable: dict[tuple[ModelType, Task], str] = {}  # why a model is not loaded
+        self.startup_error: str | None = None  # the startup scan itself failed
 
     def get(self, model_type: ModelType, task: Task) -> LoadedModel | None:
         return self._models.get((model_type, task))
@@ -49,6 +50,7 @@ class ActiveModels:
         with self._lock:
             self._models = {}
             self.unavailable = {}
+            self.startup_error = None
 
 
 STORE = ActiveModels()

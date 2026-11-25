@@ -295,5 +295,6 @@ def test_active_qsvc_models_are_warmed(registry, db, db_url):
         },
     )
     assert warmer(factory, 30) == ["qsvc-binary_n0250_p05-synthetic"]
-    assert proc.warm(ModelRef("x", "nope", "0" * 64), 30).kind == "integrity"
+    # A file that is not there is reported as missing (an empty mount), not as tampering.
+    assert proc.warm(ModelRef("x", "nope", "0" * 64), 30).kind == "missing"
     proc.close()

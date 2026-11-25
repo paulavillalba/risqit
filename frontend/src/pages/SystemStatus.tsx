@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, call } from "../api/client";
-import { Badge, PageHeader, PrintButton, QueryState } from "../components/ui";
+import { Badge, PageHeader, PrintButton, QueryState, UnloadedModelsNotice } from "../components/ui";
 import { dateTime, int, num, TASK_LABEL } from "../lib/format";
 
 const QUEUE_LABEL: Record<string, string> = {
@@ -28,6 +28,7 @@ export function SystemStatusPage() {
               Actualizado: {dateTime(s.generated_at)} · se refresca cada 5 s. Simulación en vivo:{" "}
               {s.simulation_running ? "en curso" : "detenida"}.
             </p>
+            <UnloadedModelsNotice models={s.models} />
             <section className="card">
               <h2>Colas</h2>
               <table className="table">
@@ -95,7 +96,20 @@ export function SystemStatusPage() {
                       <td>{m.model_type.toUpperCase()}</td>
                       <td>{TASK_LABEL[m.task]}</td>
                       <td className="small">{m.version ?? "—"}</td>
-                      <td>{m.loaded ? "sí" : `no${m.reason ? ` (${m.reason})` : ""}`}</td>
+                      <td>
+                        {m.loaded ? (
+                          <Badge value="cargado" kind="ok">
+                            Cargado
+                          </Badge>
+                        ) : (
+                          <>
+                            <Badge value="no cargado" kind="bad">
+                              No cargado
+                            </Badge>
+                            {m.reason && <div className="small muted cell-reason">{m.reason}</div>}
+                          </>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

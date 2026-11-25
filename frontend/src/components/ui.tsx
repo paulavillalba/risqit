@@ -369,6 +369,40 @@ export function Notice({ children, kind = "info" }: { children: ReactNode; kind?
   );
 }
 
+const MODEL_SHORT: Record<string, string> = { rf: "RF", xgb: "XGBoost", qsvc: "QSVC" };
+
+/** Prominent notice when an active model is not loaded (Modelos, Estado del sistema): the
+ * classification, manual entry, batches and the simulation need all of them. Reasons that repeat
+ * (an empty mount affects every model) are shown once with the models they apply to. */
+export function UnloadedModelsNotice({
+  models,
+}: {
+  models: { model_type: string; task: string; loaded: boolean; reason?: string | null }[];
+}) {
+  const missing = models.filter((m) => !m.loaded);
+  if (missing.length === 0) return null;
+  const byReason = new Map<string, string[]>();
+  for (const m of missing) {
+    const reason = m.reason || "No hay modelo activo para este algoritmo y tarea.";
+    byReason.set(reason, [...(byReason.get(reason) ?? []), `${MODEL_SHORT[m.model_type] ?? m.model_type} ${m.task}`]);
+  }
+  return (
+    <Notice kind="error">
+      <strong>
+        {missing.length === models.length ? "Ningún modelo activo está cargado" : `${missing.length} de ${models.length} modelos activos no están cargados`}
+      </strong>
+      : la clasificación, el registro manual, los lotes y la simulación no van a funcionar hasta resolverlo.
+      <ul className="notice-list">
+        {[...byReason].map(([reason, names]) => (
+          <li key={reason}>
+            <span className="mono small">{names.join(", ")}</span>: {reason}
+          </li>
+        ))}
+      </ul>
+    </Notice>
+  );
+}
+
 /** Model name with its color swatch (the swatch is decorative; the name carries identity). */
 export function ModelName({ color, name, dashed }: { color: string; name: ReactNode; dashed?: boolean }) {
   return (

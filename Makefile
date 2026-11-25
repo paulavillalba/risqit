@@ -4,7 +4,7 @@ EXP := uv run --project experiment python -m risqit_exp
 COMPOSE := docker compose
 
 .DEFAULT_GOAL := help
-.PHONY: help up down logs certs testset test test-exp test-backend test-frontend e2e preview prepare splits clipping pilot grid-smoke \
+.PHONY: help up check down logs certs testset test test-exp test-backend test-frontend e2e preview prepare splits clipping pilot grid-smoke \
         create-admin openapi smoke-real grid grid-detached grid-status grid-summary archive-original-kernel kernel-stages kernel-step \
         kernel-check imbalance-status reference stats report fmt lint lock env-check
 
@@ -28,10 +28,15 @@ testset:
 		cp -p data/processed/test.parquet data/processed/schema.json data/testset/; \
 	else echo "Aviso: falta data/processed/test.parquet (make prepare); los atributos de los flujos de prueba no van a estar disponibles."; fi
 
-up: env-check testset ## Construye y levanta la aplicación (https://localhost)
-	@$(COMPOSE) up -d --build || { \
+up: env-check testset ## Construye y levanta la aplicación (https://localhost) y comprueba los modelos
+	@$(COMPOSE) up -d --build --wait || { \
 		echo "No se pudo levantar la aplicación. Estado de los servicios y últimos registros:"; \
 		$(COMPOSE) ps -a; $(COMPOSE) logs --tail=40; exit 1; }
+	@$(MAKE) -s check
+
+check: ## Autocomprobación: la API cargó los 6 modelos activos (después de make up o de reiniciar)
+	@$(COMPOSE) exec -T api python -m app.cli selfcheck || { \
+		echo "Últimos registros de la API:"; $(COMPOSE) logs --tail=30 api; exit 1; }
 
 down: ## Detiene la aplicación (conserva la base de datos)
 	$(COMPOSE) down

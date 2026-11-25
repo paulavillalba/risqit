@@ -15,6 +15,12 @@ class Settings(BaseSettings):
     results_dir: str = "/results"
     # Scan /artifacts and load the active models when the API starts (tests turn it off).
     registry_autoload: bool = True
+    # An empty ./artifacts or ./results mount (Docker Desktop + WSL restarting containers before
+    # WSL is ready) is reported for this long, then the API exits so Docker restarts it with its
+    # mounts. 0 turns the restart off.
+    mount_restart_seconds: float = 45.0
+    # Startup report of the active models, read by `python -m app.cli selfcheck` (make up/e2e).
+    registry_status_file: str = "/tmp/risqit-registry.json"
     worker_poll_seconds: float = 1.0
     # Lab (increment 6B): processed datasets, user-trained models and results (named volume).
     lab_dir: str = "/lab"

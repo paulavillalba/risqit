@@ -19,7 +19,7 @@ from typing import Any
 import numpy as np
 
 from app.registry.inference import QuantumKernelCache, predict
-from app.registry.loader import ArtifactIntegrityError, load_model_obj
+from app.registry.loader import ArtifactIntegrityError, ArtifactMissingError, load_model_obj
 from app.worker.queue import Job
 
 # forkserver: the child is forked from a clean, single-threaded server process that has
@@ -39,7 +39,7 @@ CACHE_SIZE = 4  # active binary + multiclass QSVC, plus room for a model switch
 
 @dataclass(frozen=True)
 class Outcome:
-    kind: str  # "ok" | "error" | "integrity" | "timeout"
+    kind: str  # "ok" | "error" | "integrity" | "missing" | "timeout"
     predicted: str | None = None
     score: float | None = None
     time_ms: float | None = None
@@ -94,6 +94,8 @@ def serve(conn, artifacts_dir: str) -> None:
             out = predict(obj, x, kernel_cache=kernel)
             elapsed = (time.perf_counter() - t0) * 1000
             conn.send(("ok", out.predicted[0], float(out.score[0]), elapsed, hit))
+        except ArtifactMissingError as exc:  # absent or empty mount: not tampering
+            conn.send(("missing", str(exc)))
         except ArtifactIntegrityError as exc:
             conn.send(("integrity", str(exc)))
         except Exception as exc:

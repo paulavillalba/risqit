@@ -9,17 +9,20 @@ worker only ever writes the claimed QSVC row, so its failures cannot affect clas
 
 import logging
 import signal
+import sys
 import threading
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import get_settings
 from app.db.enums import EventType, ModelType, WorkerType
 from app.db.models import Model
 from app.db.session import get_engine
+from app.registry import mounts
 from app.services import audit, datasets
 from app.services import queues as lab_queues
 from app.worker import queue, runner
@@ -160,15 +163,32 @@ def run(
     return iterations
 
 
-def main() -> None:
+def mounts_ready(factory: sessionmaker[Session], artifacts_dir: str) -> list[str]:
+    """Empty ./artifacts mount while the database has registered models (see registry.mounts)."""
+    with factory() as db:
+        registered = db.execute(select(func.count()).select_from(Model)).scalar_one() > 0
+    return mounts.problems(Path(artifacts_dir), models_registered=registered)
+
+
+def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     stop = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
+    settings = get_settings()
+    factory = sessionmaker(bind=get_engine(), expire_on_commit=False)
+    if found := mounts_ready(factory, settings.artifacts_dir):
+        for problem in found:
+            log.error("%s %s", problem, mounts.RESTART_HINT)
+        # Wait a little (no tight restart loop), then exit: Docker restarts the container and
+        # mounts ./artifacts again.
+        stop.wait(settings.mount_restart_seconds)
+        return 3
     log.info("Trabajador cuántico iniciado.")
-    run(stop, get_settings().worker_poll_seconds)
+    run(stop, settings.worker_poll_seconds, factory=factory)
     log.info("Trabajador cuántico detenido.")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

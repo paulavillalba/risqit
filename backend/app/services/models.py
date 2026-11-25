@@ -5,6 +5,7 @@ Order of a switch: (1) load and verify the new artifact in memory, without publi
 the in-memory store is swapped. If (1) or (2) fails, neither the database nor the memory changes.
 """
 
+import logging
 from pathlib import Path
 
 from fastapi import Request
@@ -15,9 +16,11 @@ from app.config import get_settings
 from app.db.enums import EventType, ModelType, Task
 from app.db.models import Model
 from app.registry import loader
-from app.registry.loader import ArtifactIntegrityError, LoadedModel
+from app.registry.loader import ArtifactIntegrityError, ArtifactMissingError, LoadedModel
 from app.registry.store import CLASSIFYING_TYPES, ActiveModels
 from app.services import audit
+
+log = logging.getLogger("risqit.models")
 
 
 class ModelUnavailableError(RuntimeError):
@@ -64,17 +67,55 @@ def load_verified(db: Session, row: Model, *, actor=None, request=None) -> Loade
 
 
 def load_active(db: Session, store: ActiveModels) -> None:
-    """Load every active classifying model into memory (API startup)."""
+    """Load every active classifying model into memory (API startup). A model that cannot be
+    loaded is marked unavailable with the reason; the others still load."""
     rows = db.execute(select(Model).where(Model.active)).scalars().all()
     for row in rows:
         if row.model_type not in CLASSIFYING_TYPES:
             continue
         try:
             store.swap(load_verified(db, row))
+        except ArtifactMissingError as exc:
+            store.mark_unavailable(
+                row.model_type, row.task, f"Falta el artefacto: {exc}. ¿Está montado ./artifacts?"
+            )
         except ArtifactIntegrityError as exc:
-            store.mark_unavailable(row.model_type, row.task, str(exc))
-        except OSError as exc:
-            store.mark_unavailable(row.model_type, row.task, f"no se pudo leer: {exc}")
+            store.mark_unavailable(
+                row.model_type, row.task, f"El artefacto no pasó la verificación: {exc}."
+            )
+        except Exception as exc:  # a corrupt joblib, a missing dependency...
+            log.exception("No se pudo cargar %s.", row.version)
+            store.mark_unavailable(
+                row.model_type, row.task, f"No se pudo cargar {row.version}: {exc}"
+            )
+
+
+def mark_active_unavailable(db: Session, store: ActiveModels, reason: str) -> None:
+    """Every active classifying model is unavailable for the same reason (an empty mount)."""
+    for row in db.execute(select(Model).where(Model.active)).scalars():
+        if row.model_type in CLASSIFYING_TYPES:
+            store.mark_unavailable(row.model_type, row.task, reason)
+
+
+def log_startup_report(store: ActiveModels) -> None:
+    """One line per algorithm and task: loaded (INFO) or why not (ERROR)."""
+    for task in Task:
+        for model_type in CLASSIFYING_TYPES:
+            loaded = store.get(model_type, task)
+            if loaded is not None:
+                log.info(
+                    "Modelo activo cargado: %s %s (%s).",
+                    model_type.value,
+                    task.value,
+                    loaded.version,
+                )
+            else:
+                reason = store.unavailable.get(
+                    (model_type, task), "no hay modelo activo en la base."
+                )
+                log.error(
+                    "Modelo activo NO cargado: %s %s. %s", model_type.value, task.value, reason
+                )
 
 
 def set_active(

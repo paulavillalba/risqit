@@ -4,6 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# The running app must have loaded its 6 active models (fails with each model's reason).
+docker compose exec -T api python -m app.cli selfcheck
+
 SMOKE_DIR=$(mktemp -d); export SMOKE_DIR; chmod 755 "$SMOKE_DIR"
 # A real binary test flow (first DoS flow) and the same flow as a pasted CSV row with header.
 eval "$(uv run --project experiment python - <<'PY'

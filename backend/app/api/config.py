@@ -8,7 +8,7 @@ from app.api.deps import DB, require_permission
 from app.api.errors import errors
 from app.db.enums import EventType, ModelType, Permission, SettingKey, Task
 from app.db.models import Model, Setting
-from app.registry.loader import ArtifactIntegrityError
+from app.registry.loader import ArtifactIntegrityError, ArtifactMissingError
 from app.registry.store import CLASSIFYING_TYPES, ActiveModels, get_store
 from app.services import audit, mail, recovery
 from app.services import models as model_service
@@ -126,6 +126,11 @@ def put_active(
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    except ArtifactMissingError as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            f"Falta el artefacto ({exc}); no se cambió el modelo activo.",
+        ) from exc
     except ArtifactIntegrityError as exc:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,

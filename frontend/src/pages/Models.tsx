@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api, call, type Schemas } from "../api/client";
 import { ModelParams } from "../components/ModelParams";
 import { ConfirmDialog, RowMenu, SidePanel } from "../components/overlays";
-import { Badge, ErrorBox, FilterSelect, Notice, PageHeader, QueryState } from "../components/ui";
+import { Badge, ErrorBox, FilterSelect, Notice, PageHeader, QueryState, UnloadedModelsNotice } from "../components/ui";
 import { dateTime, int, pct, TASK_LABEL } from "../lib/format";
 
 type ModelOut = Schemas["ModelOut"];
@@ -56,6 +56,9 @@ export function ModelsPage() {
       </PageHeader>
       {flash && <Notice kind="ok">{flash}</Notice>}
       <ErrorBox error={scan.error} />
+      {active.data && (
+        <UnloadedModelsNotice models={active.data.map((a) => ({ ...a, reason: a.unavailable_reason }))} />
+      )}
       <section className="card flush">
         <header className="card-header">
           <div className="card-titles">
@@ -91,9 +94,12 @@ export function ModelsPage() {
                           Cargado
                         </Badge>
                       ) : (
-                        <Badge value="no cargado" kind="bad">
-                          No cargado{a.unavailable_reason ? `: ${a.unavailable_reason}` : ""}
-                        </Badge>
+                        <>
+                          <Badge value="no cargado" kind="bad">
+                            No cargado
+                          </Badge>
+                          {a.unavailable_reason && <div className="small muted cell-reason">{a.unavailable_reason}</div>}
+                        </>
                       )}
                     </td>
                     <td className="row-actions">

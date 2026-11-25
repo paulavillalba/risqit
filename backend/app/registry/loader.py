@@ -37,9 +37,20 @@ class LoadedModel:
     test_content_sha256: str | None = None
 
 
+class ArtifactMissingError(FileNotFoundError):
+    """The file is not on disk at all (an absent or empty mount, a deleted directory). Unlike a
+    hash mismatch this is not tampering: it is reported and logged, never audited as a rejection."""
+
+    def __init__(self, version: str, file: str, path: Path):
+        super().__init__(f"{version}/{file}: el archivo no existe ({path})")
+        self.version, self.file, self.path = version, file, path
+
+
 def verified_path(root: Path, rel: str, file: str, version: str, expected: str) -> Path:
     path = root / rel / file
-    actual = file_sha256(path) if path.is_file() else None
+    if not path.is_file():
+        raise ArtifactMissingError(version, file, path)
+    actual = file_sha256(path)
     if actual != expected:
         raise ArtifactIntegrityError(version, file, expected, actual)
     return path

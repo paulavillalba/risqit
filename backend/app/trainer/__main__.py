@@ -9,6 +9,7 @@ training's models). Each job runs in a child process with a time limit
 
 import logging
 import signal
+import sys
 import threading
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -22,6 +23,7 @@ from app.db.enums import EventType, JobState, ModelType, SettingKey, WorkerType
 from app.db.models import DatasetClassification, Setting, TrainedModel, Training
 from app.db.session import get_engine
 from app.lab import storage
+from app.registry import mounts
 from app.services import audit, queues
 from app.trainer import jobs
 
@@ -189,15 +191,27 @@ def run(
     return iterations
 
 
-def main() -> None:
+def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     stop = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
+    settings = get_settings()
+    if not Path(settings.experiment_config).is_file():
+        # Empty ./config mount (Docker Desktop + WSL, see app.registry.mounts): exit after a
+        # while so Docker restarts the container with its mounts.
+        log.error(
+            "No se encuentra %s: el montaje de ./config no está disponible. %s",
+            settings.experiment_config,
+            mounts.RESTART_HINT,
+        )
+        stop.wait(settings.mount_restart_seconds)
+        return 3
     log.info("Servicio de entrenamiento iniciado.")
-    run(stop, get_settings().worker_poll_seconds)
+    run(stop, settings.worker_poll_seconds)
     log.info("Servicio de entrenamiento detenido.")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

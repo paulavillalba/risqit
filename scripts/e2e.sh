@@ -12,6 +12,8 @@ trap '"${DC[@]}" --profile e2e down -v --remove-orphans >/dev/null 2>&1 || true'
 
 make -s testset  # the common test set (read-only mount of the api)
 "${DC[@]}" up -d --build --wait db api worker trainer mailpit web
+# The suite classifies through this stack: it must have loaded the 6 active models.
+"${DC[@]}" exec -T api python -m app.cli selfcheck
 printf '%s\n' "$E2E_ADMIN_PASSWORD" | "${DC[@]}" exec -T api \
   python -m app.cli create-admin --username "$E2E_ADMIN_USER" --password-stdin
 mkdir -p frontend/e2e/report frontend/e2e/test-results

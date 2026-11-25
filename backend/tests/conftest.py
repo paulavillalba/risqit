@@ -178,6 +178,7 @@ def point_registry(monkeypatch, artifacts: Path, results: Path) -> None:
     monkeypatch.setenv("RESULTS_DIR", str(results))
     # The synthetic common test set is built next to artifacts/ (tests/artifacts.py).
     monkeypatch.setenv("TESTSET_DIR", str(artifacts.parent / "testset"))
+    monkeypatch.setenv("REGISTRY_STATUS_FILE", str(artifacts.parent / "registry-status.json"))
     get_settings.cache_clear()
     TESTSET.clear()
 
