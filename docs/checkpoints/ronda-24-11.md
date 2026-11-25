@@ -139,5 +139,39 @@ la carrera de redirecciones que se arregló en esta ronda. `make preview` regene
    guardar» y no bloquea el botón. Lo mismo si la lista de comunes no se pudo descargar.
 4. **Medidor:** Débil si falla un requisito; Fuerte desde 16 caracteres con al menos 8 distintos;
    Aceptable en el resto. Es orientativo y no bloquea nada.
-5. Un administrador todavía puede **borrar** el correo de un usuario existente desde Editar (la
-   regla nueva es para el alta); avisame si querés impedirlo.
+5. ~~Un administrador todavía puede **borrar** el correo de un usuario existente desde Editar.~~
+   **Resuelta el 25/11** (contrato 2.5.1, sección siguiente): se puede cambiar, pero no borrar.
+
+## Contrato 2.5.1: el correo se cambia pero no se borra (25/11)
+
+Decisión del 25/11 sobre el punto 5: un administrador puede **cambiar** el correo de un usuario
+existente, pero **no borrarlo** (lo necesita la recuperación de contraseña).
+
+- `PATCH /api/users/{id}` con `email` nulo o vacío responde **422** («El correo no se puede borrar…»)
+  si el usuario ya tiene uno; la solicitud se rechaza entera y no queda evento de cambio.
+- Los usuarios que nunca tuvieron correo siguen funcionando con «Sin correo»: se pueden editar
+  (el panel no manda el correo si no cambió) hasta que alguien les cargue uno; desde ahí tampoco se
+  puede borrar.
+- En Editar, el campo es «Correo (obligatorio)» y «Guardar cambios» queda deshabilitado si se vacía,
+  salvo para los usuarios sin correo, que ven el aviso de que no pueden recuperar la contraseña.
+- Contrato: solo cambia la descripción de `UserUpdate.email` (2.5.0 → 2.5.1); sin migración, 78
+  operaciones. `db-schema.md` §20; `TRAZABILIDAD.md` 3d.
+- Pruebas nuevas: `srv/test_recovery_mail.py::test_administrator_changes_the_email_but_cannot_clear_it`
+  y `ui/round.test.tsx` («el correo se puede cambiar pero no borrar…»). La prueba que comprobaba el
+  borrado ahora comprueba solo el cambio.
+- Sin cambios: el propio usuario todavía puede borrar su correo desde Mi cuenta
+  (`PATCH /api/auth/me`); la decisión cubre al administrador. Queda planteado como pregunta.
+
+## Suite completa (25/11, después de 2.5.0 y 2.5.1)
+
+| Suite | Resultado |
+|---|---:|
+| Experimental (`make test-exp`) | 150 ✓ |
+| Servicio en Docker (`make test-backend`) | 258 ✓ (eran 250) |
+| Vitest (`make test-frontend`) | 53 ✓ (eran 48) |
+| Playwright × Chromium, Firefox y Edge (`make e2e`) | 121 ✓ (6 omitidas: las capturas, solo con `make preview`); ninguna inestable |
+| `make smoke-real` | OK |
+| `make lint` | limpio (la primera corrida marcó una línea larga y el formato de la prueba nueva; corregidos) |
+
+`make test-backend` se volvió a correr después de la corrección del lint (solo formato) con el mismo
+resultado.

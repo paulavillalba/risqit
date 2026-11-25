@@ -946,3 +946,9 @@ usuario desde la API (los usuarios existentes sin correo siguen funcionando; Usu
 
 Resultado: 20 tablas (sin cambios), 78 operaciones (sin cambios; cambian `Me`, `UserOut`,
 `UserCreate` y `ErrorOut`).
+
+**2.5.1 (25/11):** un administrador puede **cambiar** el correo de un usuario existente, pero **no
+borrarlo** (`PATCH /api/users/{id}` con `email` nulo o vacío responde 422 si el usuario ya tiene
+uno). Los usuarios que nunca tuvieron correo siguen funcionando con «Sin correo» hasta que alguien
+les cargue uno; desde ese momento tampoco se puede borrar. Solo cambia la descripción del campo
+`UserUpdate.email`; sin migración.
