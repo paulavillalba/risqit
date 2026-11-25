@@ -206,6 +206,15 @@ administrador (migración `0006`, `db-schema.md` §20), correo obligatorio al cr
 de requisitos en vivo con medidor y «Mostrar contraseña» en los cinco lugares donde se elige una
 contraseña, y ajustes de la matriz de confusión. Detalle: `docs/checkpoints/ronda-24-11.md`.
 
+## Ronda de pruebas del 25/11 (contratos 2.5.1 y 2.6.0) ☑
+
+Correo que se cambia pero no se borra (2.5.1). Bloqueante: tras un reinicio de Docker Desktop + WSL
+los montajes quedaron vacíos y ningún modelo activo cargaba; ahora se detecta, se informa y el
+contenedor se reinicia solo, con autocomprobación en `make up`, `make e2e` y `make smoke-real`.
+Migración `0007` (desbloqueo auditado y cambio obligatorio para los usuarios viejos que nunca
+ingresaron), aviso de bloqueo en el inicio de sesión, menús en un popover, prueba de punta a punta
+del Analista y archivos de ejemplo. Detalle: `docs/checkpoints/ronda-25-11.md`.
+
 ---
 
 ## Calendario orientativo (entrega 30/11)

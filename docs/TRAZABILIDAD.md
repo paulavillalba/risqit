@@ -116,6 +116,19 @@ el total de cada suite.
 | 2.5.1: el administrador cambia el correo pero no lo borra (422); quien no tiene sigue editable con «Sin correo» | `srv/test_recovery_mail.py::test_administrator_changes_the_email_but_cannot_clear_it`; `ui/round.test.tsx` («el correo se puede cambiar pero no borrar…») |
 | Matriz de confusión: un decimal y cada fila suma 100,0 % (mayor resto); colores visibles en los dos temas | `ui/round.test.tsx` («porcentajes por fila…», «matriz de confusión binaria…»); `ui/contrast.test.ts` (4 pruebas); `e2e/round.spec.ts` (axe-core en el Panel) |
 
+## 3e. Ronda de pruebas del 25/11 (contrato 2.6.0)
+
+| Requisito | Pruebas |
+|---|---|
+| Los modelos activos siempre cargan al iniciar; si no, el motivo en Modelos, Estado del sistema y los registros; un montaje vacío no se audita como manipulación; autocomprobación | `srv/test_startup_selfcheck.py` (7 pruebas); `srv/test_worker.py::test_active_qsvc_models_are_warmed`; `ui/startup.test.tsx` (3 pruebas); `make check` en `make up`, `make e2e` y `make smoke-real` |
+| Usuarios creados antes de `0006` que nunca ingresaron: cambio obligatorio | `srv/test_migration.py::test_0007_flags_admin_created_users_that_never_logged_in`; verificación con un inicio de sesión real (checkpoint `ronda-25-11.md`) |
+| Aviso de bloqueo tras un intento fallido; editar oculta el error | `ui/round2511.test.tsx` («inicio de sesión: el aviso de bloqueo…») |
+| «Desbloquear» en Usuarios, auditado | `srv/test_round_25_11.py` (3 pruebas); `ui/round2511.test.tsx` («usuarios: Desbloquear…»); `srv/test_authorization.py` (mapa de permisos) |
+| Menús ⋯ y Exportar como popover en un portal, hacia arriba si no hay lugar, teclado | `ui/round2511.test.tsx` (2 pruebas) |
+| Tasa de la simulación: rótulo, campo y API con el máximo configurable (20 por defecto) | `srv/test_round_25_11.py::test_simulation_rate_follows_the_configured_maximum` |
+| El Analista sembrado: clasifica (flujo, fila y lote), simula, sube conjuntos, entrena y compara | `e2e/analista.spec.ts` × 3 navegadores |
+| Archivos de ejemplo y plantilla del lote | `ui/round2511.test.tsx` (2 pruebas: plantilla, ejemplo, copias idénticas); `e2e/analista.spec.ts` (lote y fila manual) |
+
 ## 4. Verificación de RNF-05 (clon limpio)
 
 `scripts/clean_clone_check.sh`, corrido el 23/11/2026 con los puertos 80 y 443 liberados:

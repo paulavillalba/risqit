@@ -952,3 +952,24 @@ borrarlo** (`PATCH /api/users/{id}` con `email` nulo o vacío responde 422 si el
 uno). Los usuarios que nunca tuvieron correo siguen funcionando con «Sin correo» hasta que alguien
 les cargue uno; desde ese momento tampoco se puede borrar. Solo cambia la descripción del campo
 `UserUpdate.email`; sin migración.
+
+## 21. Cambios del contrato 2.6.0 (25/11): desbloqueo y cambio pendiente de los usuarios viejos
+
+Migración `0007`. Sin tablas ni columnas nuevas (20 tablas); 79 operaciones (una nueva).
+
+1. **`enumTipoEvento`** suma `desbloqueo_usuario` (en bloque autocommit). Lo registra
+   `POST /api/users/{id}/unlock` (permiso `gestionar_usuarios`): borra `fechaFinBloqueoUsuario` y
+   pone `intentosFallidosUsuario` en 0; 409 si la cuenta no está bloqueada. El detalle guarda el
+   usuario, hasta cuándo estaba bloqueado y los intentos. El `downgrade` reconstruye el tipo y se
+   niega si el registro ya lo usa.
+2. **Datos:** `debeCambiarContrasenaUsuario = true` para los usuarios que un administrador creó
+   desde Usuarios (un `alta_usuario` con actor; el primer administrador, creado con
+   `make create-admin`, no tiene actor y lleva `"origen": "cli"`) y que **nunca iniciaron sesión**
+   (sin sesiones ni `inicio_sesion`). La `0006` los había dejado en `false`, así que seguían con la
+   contraseña del administrador. Cada usuario marcado deja un `modificacion_usuario` con
+   `"origen": "migracion 0007"`. El `downgrade` no quita las marcas: no se distinguen de las que la
+   aplicación puso después.
+3. **Contrato:** `SimulationStart.rate` documenta que el máximo es la configuración
+   `simulacion_tasa_maxima` (20 por defecto, de 1 a 50), que la API ya aplicaba y que la pantalla
+   muestra.
+

@@ -16,7 +16,7 @@ vector de estado, sin ruido), con un **SVM clásico (control)** que separa "mét
 laboratorio entrena modelos de usuario aislados en el volumen `lab`.
 
 Documentación: plan y decisiones en `docs/PLAN.md`; esquema de la base en `docs/db-schema.md`;
-contrato de la API en `docs/openapi.json` (2.5.1); versiones en `docs/VERSIONES.md`; trazabilidad
+contrato de la API en `docs/openapi.json` (2.6.0); versiones en `docs/VERSIONES.md`; trazabilidad
 de requisitos en `docs/TRAZABILIDAD.md`; puntos de control de cada incremento en `docs/checkpoints/`.
 
 ---
@@ -61,6 +61,20 @@ modifican datos desde otro origen.
 El navegador va a avisar que el certificado es autofirmado: es esperable en una instalación local.
 
 Otros comandos: `make down` (detiene, conserva la base), `make logs`, `make help` (lista completa).
+
+### Autocomprobación de los modelos activos
+
+`make up` termina con `make check`: la API informa al iniciar qué modelos activos cargó y
+`python -m app.cli selfcheck` falla, con el motivo de cada uno, si falta alguno de los seis (RF,
+XGBoost y QSVC, binaria y multiclase). El motivo también se ve en **Administración → Modelos** y
+**Estado del sistema**, y en `docker compose logs api`. `make e2e` y `make smoke-real` corren la
+misma comprobación antes de clasificar.
+
+Con Docker Desktop + WSL 2, si Docker reinicia los contenedores antes de que WSL esté listo (por
+ejemplo, después de reiniciar la PC), los montajes de `./artifacts`, `./results` y `./config` pueden
+quedar vacíos. La API, el trabajador y el servicio de entrenamiento lo detectan, lo informan y se
+reinician solos para volver a montarlos. Si después de un minuto `make check` sigue fallando,
+`make down && make up` lo resuelve.
 
 ### Perfiles
 
@@ -196,6 +210,22 @@ una base aparte. Los datos de prueba son sintéticos y están rotulados como tal
 `scripts/clean_clone_check.sh` verifica RNF-05: clona el repositorio, completa un `.env` con
 secretos aleatorios y levanta todo con `docker compose up --build` bajo otro nombre de proyecto
 (necesita los puertos 80 y 443 libres).
+
+### Archivos de ejemplo (`docs/ejemplos/`)
+
+Para probar la clasificación a mano. Los dos primeros también se descargan desde **Clasificar →
+Lote CSV** («Descargar ejemplo»; «Descargar plantilla» arma el encabezado con los 68 atributos en el
+orden del esquema, tomado de los modelos activos).
+
+| Archivo | Contenido | Dónde usarlo |
+|---|---|---|
+| `lote_binario_valido.csv` | 20 flujos **reales** del conjunto de prueba común (10 benignos y 10 ataques de las 6 familias, mezclados), con los 68 atributos en el orden del esquema y sin la columna de etiqueta | Clasificar → Lote CSV: 20 filas válidas |
+| `lote_con_errores.csv` | 10 flujos reales del conjunto de prueba con errores puestos a propósito: un valor no numérico en las filas 3 y 8, un valor vacío en la 5 y una columna de menos en la 9 (las filas cuentan desde el encabezado, que es la 1) | Clasificar → Lote CSV: informe de filas rechazadas (6 válidas, 4 inválidas) |
+| `fila_manual.csv` | Un flujo real de ataque (DDoS) con su encabezado | Clasificar → Registro manual → Fila CSV: pegar el contenido entero |
+
+Son flujos públicos de CIC-IDS2017 (los mismos que ya están en el conjunto de prueba común), no
+datos personales. Las copias que sirve la interfaz están en `frontend/public/ejemplos/`; una prueba
+verifica que sean idénticas.
 
 ## 7. Laboratorio: conjuntos de datos de usuario
 
