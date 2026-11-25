@@ -16,7 +16,7 @@ vector de estado, sin ruido), con un **SVM clásico (control)** que separa "mét
 laboratorio entrena modelos de usuario aislados en el volumen `lab`.
 
 Documentación: plan y decisiones en `docs/PLAN.md`; esquema de la base en `docs/db-schema.md`;
-contrato de la API en `docs/openapi.json` (2.6.0); versiones en `docs/VERSIONES.md`; trazabilidad
+contrato de la API en `docs/openapi.json` (2.6.1); versiones en `docs/VERSIONES.md`; trazabilidad
 de requisitos en `docs/TRAZABILIDAD.md`; puntos de control de cada incremento en `docs/checkpoints/`.
 
 ---
@@ -223,9 +223,21 @@ orden del esquema, tomado de los modelos activos).
 | `lote_con_errores.csv` | 10 flujos reales del conjunto de prueba con errores puestos a propósito: un valor no numérico en las filas 3 y 8, un valor vacío en la 5 y una columna de menos en la 9 (las filas cuentan desde el encabezado, que es la 1) | Clasificar → Lote CSV: informe de filas rechazadas (6 válidas, 4 inválidas) |
 | `fila_manual.csv` | Un flujo real de ataque (DDoS) con su encabezado | Clasificar → Registro manual → Fila CSV: pegar el contenido entero |
 
-Son flujos públicos de CIC-IDS2017 (los mismos que ya están en el conjunto de prueba común), no
+Son 31 flujos públicos de CIC-IDS2017 (los mismos que ya están en el conjunto de prueba común), no
 datos personales. Las copias que sirve la interfaz están en `frontend/public/ejemplos/`; una prueba
 verifica que sean idénticas.
+
+**Fuente y condiciones de uso.** CIC-IDS2017, Canadian Institute for Cybersecurity (University of
+New Brunswick), <https://www.unb.ca/cic/datasets/ids-2017.html>. La página del conjunto no publica
+una licencia formal: indica que los CSV (MachineLearningCSV) están disponibles públicamente para
+investigadores y pide que quien use el conjunto cite el artículo que lo describe:
+
+> Sharafaldin, I., Lashkari, A. H. y Ghorbani, A. A. (2018). *Toward Generating a New Intrusion
+> Detection Dataset and Intrusion Traffic Characterization*. 4th International Conference on
+> Information Systems Security and Privacy (ICISSP), Portugal, enero de 2018.
+
+Los ejemplos se usan con ese fin (investigación, en este trabajo final) y con esa cita. Los 8 CSV
+completos no se versionan: hay que descargarlos de la página del conjunto (sección 1).
 
 ## 7. Laboratorio: conjuntos de datos de usuario
 

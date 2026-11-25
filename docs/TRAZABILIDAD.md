@@ -127,6 +127,7 @@ el total de cada suite.
 | Menús ⋯ y Exportar como popover en un portal, hacia arriba si no hay lugar, teclado | `ui/round2511.test.tsx` (2 pruebas) |
 | Tasa de la simulación: rótulo, campo y API con el máximo configurable (20 por defecto) | `srv/test_round_25_11.py::test_simulation_rate_follows_the_configured_maximum` |
 | El Analista sembrado: clasifica (flujo, fila y lote), simula, sube conjuntos, entrena y compara | `e2e/analista.spec.ts` × 3 navegadores |
+| 2.6.1: el usuario cambia su correo en Mi cuenta pero no lo borra (422) | `srv/test_recovery_mail.py::test_own_email_can_be_changed_but_not_cleared_in_my_account`; `ui/round2511.test.tsx` («mi cuenta: el correo propio…») |
 | Archivos de ejemplo y plantilla del lote | `ui/round2511.test.tsx` (2 pruebas: plantilla, ejemplo, copias idénticas); `e2e/analista.spec.ts` (lote y fila manual) |
 
 ## 4. Verificación de RNF-05 (clon limpio)

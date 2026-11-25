@@ -1,4 +1,4 @@
-# Ronda de pruebas del 25/11 (contrato 2.6.0)
+# Ronda de pruebas del 25/11 (contrato 2.6.0, aprobado; 2.6.1)
 
 Ocho puntos de la ronda de pruebas, resueltos en el orden pedido. Contrato **2.6.0** (79
 operaciones), migración **`0007`**.
@@ -131,3 +131,18 @@ de desbloqueo. Se agregó al mapa y la corrida siguiente pasó entera.
    se configura con `MOUNT_RESTART_SECONDS` (0 lo apaga).
 4. **Ejemplos con datos reales:** son 31 flujos públicos de CIC-IDS2017 versionados en
    `docs/ejemplos/`, una excepción explícita, a pedido, a la regla de no subir datos.
+
+## Después de la ronda (25/11)
+
+- **Aprobados:** contrato 2.6.0, migración `0007` y los ejemplos con flujos de CIC-IDS2017. El
+  README (sección 6) suma la cita del conjunto (Sharafaldin, Lashkari y Ghorbani, 2018, ICISSP;
+  Canadian Institute for Cybersecurity) y sus condiciones de uso: la página no publica una licencia
+  formal; dice que los CSV están disponibles para investigadores y pide citar el artículo.
+- **Contrato 2.6.1:** en Mi cuenta el correo propio se puede cambiar, pero no borrar (422: «No podés
+  borrar tu correo: lo necesita la recuperación de contraseña. Podés cambiarlo por otro.»). Quien
+  nunca tuvo correo sigue editando el resto. Solo cambia la descripción de `MeUpdate.email`.
+- La verificación a mano en https://localhost la hace la autora.
+- Suite después de 2.6.1: experimental 150 ✓, servicio 271 ✓, Vitest 63 ✓, Playwright 124 ✓ en los
+  tres navegadores (6 omitidas: las capturas; ninguna inestable), lint limpio. `make smoke-real` no
+  se volvió a correr: el cambio no toca la clasificación.
+

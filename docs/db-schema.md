@@ -973,3 +973,7 @@ Migración `0007`. Sin tablas ni columnas nuevas (20 tablas); 79 operaciones (un
    `simulacion_tasa_maxima` (20 por defecto, de 1 a 50), que la API ya aplicaba y que la pantalla
    muestra.
 
+**2.6.1 (25/11):** la regla del correo vale también para el propio usuario: en Mi cuenta
+(`PATCH /api/auth/me`) se puede cambiar, pero no borrar (422 si ya tiene uno). Solo cambia la
+descripción de `MeUpdate.email`; sin migración.
+
