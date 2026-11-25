@@ -56,6 +56,7 @@ def test_permission_routes_map_to_the_approved_codes():
         ("POST", "/api/users"): {"gestionar_usuarios"},
         ("PATCH", "/api/users/{user_id}"): {"gestionar_usuarios"},
         ("POST", "/api/users/{user_id}/recovery"): {"gestionar_usuarios"},
+        ("POST", "/api/users/{user_id}/unlock"): {"gestionar_usuarios"},
         ("GET", "/api/permissions"): {"gestionar_perfiles"},
         ("GET", "/api/profiles"): {"gestionar_perfiles", "gestionar_usuarios"},
         ("POST", "/api/profiles"): {"gestionar_perfiles"},

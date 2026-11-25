@@ -98,7 +98,14 @@ export function SimulationPage() {
               <option value="multiclase">Multiclase</option>
             </select>
           </Field>
-          <Field label={`Tasa (flujos por segundo, 1 a ${max})`}>
+          <Field
+            label={`Tasa (flujos por segundo, 1 a ${max})`}
+            hint={
+              rate > max || rate < 1
+                ? `Elegí un valor entre 1 y ${max}.`
+                : "El máximo lo define un administrador en Configuración (simulación en vivo, de 1 a 50)."
+            }
+          >
             <input
               type="number"
               min={1}

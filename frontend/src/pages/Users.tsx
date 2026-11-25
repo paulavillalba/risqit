@@ -14,7 +14,8 @@ type Action =
   | { kind: "edit"; user: User }
   | { kind: "password"; user: User }
   | { kind: "recovery"; user: User }
-  | { kind: "toggle"; user: User };
+  | { kind: "toggle"; user: User }
+  | { kind: "unlock"; user: User };
 
 function locked(u: User) {
   return !!u.locked_until && new Date(u.locked_until) > new Date();
@@ -107,6 +108,8 @@ export function UsersPage() {
                             disabled: !u.email || !u.active,
                             hint: !u.email ? "El usuario no tiene correo" : !u.active ? "El usuario está desactivado" : undefined,
                           },
+                          // Only for locked accounts (5 failed attempts): clears the lock and the counter.
+                          ...(locked(u) ? [{ label: "Desbloquear", onSelect: () => setAction({ kind: "unlock", user: u }) }] : []),
                           {
                             label: u.active ? "Desactivar" : "Activar",
                             danger: u.active,
@@ -135,6 +138,7 @@ export function UsersPage() {
       {action?.kind === "password" && <PasswordForm user={action.user} onClose={() => setAction(null)} onDone={done} />}
       {action?.kind === "recovery" && <SendRecovery user={action.user} onClose={() => setAction(null)} onDone={done} />}
       {action?.kind === "toggle" && <ToggleActive user={action.user} onClose={() => setAction(null)} onDone={done} />}
+      {action?.kind === "unlock" && <Unlock user={action.user} onClose={() => setAction(null)} onDone={done} />}
     </>
   );
 }
@@ -356,6 +360,33 @@ function ToggleActive({ user, onClose, onDone }: { user: User; onClose: () => vo
           : "Va a poder volver a iniciar sesión con su contraseña."}
       </p>
       <ErrorBox error={toggle.error} />
+    </ConfirmDialog>
+  );
+}
+
+function Unlock({ user, onClose, onDone }: { user: User; onClose: () => void; onDone: (m: string) => void }) {
+  const qc = useQueryClient();
+  const unlock = useMutation({
+    mutationFn: () => call(api.POST("/api/users/{user_id}/unlock", { params: { path: { user_id: user.id } } })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["users"] });
+      onDone(`${user.username} quedó desbloqueado.`);
+    },
+  });
+  return (
+    <ConfirmDialog
+      open
+      title={`¿Desbloquear a ${user.username}?`}
+      confirmLabel="Desbloquear"
+      busy={unlock.isPending}
+      onConfirm={() => unlock.mutate()}
+      onClose={onClose}
+    >
+      <p>
+        Se quita el bloqueo por intentos fallidos y el contador vuelve a cero: puede volver a iniciar sesión con su
+        contraseña. Queda en el registro de eventos.
+      </p>
+      <ErrorBox error={unlock.error} />
     </ConfirmDialog>
   );
 }

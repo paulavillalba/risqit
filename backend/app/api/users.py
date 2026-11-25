@@ -283,6 +283,34 @@ def update_user(
     return _out(user, _last_logins(db).get(user.id))
 
 
+@router.post("/{user_id}/unlock", response_model=UserOut, responses=errors(404, 409))
+def unlock_user(user_id: int, request: Request, ctx: CanManageUsers, db: DB) -> UserOut:
+    """Desbloquea una cuenta bloqueada por intentos fallidos: borra el bloqueo y el contador de
+    intentos. Queda auditado (`desbloqueo_usuario`). 409 si la cuenta no está bloqueada."""
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "El usuario no existe.")
+    if user.locked_until is None or user.locked_until <= auth.now():
+        raise HTTPException(status.HTTP_409_CONFLICT, "La cuenta no está bloqueada.")
+    audit.record(
+        db,
+        EventType.USER_UNLOCKED,
+        user_id=ctx.user.id,
+        request=request,
+        detail={
+            "idUsuario": user.id,
+            "nombreUsuario": user.username,
+            "bloqueadoHasta": user.locked_until.isoformat(),
+            "intentosFallidos": user.failed_attempts,
+        },
+    )
+    user.locked_until = None
+    user.failed_attempts = 0
+    db.commit()
+    db.refresh(user)
+    return _out(user, _last_logins(db).get(user.id))
+
+
 @router.post(
     "/{user_id}/recovery",
     response_model=RecoverySent,

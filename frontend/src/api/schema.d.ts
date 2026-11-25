@@ -198,6 +198,27 @@ export interface paths {
         patch: operations["update_user_api_users__user_id__patch"];
         trace?: never;
     };
+    "/api/users/{user_id}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlock User
+         * @description Desbloquea una cuenta bloqueada por intentos fallidos: borra el bloqueo y el contador de
+         *     intentos. Queda auditado (`desbloqueo_usuario`). 409 si la cuenta no está bloqueada.
+         */
+        post: operations["unlock_user_api_users__user_id__unlock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/{user_id}/recovery": {
         parameters: {
             query?: never;
@@ -2067,7 +2088,7 @@ export interface components {
          * EventType
          * @enum {string}
          */
-        EventType: "inicio_sesion" | "inicio_sesion_fallido" | "bloqueo_usuario" | "cierre_sesion" | "cambio_contrasena" | "alta_usuario" | "modificacion_usuario" | "desactivacion_usuario" | "alta_perfil" | "modificacion_perfil" | "desactivacion_perfil" | "cambio_permisos_perfil" | "registro_modelo" | "rechazo_artefacto" | "cambio_modelo_activo" | "cambio_configuracion" | "clasificacion_lote" | "acceso_denegado" | "carga_conjunto" | "eliminacion_conjunto" | "alta_entrenamiento" | "fin_entrenamiento" | "alta_clasificacion_conjunto" | "cambio_estado_alerta" | "asignacion_alerta" | "comentario_alerta" | "retroalimentacion" | "inicio_simulacion" | "fin_simulacion" | "exportacion" | "solicitud_recuperacion" | "restablecimiento_contrasena" | "envio_correo" | "fallo_envio_correo" | "cambio_contrasena_obligatorio";
+        EventType: "inicio_sesion" | "inicio_sesion_fallido" | "bloqueo_usuario" | "cierre_sesion" | "cambio_contrasena" | "alta_usuario" | "modificacion_usuario" | "desactivacion_usuario" | "alta_perfil" | "modificacion_perfil" | "desactivacion_perfil" | "cambio_permisos_perfil" | "registro_modelo" | "rechazo_artefacto" | "cambio_modelo_activo" | "cambio_configuracion" | "clasificacion_lote" | "acceso_denegado" | "carga_conjunto" | "eliminacion_conjunto" | "alta_entrenamiento" | "fin_entrenamiento" | "alta_clasificacion_conjunto" | "cambio_estado_alerta" | "asignacion_alerta" | "comentario_alerta" | "retroalimentacion" | "inicio_simulacion" | "fin_simulacion" | "exportacion" | "solicitud_recuperacion" | "restablecimiento_contrasena" | "envio_correo" | "fallo_envio_correo" | "cambio_contrasena_obligatorio" | "desbloqueo_usuario";
         /** FeedPage */
         FeedPage: {
             /** Items */
@@ -2717,7 +2738,7 @@ export interface components {
             task: components["schemas"]["Task"];
             /**
              * Rate
-             * @description Flujos por segundo
+             * @description Flujos por segundo: de 1 al máximo configurado (`simulacion_tasa_maxima`, SimulationStatus.max_rate: 20 por defecto, un administrador lo puede llevar hasta 50). Por encima responde 422.
              */
             rate: number;
         };
@@ -3558,6 +3579,73 @@ export interface operations {
                 "application/json": components["schemas"]["UserUpdate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El recurso no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlock_user_api_users__user_id__unlock_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

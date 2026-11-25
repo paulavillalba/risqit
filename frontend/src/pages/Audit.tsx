@@ -13,7 +13,8 @@ const TYPES: Schemas["EventType"][] = [
   "cambio_modelo_activo", "cambio_configuracion", "clasificacion_lote", "acceso_denegado", "carga_conjunto",
   "eliminacion_conjunto", "alta_entrenamiento", "fin_entrenamiento", "alta_clasificacion_conjunto",
   "cambio_estado_alerta", "asignacion_alerta", "comentario_alerta", "retroalimentacion", "inicio_simulacion",
-  "fin_simulacion", "exportacion",
+  "fin_simulacion", "exportacion", "solicitud_recuperacion", "restablecimiento_contrasena", "envio_correo",
+  "fallo_envio_correo", "cambio_contrasena_obligatorio", "desbloqueo_usuario",
 ];
 
 export function AuditPage() {

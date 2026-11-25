@@ -3,7 +3,7 @@
   "info": {
     "title": "RisQit API",
     "description": "Detección de intrusiones híbrida clásico-cuántica sobre CIC-IDS2017.",
-    "version": "2.5.1"
+    "version": "2.6.0"
   },
   "paths": {
     "/api/health": {
@@ -567,6 +567,89 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual (nombre repetido o último gestor de perfiles).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{user_id}/unlock": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Unlock User",
+        "description": "Desbloquea una cuenta bloqueada por intentos fallidos: borra el bloqueo y el contador de\nintentos. Queda auditado (`desbloqueo_usuario`). 409 si la cuenta no está bloqueada.",
+        "operationId": "unlock_user_api_users__user_id__unlock_post",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "User Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -8030,7 +8113,8 @@
           "restablecimiento_contrasena",
           "envio_correo",
           "fallo_envio_correo",
-          "cambio_contrasena_obligatorio"
+          "cambio_contrasena_obligatorio",
+          "desbloqueo_usuario"
         ],
         "title": "EventType"
       },
@@ -10011,7 +10095,7 @@
             "type": "number",
             "minimum": 1.0,
             "title": "Rate",
-            "description": "Flujos por segundo"
+            "description": "Flujos por segundo: de 1 al máximo configurado (`simulacion_tasa_maxima`, SimulationStatus.max_rate: 20 por defecto, un administrador lo puede llevar hasta 50). Por encima responde 422."
           }
         },
         "type": "object",

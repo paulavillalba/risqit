@@ -304,3 +304,74 @@ def test_0002_downgrade_refuses_when_new_values_are_used(empty_db):
     with pytest.raises(Exception, match="ya usa valores nuevos"):
         command.downgrade(cfg, "0001")
     engine.dispose()
+
+
+def test_0007_flags_admin_created_users_that_never_logged_in(empty_db):
+    """Testing round of 25/11: users an administrator created before 0006 and that never logged
+    in keep the administrator's password, so 0007 asks them to change it. Synthetic users."""
+    cfg = alembic_config(empty_db)
+    command.upgrade(cfg, "0006")
+    engine = create_engine(empty_db)
+
+    def user(conn, name: str) -> int:
+        return conn.execute(
+            text(
+                'INSERT INTO usuario ("idPerfil", "nombreUsuario", "hashContrasenaUsuario") '
+                'VALUES ((SELECT "idPerfil" FROM perfil WHERE "nombrePerfil" = \'Analista\'), '
+                ":n, 'synthetic-hash') RETURNING \"idUsuario\""
+            ),
+            {"n": name},
+        ).scalar_one()
+
+    def event(conn, kind: str, actor: int | None, detail: str) -> None:
+        conn.execute(
+            text(
+                'INSERT INTO "registroEvento" ("idUsuario", "tipoRegistroEvento", '
+                '"detalleRegistroEvento") VALUES (:a, CAST(:k AS "enumTipoEvento"), '
+                "CAST(:d AS jsonb))"
+            ),
+            {"a": actor, "k": kind, "d": detail},
+        )
+
+    with engine.begin() as conn:
+        cli_admin = user(conn, "synthetic-cli-admin")
+        event(conn, "alta_usuario", None, f'{{"idUsuario": {cli_admin}, "origen": "cli"}}')
+        never = user(conn, "synthetic-never")
+        event(conn, "alta_usuario", cli_admin, f'{{"idUsuario": {never}}}')
+        logged = user(conn, "synthetic-logged")
+        event(conn, "alta_usuario", cli_admin, f'{{"idUsuario": {logged}}}')
+        event(conn, "inicio_sesion", logged, "{}")
+        no_event = user(conn, "synthetic-no-event")  # created outside Usuarios: left alone
+    command.upgrade(cfg, "0007")
+    with engine.connect() as conn:
+        flags = dict(
+            conn.execute(
+                text('SELECT "idUsuario", "debeCambiarContrasenaUsuario" FROM usuario')
+            ).all()
+        )
+        assert flags == {cli_admin: False, never: True, logged: False, no_event: False}
+        audited = (
+            conn.execute(
+                text(
+                    'SELECT "detalleRegistroEvento" FROM "registroEvento" '
+                    "WHERE \"tipoRegistroEvento\" = 'modificacion_usuario'"
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert audited == [
+            {
+                "idUsuario": never,
+                "nombreUsuario": "synthetic-never",
+                "origen": "migracion 0007",
+                "cambios": {"debeCambiarContrasena": {"antes": False, "despues": True}},
+            }
+        ]
+    command.downgrade(cfg, "0006")  # the enum value goes; the flags stay (see 0007)
+    with engine.connect() as conn:
+        assert conn.execute(
+            text('SELECT "debeCambiarContrasenaUsuario" FROM usuario WHERE "idUsuario" = :i'),
+            {"i": never},
+        ).scalar_one()
+    engine.dispose()

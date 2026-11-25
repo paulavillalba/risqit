@@ -37,7 +37,14 @@ WORKER_ALIVE = timedelta(seconds=30)
 
 class SimulationStart(BaseModel):
     task: Task
-    rate: float = Field(ge=1, description="Flujos por segundo")
+    rate: float = Field(
+        ge=1,
+        description=(
+            "Flujos por segundo: de 1 al máximo configurado (`simulacion_tasa_maxima`, "
+            "SimulationStatus.max_rate: 20 por defecto, un administrador lo puede llevar hasta "
+            "50). Por encima responde 422."
+        ),
+    )
 
 
 class SimulationStatus(BaseModel):

@@ -110,6 +110,8 @@ class EventType(StrEnum):
     MAIL_FAILED = "fallo_envio_correo"
     # Contract 2.5.0 (migration 0006): forced password change on first login.
     FORCED_PASSWORD_CHANGE = "cambio_contrasena_obligatorio"
+    # Contract 2.6.0 (migration 0007): an administrator unlocks a locked account.
+    USER_UNLOCKED = "desbloqueo_usuario"
 
 
 class SettingKey(StrEnum):
