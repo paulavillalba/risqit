@@ -2,7 +2,7 @@
 // actions menu ("⋯") and the export menu (CSV / PDF). Keyboard: Escape closes, focus moves into
 // the overlay when it opens and back to the trigger when it closes.
 import { ChevronDown, Download, FileSpreadsheet, FileText, MoreHorizontal, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 function useEscape(open: boolean, onClose: () => void) {
@@ -153,7 +153,30 @@ export interface MenuAction {
   hint?: string;
 }
 
-/** Dropdown menu anchored to a trigger, with arrow-key navigation. */
+const MENU_GAP = 6;
+
+/** Where the floating menu goes: under the trigger, or above it when there is no room below;
+ * aligned to the trigger's right (or left) edge and always inside the viewport. */
+export function placeMenu(
+  trigger: { top: number; bottom: number; left: number; right: number },
+  menu: { width: number; height: number },
+  viewport: { width: number; height: number },
+  align: "left" | "right",
+): { top: number; left: number; placement: "below" | "above" } {
+  const below = viewport.height - trigger.bottom - MENU_GAP;
+  const above = trigger.top - MENU_GAP;
+  const placement = menu.height > below && above > below ? "above" : "below";
+  const top =
+    placement === "below" ? trigger.bottom + MENU_GAP : Math.max(MENU_GAP, trigger.top - MENU_GAP - menu.height);
+  const rawLeft = align === "right" ? trigger.right - menu.width : trigger.left;
+  const left = Math.min(Math.max(MENU_GAP, rawLeft), Math.max(MENU_GAP, viewport.width - menu.width - MENU_GAP));
+  return { top, left, placement };
+}
+
+/** Dropdown menu anchored to a trigger. The menu is a popover rendered in a portal above
+ * everything (it never grows or scrolls a table container), flips upward when there is no room
+ * below, and follows the trigger on scroll and resize. Keyboard: arrows, Home/End, Escape (back
+ * to the trigger), Tab closes it; an outside click closes it too. */
 function Dropdown({
   trigger,
   label,
@@ -166,21 +189,57 @@ function Dropdown({
   align?: "left" | "right";
 }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; placement: string } | null>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => {
+    setOpen(false);
+    setPos(null);
+  }, []);
+  const place = useCallback(() => {
+    if (!button.current || !menu.current) return;
+    const r = button.current.getBoundingClientRect();
+    setPos(
+      placeMenu(
+        r,
+        { width: menu.current.offsetWidth, height: menu.current.offsetHeight },
+        { width: window.innerWidth, height: window.innerHeight },
+        align,
+      ),
+    );
+  }, [align]);
+  useLayoutEffect(() => {
+    if (open) place();
+  }, [open, place]);
   useEffect(() => {
     if (!open) return;
-    ref.current?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus();
-    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
+    menu.current?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus({ preventScroll: true });
+    const outside = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (!wrap.current?.contains(t) && !menu.current?.contains(t)) close();
+    };
+    document.addEventListener("mousedown", outside);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true); // any scrolling container
+    return () => {
+      document.removeEventListener("mousedown", outside);
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open, place, close]);
+  // React events bubble through the portal to this wrapper, so one handler serves both.
   const onKey = (e: KeyboardEvent) => {
     if (!open) return;
-    const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const items = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
     const i = items.indexOf(document.activeElement as HTMLElement);
     if (e.key === "Escape") {
-      setOpen(false);
+      e.preventDefault();
+      close();
+      button.current?.focus();
+    } else if (e.key === "Tab") {
+      e.preventDefault();
+      close();
       button.current?.focus();
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -188,16 +247,31 @@ function Dropdown({
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       items[(i - 1 + items.length) % items.length]?.focus();
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      items[0]?.focus();
+    } else if (e.key === "End") {
+      e.preventDefault();
+      items[items.length - 1]?.focus();
     }
   };
   return (
-    <div className="dropdown" ref={ref} onKeyDown={onKey}>
-      {trigger({ open, toggle: () => setOpen((o) => !o), ref: button })}
-      {open && (
-        <div className={`menu menu-${align}`} role="menu" aria-label={label}>
-          {children(() => setOpen(false))}
-        </div>
-      )}
+    <div className="dropdown" ref={wrap} onKeyDown={onKey}>
+      {trigger({ open, toggle: () => (open ? close() : setOpen(true)), ref: button })}
+      {open &&
+        createPortal(
+          <div
+            ref={menu}
+            className="menu menu-floating"
+            role="menu"
+            aria-label={label}
+            data-placement={pos?.placement ?? "below"}
+            style={pos ? { top: pos.top, left: pos.left } : { top: 0, left: 0, visibility: "hidden" }}
+          >
+            {children(close)}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

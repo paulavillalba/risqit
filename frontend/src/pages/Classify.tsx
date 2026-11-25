@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { CheckCircle2, Download, Loader2, XCircle } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { api, call, type Schemas } from "../api/client";
 import { SidePanel } from "../components/overlays";
@@ -560,6 +560,11 @@ function Batch({ task }: { task: Task }) {
   const [file, setFile] = useState<File | null>(null);
   const settings = useQuery({ queryKey: ["settings"], queryFn: () => call(api.GET("/api/config/settings")) });
   const value = (k: string) => settings.data?.find((s) => s.key === k)?.value as number | undefined;
+  // The template's header comes from the active models, so it always matches what the API expects.
+  const names = useQuery({
+    queryKey: ["attributes", task],
+    queryFn: () => call(api.GET("/api/classify/attributes", { params: { query: { task } } })),
+  });
   const send = useMutation({
     mutationFn: () => {
       const form = new FormData();
@@ -581,6 +586,24 @@ function Batch({ task }: { task: Task }) {
         máximo las primeras <strong>{int(value("lote_filas_maximas_qsvc"))}</strong> filas (el resto, solo RF y
         XGBoost). El CSV debe tener encabezado con los nombres de los atributos.
       </Notice>
+      <div className="inline-actions batch-samples">
+        <button
+          type="button"
+          className="secondary"
+          disabled={!names.data}
+          title={names.error ? "No se pudieron leer los atributos de los modelos activos" : undefined}
+          onClick={() => downloadText("plantilla_lote.csv", `${names.data!.features.map(csvCell).join(",")}\n`)}
+        >
+          <Download size={16} aria-hidden="true" /> Descargar plantilla
+        </button>
+        <a className="button secondary" href="/ejemplos/lote_binario_valido.csv" download="lote_binario_valido.csv">
+          <Download size={16} aria-hidden="true" /> Descargar ejemplo
+        </a>
+        <span className="small muted">
+          La plantilla trae solo el encabezado (los 68 atributos en el orden del esquema); el ejemplo, 20 flujos reales del
+          conjunto de prueba sin la etiqueta.
+        </span>
+      </div>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -659,4 +682,20 @@ function BatchResult({ b }: { b: Schemas["BatchOut"] }) {
       <p className="small muted">Los resultados de cada fila quedan en el Historial (origen «Lote CSV»).</p>
     </div>
   );
+}
+
+/** A header cell, quoted only when it needs it (RFC 4180). */
+function csvCell(name: string): string {
+  return /[",\n]/.test(name) ? `"${name.replace(/"/g, '""')}"` : name;
+}
+
+function downloadText(fileName: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }

@@ -749,3 +749,25 @@ details summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; mar
 .login-card .strength-label, .login-card .hint { color: #b8bfdd; }
 .login-card .strength-bar span { background: var(--navy-700); }
 .login-card .password-checks .check-unknown { color: #b8bfdd; }
+
+/* Why an active model is not loaded (Modelos, Estado del sistema). */
+.cell-reason {
+  margin-top: 0.25rem;
+  max-width: 48ch;
+  white-space: normal;
+}
+.notice-list {
+  margin: 0.4rem 0 0;
+  padding-left: 1.1rem;
+}
+
+/* Dropdown menus ("⋯", Exportar) float in a portal above everything: they never grow or scroll
+ * the table that holds the trigger. Position comes from placeMenu() (flips upward near the
+ * bottom of the window). */
+.menu.menu-floating {
+  position: fixed; right: auto; z-index: 1000; max-height: calc(100vh - 12px); overflow-y: auto;
+}
+
+/* Lote CSV: template and example downloads (testing round of 25/11). */
+.batch-samples { flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 4px; }
+.batch-samples .small { flex-basis: 100%; }

@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
-import { api, call } from "../api/client";
+import { ApiError, api, call } from "../api/client";
 import logoUrl from "../assets/brand/risqit-logo-transparente-para-fondos-oscuros.svg";
 import { useDocumentTitle } from "../components/chrome";
 import { NewPasswordFields, PasswordInput, useNewPassword } from "../components/password";
@@ -33,6 +33,27 @@ function AuthCard({ label, children, lead }: { label: string; children: ReactNod
   );
 }
 
+/** Shown under the form once a login has failed in this browser. The same text whether or not
+ * the account exists: the failure message itself stays generic. */
+export const LOCKOUT_HINT = "Después de 5 intentos fallidos, la cuenta se bloquea durante 15 minutos.";
+const FAILED_KEY = "risqit.inicioFallido";
+
+function hadFailedLogin(): boolean {
+  try {
+    return localStorage.getItem(FAILED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function rememberFailedLogin() {
+  try {
+    localStorage.setItem(FAILED_KEY, "1");
+  } catch {
+    /* storage disabled: the hint shows for this page only */
+  }
+}
+
 export function LoginPage() {
   useDocumentTitle("Iniciar sesión");
   const { me } = useAuth();
@@ -43,6 +64,7 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [failedBefore, setFailedBefore] = useState(hadFailedLogin);
   const state = location.state as { expired?: boolean; reset?: boolean } | null;
   // Stays until the next login: redirects to this screen can race and remount it.
   const expired = !me && (sessionExpired() || !!state?.expired);
@@ -59,10 +81,19 @@ export function LoginPage() {
       navigate(landingPath(user), { replace: true });
     } catch (err) {
       setError(err);
+      if (err instanceof ApiError && err.status === 401) {
+        rememberFailedLogin();
+        setFailedBefore(true);
+      }
     } finally {
       setBusy(false);
     }
   }
+  // Editing either field hides the last error; the next failed attempt shows it again.
+  const edit = (set: (v: string) => void) => (v: string) => {
+    set(v);
+    if (error) setError(null);
+  };
 
   return (
     <AuthCard label="Inicio de sesión" lead="Detección de intrusiones híbrida clásico-cuántica sobre CIC-IDS2017.">
@@ -71,10 +102,11 @@ export function LoginPage() {
         {state?.reset && <Notice kind="ok">Contraseña restablecida. Ya podés iniciar sesión con la nueva.</Notice>}
         <label className="field">
           <span className="field-label">Usuario</span>
-          <input autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
+          <input autoComplete="username" value={username} onChange={(e) => edit(setUsername)(e.target.value)} required />
         </label>
-        <PasswordInput label="Contraseña" autoComplete="current-password" value={password} onChange={setPassword} required />
+        <PasswordInput label="Contraseña" autoComplete="current-password" value={password} onChange={edit(setPassword)} required />
         <ErrorBox error={error} />
+        {failedBefore && <p className="small muted lockout-hint">{LOCKOUT_HINT}</p>}
         <button type="submit" disabled={busy}>
           {busy ? "Ingresando…" : "Iniciar sesión"}
         </button>
