@@ -54,9 +54,11 @@ así la pantalla Clasificar muestra los 68 atributos de cada flujo de prueba y l
 retroalimentación los incluye. Si falta, la aplicación funciona igual y avisa que los atributos no
 están disponibles.
 
-Para generar secretos: `openssl rand -hex 32`. `PUBLIC_ORIGIN` tiene que ser la dirección con la
-que se abre la aplicación (por defecto `https://localhost`); el servicio rechaza los pedidos que
-modifican datos desde otro origen.
+Para generar secretos: `openssl rand -hex 32`. `PUBLIC_ORIGIN` es la dirección (o las direcciones,
+separadas por comas) con la que se abre la aplicación, por defecto `https://localhost`. Cada una
+tiene que ser exactamente `https://host` o `https://host:puerto`; una entrada mal escrita impide que
+la API arranque. El servicio rechaza los pedidos que modifican datos desde cualquier otro origen, y
+el enlace del correo de recuperación usa la dirección desde la que se pidió.
 
 El navegador va a avisar que el certificado es autofirmado: es esperable en una instalación local.
 
@@ -66,7 +68,11 @@ Otros comandos: `make down` (detiene, conserva la base), `make logs`, `make help
 
 `make up` termina con `make check`: la API informa al iniciar qué modelos activos cargó y
 `python -m app.cli selfcheck` falla, con el motivo de cada uno, si falta alguno de los seis (RF,
-XGBoost y QSVC, binaria y multiclase). El motivo también se ve en **Administración → Modelos** y
+XGBoost y QSVC, binaria y multiclase). También muestra los orígenes permitidos y comprueba que los
+seis servicios (`db`, `api`, `worker`, `trainer`, `mailpit`, `web`) estén en ejecución, sanos y con
+reinicio automático, e informa cuántas veces Docker reinició cada uno. El trabajador cuántico y el
+servicio de entrenamiento son sanos si latieron en los últimos 90 s o tienen una tarea en proceso
+(`python -m app.cli heartbeat cuantico|entrenamiento`). El motivo también se ve en **Administración → Modelos** y
 **Estado del sistema**, y en `docker compose logs api`. `make e2e` y `make smoke-real` corren la
 misma comprobación antes de clasificar.
 
@@ -75,6 +81,39 @@ ejemplo, después de reiniciar la PC), los montajes de `./artifacts`, `./results
 quedar vacíos. La API, el trabajador y el servicio de entrenamiento lo detectan, lo informan y se
 reinician solos para volver a montarlos. Si después de un minuto `make check` sigue fallando,
 `make down && make up` lo resuelve.
+
+### Acceso desde otra computadora (Tailscale, solo dentro de la tailnet)
+
+Para abrir la aplicación desde otra computadora sin exponerla a internet, la PC que corre el stack
+publica el puerto 443 de nginx **solo dentro de la tailnet** con `tailscale serve`, con un
+certificado válido de `*.ts.net`. **No usar `tailscale funnel`**, que la publica en internet.
+
+1. En la consola de administración de Tailscale: MagicDNS y certificados HTTPS activados.
+2. En `.env`, agregar la dirección de la tailnet a `PUBLIC_ORIGIN`, por ejemplo
+   `PUBLIC_ORIGIN=https://localhost,https://<maquina>.<tailnet>.ts.net`, y correr `make up`. El
+   resultado de `make check` muestra los orígenes que quedaron permitidos.
+3. En PowerShell, en la PC que corre el stack (Tailscale 1.104):
+
+   ```powershell
+   tailscale serve --bg --https=443 https+insecure://127.0.0.1:443   # activar (persiste al reiniciar)
+   tailscale serve status                                           # ver la configuración
+   tailscale serve --https=443 off                                  # desactivar
+   ```
+
+   `https+insecure` hace que Tailscale acepte el certificado autofirmado de nginx. El primer acceso
+   a la dirección `*.ts.net` puede tardar unos segundos mientras se emite el certificado.
+
+La cookie de sesión es del host (sin `Domain`), `Secure` y `SameSite=Strict`, así que vale en
+cualquiera de las dos direcciones; cada una tiene su propia sesión. La política de seguridad de
+contenido (CSP) y HSTS no dependen del nombre. En la auditoría, los accesos por la tailnet aparecen
+con la IP de la red interna de Docker, igual que los de `https://localhost`.
+
+**Para que siga funcionando durante horas sin nadie en la PC (Windows):** suspensión e hibernación
+desactivadas con el cargador conectado; actualizaciones de Windows en pausa (un reinicio deja Docker
+Desktop detenido hasta que alguien inicie sesión); Docker Desktop abierto, con «Start Docker Desktop
+when you sign in» activado y «Resource Saver» desactivado; Tailscale con «Run unattended» activado.
+Se puede bloquear la pantalla, pero no cerrar la sesión de Windows. Todos los servicios tienen
+`restart: unless-stopped` (salvo `migrate`, que corre una vez y termina).
 
 ### Perfiles
 

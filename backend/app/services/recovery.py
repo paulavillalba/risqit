@@ -145,7 +145,7 @@ def request_recovery(
         detail={**detail, "emitida": True},
     )
     db.commit()
-    subject, text, html = recovery_email(user, issued)
+    subject, text, html = recovery_email(user, issued, link_origin(request))
     return OUTBOX.send(
         kind="recuperacion",
         to=user.email,
@@ -223,12 +223,20 @@ def reset_password(
     return user
 
 
-def reset_link(token: str) -> str:
-    return f"{get_settings().public_origin.rstrip('/')}/restablecer?token={token}"
+def link_origin(request: Request | None) -> str:
+    """Origin for the link: the one the request came from if it is allowed (the user opened the
+    app there, e.g. the tailnet name), otherwise the first configured origin."""
+    allowed = get_settings().allowed_origins
+    origin = request.headers.get("origin") if request is not None else None
+    return origin if origin in allowed else allowed[0]
 
 
-def recovery_email(user: User, issued: Issued) -> tuple[str, str, str]:
-    link = reset_link(issued.token)
+def reset_link(token: str, origin: str | None = None) -> str:
+    return f"{origin or get_settings().allowed_origins[0]}/restablecer?token={token}"
+
+
+def recovery_email(user: User, issued: Issued, origin: str | None = None) -> tuple[str, str, str]:
+    link = reset_link(issued.token, origin)
     name = user.full_name or user.username
     code = f"{issued.code[:3]} {issued.code[3:]}"
     subject = f"RisQit: código {issued.code} para restablecer tu contraseña"

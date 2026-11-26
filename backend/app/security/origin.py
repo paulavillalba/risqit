@@ -17,7 +17,7 @@ def install(app: FastAPI) -> None:
     async def verify_origin(request: Request, call_next):
         if request.method in UNSAFE_METHODS and request.url.path.startswith("/api/"):
             origin = request.headers.get("origin")
-            if origin != get_settings().public_origin:
+            if origin not in get_settings().allowed_origins:
                 _audit_rejection(app, request, origin)
                 return JSONResponse({"detail": ORIGIN_REJECTED}, status_code=403)
         return await call_next(request)

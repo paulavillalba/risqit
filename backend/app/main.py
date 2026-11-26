@@ -115,6 +115,7 @@ async def lifespan(_: FastAPI):
     settings = get_settings()
     if settings.registry_autoload:
         configure_logging()
+        log.info("Orígenes permitidos: %s", ", ".join(settings.allowed_origins))
         selfcheck.clear_status()  # a report from a previous run never passes the self-check
         if start_registry() and settings.mount_restart_seconds > 0:
             _restart_for_mounts(settings.mount_restart_seconds)

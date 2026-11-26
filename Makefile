@@ -34,9 +34,10 @@ up: env-check testset ## Construye y levanta la aplicación (https://localhost) 
 		$(COMPOSE) ps -a; $(COMPOSE) logs --tail=40; exit 1; }
 	@$(MAKE) -s check
 
-check: ## Autocomprobación: la API cargó los 6 modelos activos (después de make up o de reiniciar)
+check: ## Autocomprobación: servicios sanos y la API cargó los 6 modelos activos
 	@$(COMPOSE) exec -T api python -m app.cli selfcheck || { \
 		echo "Últimos registros de la API:"; $(COMPOSE) logs --tail=30 api; exit 1; }
+	@./scripts/services_check.sh
 
 down: ## Detiene la aplicación (conserva la base de datos)
 	$(COMPOSE) down

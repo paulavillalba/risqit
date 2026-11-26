@@ -63,6 +63,14 @@ services:
   worker:
     <<: *backend
     command: ["python", "-m", "app.worker"]
+    # Healthy while it beats (every poll, ~1 s) or has a QSVC classification in progress. Docker
+    # does not restart an unhealthy container; it shows up in `make check` / `docker compose ps`.
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.cli", "heartbeat", "cuantico", "--max-age", "90"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     volumes:
       - ./artifacts:/artifacts:ro
       - lab:/lab  # daily retention purge of lab datasets
@@ -77,6 +85,13 @@ services:
   trainer:
     <<: *backend
     command: ["python", "-m", "app.trainer"]
+    # A long training does not beat; a job in progress counts as busy (app.cli heartbeat).
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.cli", "heartbeat", "entrenamiento", "--max-age", "90"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     volumes:
       - lab:/lab
       - ./config:/config:ro  # the experiment's grids, CV and seeds
@@ -112,6 +127,12 @@ services:
     volumes:
       # Directory mount (not a single file); the certificates never enter the image.
       - ./infra/certs:/etc/nginx/certs:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "--no-check-certificate", "https://127.0.0.1:8443/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     depends_on:
       api:
         condition: service_healthy

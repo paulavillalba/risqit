@@ -1,5 +1,7 @@
 """Admin CLI: `python -m app.cli create-admin [--username NAME] [--password-stdin]` and
-`python -m app.cli selfcheck [--wait SECONDS]` (startup self-check of the active models).
+`python -m app.cli selfcheck [--wait SECONDS]` (startup self-check of the active models) and
+`python -m app.cli heartbeat {cuantico,entrenamiento} [--max-age SECONDS]` (Docker healthcheck
+of the quantum worker and the lab trainer).
 
 Creates the first user with the seeded "Administrador" profile. The password is asked twice
 interactively (or read from stdin for automation) and must pass the password policy.
@@ -13,8 +15,16 @@ import sys
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.enums import EventType
-from app.db.models import Profile, User
+from app.config import get_settings
+from app.db.enums import EventType, JobState, WorkerType
+from app.db.models import (
+    Classification,
+    DatasetClassification,
+    Profile,
+    Training,
+    User,
+    Worker,
+)
 from app.db.session import get_engine
 from app.registry import selfcheck
 from app.security import passwords
@@ -75,7 +85,46 @@ def run_selfcheck(wait_s: float) -> int:
             print(f"  - {problem}", file=sys.stderr)
         return 1
     print("Autocomprobación correcta: los 6 modelos activos están cargados.")
+    print("Orígenes permitidos (PUBLIC_ORIGIN): " + ", ".join(get_settings().allowed_origins))
     return 0
+
+
+# Queues each worker type takes jobs from: while one of its jobs is in progress the loop does
+# not beat (a lab training can take minutes), and that is "busy", not "dead".
+BUSY_QUEUES = {
+    WorkerType.QUANTUM: (Classification,),
+    WorkerType.TRAINING: (Training, DatasetClassification),
+}
+
+
+def heartbeat_status(db: Session, worker_type: WorkerType, max_age_s: float) -> tuple[bool, str]:
+    """Healthy if the worker beat in the last `max_age_s` seconds or one of its jobs is in
+    progress. Ages are measured with the database clock (the same one that stamps the beat)."""
+    age = db.execute(
+        select(func.extract("epoch", func.now() - Worker.heartbeat_at)).where(
+            Worker.worker_type == worker_type
+        )
+    ).scalar()
+    if age is not None and float(age) <= max_age_s:
+        return True, f"latido hace {float(age):.0f} s"
+    for cls in BUSY_QUEUES[worker_type]:
+        running = db.execute(
+            select(func.count()).select_from(cls).where(cls.state == JobState.RUNNING)
+        ).scalar_one()
+        if running:
+            return True, f"ocupado con {running} tarea(s) de {cls.__tablename__}"
+    seen = "sin latido registrado" if age is None else f"último latido hace {float(age):.0f} s"
+    return False, f"{seen} y sin tareas en proceso"
+
+
+def run_heartbeat(worker_type: WorkerType, max_age_s: float) -> int:
+    try:
+        with Session(get_engine()) as db:
+            ok, detail = heartbeat_status(db, worker_type, max_age_s)
+    except Exception as exc:  # database unreachable: unhealthy, with the reason
+        ok, detail = False, f"no se pudo consultar la base: {exc}"
+    print(f"{worker_type.value}: {detail}", file=sys.stdout if ok else sys.stderr)
+    return 0 if ok else 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -88,9 +137,16 @@ def main(argv: list[str] | None = None) -> int:
         "selfcheck", help="Comprueba que la API cargó todos los modelos activos al iniciar"
     )
     check.add_argument("--wait", type=float, default=90.0, help="segundos de espera del informe")
+    beat = sub.add_parser(
+        "heartbeat", help="Healthcheck: el trabajador latió hace poco o está ocupado con una tarea"
+    )
+    beat.add_argument("worker_type", choices=[t.value for t in WorkerType])
+    beat.add_argument("--max-age", type=float, default=90.0, help="antigüedad máxima del latido")
     args = parser.parse_args(argv)
     if args.command == "selfcheck":
         return run_selfcheck(args.wait)
+    if args.command == "heartbeat":
+        return run_heartbeat(WorkerType(args.worker_type), args.max_age)
 
     try:
         password = _read_password(args.password_stdin)
