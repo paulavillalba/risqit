@@ -203,3 +203,34 @@ def test_a_test_set_that_does_not_match_the_manifests_is_not_shown(
     # Classification itself is never blocked by the attributes.
     r = analyst.post("/api/classify/test-flow", json={"flow_id": 1, "task": "binaria"})
     assert r.status_code == 201
+
+
+def test_shared_formatter_shows_argentina_time_regardless_of_server_zone(monkeypatch):
+    """27/11: dates are stored in UTC and always shown in Argentina time (UTC−03:00)."""
+    import time
+    from datetime import UTC, datetime
+
+    from app.timefmt import fmt_datetime
+
+    monkeypatch.setenv("TZ", "Asia/Tokyo")
+    if hasattr(time, "tzset"):
+        time.tzset()
+    assert fmt_datetime(datetime(2026, 11, 27, 15, 0, 5, tzinfo=UTC)) == "27/11/2026 12:00:05"
+    assert fmt_datetime(datetime(2026, 11, 27, 2, 30)) == "26/11/2026 23:30:00"  # naive = UTC
+
+
+def test_total_training_time_adds_search_final_fit_and_final_kernel():
+    """27/11: «Entrenamiento (total)» = CV search + final fit (+ QSVC final kernel). Synthetic."""
+    from app.api.lab import _final_fit_s
+    from app.api.metrics import Times, total_train_s
+    from app.api.schemas import MetricValue
+
+    times = Times(
+        cv_search_s=MetricValue(value=10.0),
+        train_s=MetricValue(value=0.5),
+        train_kernel_s=MetricValue(value=2.0),
+    )
+    assert total_train_s(times) == 12.5
+    assert total_train_s(Times(cv_search_s=MetricValue(value=10.0))) is None
+    assert _final_fit_s({"train_s": 0.5, "train_kernel_s": None}) == 0.5
+    assert _final_fit_s({"train_s": 0.5, "train_kernel_s": 2.0}) == 2.5

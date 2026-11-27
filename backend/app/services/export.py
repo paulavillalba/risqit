@@ -17,7 +17,7 @@ import io
 import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum
 from typing import Any
@@ -28,16 +28,10 @@ from sqlalchemy.orm import Session
 
 from app.db.enums import EventType
 from app.services import audit
+from app.timefmt import fmt_datetime, now_local
 
 DANGEROUS = ("=", "+", "-", "@", "\t", "\r")
 SEPARATOR = ";"
-try:  # Argentina time for readable dates (no DST since 2009, so a fixed offset is exact)
-    from zoneinfo import ZoneInfo
-
-    LOCAL_TZ: timezone | Any = ZoneInfo("America/Argentina/Buenos_Aires")
-except Exception:  # pragma: no cover - images without tzdata
-    LOCAL_TZ = timezone(timedelta(hours=-3), "ART")
-
 # OpenAPI description of every download (the 200 is a file, not JSON).
 CSV_RESPONSE = {
     200: {
@@ -69,16 +63,6 @@ class Report:
     pdf_columns: list[int] | None = None
     # Decimal places for float columns (index -> places); default: up to 4, trailing zeros cut.
     decimals: dict[int, int] = field(default_factory=dict)
-
-
-def local_time(value: datetime) -> datetime:
-    if value.tzinfo is None:
-        value = value.replace(tzinfo=UTC)
-    return value.astimezone(LOCAL_TZ)
-
-
-def fmt_datetime(value: datetime) -> str:
-    return local_time(value).strftime("%d/%m/%Y %H:%M:%S")
 
 
 def fmt_number(value: float | int | Decimal, places: int | None = None) -> str:
@@ -155,7 +139,7 @@ def _plain(value: Any) -> Any:
 
 
 def _download(content: bytes, media: str, name: str, ext: str) -> Response:
-    stamp = datetime.now(LOCAL_TZ).strftime("%Y%m%d-%H%M%S")
+    stamp = now_local().strftime("%Y%m%d-%H%M%S")
     return Response(
         content=content,
         media_type=media,

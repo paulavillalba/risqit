@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api, call, type Schemas } from "../api/client";
 import { Card, ErrorBox, Field, Notice, PageHeader } from "../components/ui";
 import { dateTime, int, num, STATE_LABEL, TASK_LABEL } from "../lib/format";
+import { formatInstant } from "../lib/dates";
 
 const KEEP = 100;
 
@@ -149,7 +150,7 @@ function FeedLine({ c }: { c: Schemas["ClassificationOut"] }) {
   const latency = done.filter((r) => r.model_type !== "qsvc").reduce((m, r) => Math.max(m, r.time_ms ?? 0), 0);
   return (
     <div className="line">
-      <span className="t">{new Date(c.requested_at).toLocaleTimeString("es-AR", { hourCycle: "h23" })}</span>
+      <span className="t">{formatInstant(c.requested_at, "time")}</span>
       {c.alert ? <span className="alert">ALERT</span> : <span className="ok">OK</span>}
       <span>{`TEST-${String(c.test_flow_id ?? 0).padStart(6, "0")}`}</span>
       <span>

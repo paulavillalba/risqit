@@ -3,10 +3,11 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ExportMenu } from "../components/overlays";
 import { api, call, type Schemas } from "../api/client";
-import { Badge, ErrorBox, Field, PageHeader, QueryState } from "../components/ui";
+import { Badge, ErrorBox, MetricLabel, PageHeader, QueryState } from "../components/ui";
 import { Can } from "../lib/auth";
 import { useTheme } from "../lib/theme";
 import { dateTime, num, seconds } from "../lib/format";
+import { parseUtc } from "../lib/dates";
 import { P } from "../lib/nav";
 
 const ACTIVE = new Set(["pendiente", "en_proceso"]);
@@ -73,7 +74,7 @@ function TrainingTable({ rows }: { rows: Schemas["TrainingOut"][] }) {
 
 function duration(start?: string | null, end?: string | null): string {
   if (!start) return "—";
-  const s = (new Date(end ?? Date.now()).getTime() - new Date(start).getTime()) / 1000;
+  const s = ((end ? parseUtc(end).getTime() : Date.now()) - parseUtc(start).getTime()) / 1000;
   return seconds(s) + (end ? "" : " (en curso)");
 }
 
@@ -163,12 +164,20 @@ function ModelCards({ models }: { models: Schemas["ModelSummary"][] }) {
             {m.deleted && <span className="badge tone-bad">archivo eliminado</span>}
           </h3>
           <dl className="facts">
-            <dt>F1 macro (CV)</dt>
+            <dt>
+              <MetricLabel label="F1 macro (CV)" help="f1Cv" />
+            </dt>
             <dd>
               <strong>
                 {num(m.cv_f1_macro)} ± {num(m.cv_f1_macro_std)}
               </strong>{" "}
               <span className="small muted">({m.cv_folds ?? "—"} pliegues)</span>
+            </dd>
+            <dt>
+              <MetricLabel label="Entrenamiento (total)" help="trainTotal" />
+            </dt>
+            <dd>
+              <strong>{seconds(m.cv_search_s === null || m.train_s === null ? null : m.cv_search_s + m.train_s)}</strong>
             </dd>
             <dt>Búsqueda en CV</dt>
             <dd>{seconds(m.cv_search_s)}</dd>
@@ -217,26 +226,40 @@ function ClassifyDataset({ trainingId }: { trainingId: number }) {
       call(api.POST("/api/dataset-classifications", { body: { training_id: trainingId, dataset_id: Number(dataset) } })),
     onSuccess: (j) => navigate(`/laboratorio/comparacion/${j.id}`),
   });
+  const [missing, setMissing] = useState(false);
   return (
-    <section className="card no-print">
-      <h2>Clasificar un conjunto con estos modelos</h2>
-      <div className="filters">
-        <Field label="Conjunto de clasificación" hint="Tiene que tener todos los atributos del entrenamiento.">
-          <select value={dataset} onChange={(e) => setDataset(e.target.value)}>
-            <option value="">Elegí…</option>
-            {sets.data?.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name} ({d.rows} filas)
-              </option>
-            ))}
-          </select>
-        </Field>
-        <div className="field">
-          <button type="button" disabled={!dataset || run.isPending} onClick={() => run.mutate()}>
-            Clasificar
-          </button>
-        </div>
+    <section className="card no-print classify-block" aria-labelledby="classify-dataset-title">
+      <h2 id="classify-dataset-title">Clasificar un conjunto con estos modelos</h2>
+      <div className="classify-row">
+        <label className="sr-only" htmlFor="classify-dataset">
+          Conjunto de clasificación
+        </label>
+        <select
+          id="classify-dataset"
+          value={dataset}
+          aria-describedby="classify-dataset-hint"
+          aria-invalid={missing || undefined}
+          onChange={(e) => {
+            setDataset(e.target.value);
+            setMissing(false);
+          }}
+        >
+          <option value="">Elegí un conjunto de clasificación…</option>
+          {sets.data?.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name} ({d.rows} filas)
+            </option>
+          ))}
+        </select>
+        <button type="button" disabled={run.isPending} onClick={() => (dataset ? run.mutate() : setMissing(true))}>
+          {run.isPending ? "Clasificando…" : "Clasificar"}
+        </button>
       </div>
+      <p id="classify-dataset-hint" className={missing ? "hint error-text" : "hint"} role={missing ? "alert" : undefined}>
+        {missing
+          ? "Elegí un conjunto de clasificación."
+          : "El conjunto tiene que tener todos los atributos del entrenamiento. Se clasifica con los 4 modelos y el resultado se abre en Comparación."}
+      </p>
       <ErrorBox error={run.error} />
     </section>
   );

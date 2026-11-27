@@ -1,4 +1,5 @@
 // Formatting helpers (es-AR).
+import { formatInstant } from "./dates";
 
 const nf = (digits: number) =>
   new Intl.NumberFormat("es-AR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -22,18 +23,20 @@ export function meanSd(v: { value: number; std?: number | null } | null | undefi
   return v.std === null || v.std === undefined ? num(v.value, digits) : `${num(v.value, digits)} ± ${num(v.std, digits)}`;
 }
 
+/** Date and time in Argentina time (see lib/dates.ts). */
 export function dateTime(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  // 24-hour clock, as in the mockups: 27/10/2026 14:18:05
-  return new Date(iso).toLocaleString("es-AR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  });
+  return formatInstant(iso);
+}
+
+/**
+ * Total training time = CV search + final fit (+ the final kernel matrix for the QSVC),
+ * from the per-phase times already recorded (27/11). null if the search or the fit is missing.
+ */
+export function trainTotal(
+  t: { cv_search_s?: { value: number } | null; train_s?: { value: number } | null; train_kernel_s?: { value: number } | null } | null | undefined,
+): number | null {
+  if (!t?.cv_search_s || !t.train_s) return null;
+  return t.cv_search_s.value + t.train_s.value + (t.train_kernel_s?.value ?? 0);
 }
 
 export function seconds(v: number | null | undefined): string {

@@ -26,7 +26,8 @@ from reportlab.platypus import (
 )
 from reportlab.platypus.flowables import KeepTogether
 
-from app.services.export import PDF_MAX_ROWS, Report, fmt_datetime, safe_cell
+from app.services.export import PDF_MAX_ROWS, Report, safe_cell
+from app.timefmt import fmt_datetime
 
 LOGO = Path(__file__).resolve().parents[1] / "assets" / "risqit-logo.png"
 NAVY = colors.HexColor("#0B1024")

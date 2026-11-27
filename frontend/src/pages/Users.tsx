@@ -6,6 +6,7 @@ import { ConfirmDialog, RowMenu, SidePanel } from "../components/overlays";
 import { Badge, ErrorBox, Field, Notice, PageHeader, QueryState } from "../components/ui";
 import { useAuth } from "../lib/auth";
 import { dateTime } from "../lib/format";
+import { formatInstant, parseUtc } from "../lib/dates";
 import { NewPasswordFields, useNewPassword } from "../components/password";
 
 type User = Schemas["UserOut"];
@@ -18,7 +19,7 @@ type Action =
   | { kind: "unlock"; user: User };
 
 function locked(u: User) {
-  return !!u.locked_until && new Date(u.locked_until) > new Date();
+  return !!u.locked_until && parseUtc(u.locked_until) > new Date();
 }
 
 export function UsersPage() {
@@ -82,7 +83,7 @@ export function UsersPage() {
                         </Badge>
                       ) : locked(u) ? (
                         <Badge value="bloqueado" kind="warn">
-                          Bloqueado hasta las {new Date(u.locked_until!).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
+                          Bloqueado hasta las {formatInstant(u.locked_until, "hourMinute")}
                         </Badge>
                       ) : u.must_change_password ? (
                         <Badge value="cambio-pendiente" kind="info">

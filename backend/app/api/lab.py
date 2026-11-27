@@ -512,6 +512,18 @@ def _training_out(t: Training) -> dict:
     )
 
 
+def _final_fit_s(timing: dict) -> float | None:
+    """Final fit including the QSVC's final kernel matrix (recomputed on the whole set)."""
+    if timing.get("train_s") is None:
+        return None
+    return timing["train_s"] + (timing.get("train_kernel_s") or 0.0)
+
+
+def _total_train_s(s: ModelSummary) -> float | None:
+    """27/11: training time shown everywhere = CV search + final fit."""
+    return None if s.cv_search_s is None or s.train_s is None else s.cv_search_s + s.train_s
+
+
 def _model_summary(m: TrainedModel) -> ModelSummary:
     man = m.manifest
     f1 = man["cv"]["summary"].get("f1_macro", {})
@@ -525,7 +537,7 @@ def _model_summary(m: TrainedModel) -> ModelSummary:
         cv_f1_macro_std=f1.get("std"),
         cv_folds=len(man["cv"]["folds"]),
         cv_search_s=man["timing"]["cv_search_s"],
-        train_s=man["timing"]["train_s"],
+        train_s=_final_fit_s(man["timing"]),
         qubits=man["pipeline"]["qubits"] if m.model_type.value == "qsvc" else None,
         flags=man.get("flags", {}),
         deleted=m.deleted_at is not None,
@@ -597,6 +609,7 @@ def _training_report(t: Training) -> Report:
             "Cuántico" if m.model_type.value == "qsvc" else "Clásico",
             s.cv_f1_macro,
             s.cv_f1_macro_std,
+            _total_train_s(s),
             s.cv_search_s,
             s.train_s,
             s.qubits,
@@ -613,15 +626,16 @@ def _training_report(t: Training) -> Report:
             "Tipo",
             "F1 macro (CV, media)",
             "F1 macro (CV, desvío)",
+            "Entrenamiento (total) (s)",
             "Búsqueda CV (s)",
-            "Entrenamiento (s)",
+            "Ajuste final (s)",
             "Qubits",
             "Hiperparámetros elegidos",
         ],
         rows=rows,
         filters=[("Conjunto", t.dataset.name), ("Entrenamiento", f"#{t.id}")],
         audit_filters={"idEntrenamiento": t.id},
-        decimals={3: 4, 4: 4, 5: 2, 6: 2},
+        decimals={3: 4, 4: 4, 5: 2, 6: 2, 7: 2},
         notes=[
             "F1 macro de la validación cruzada estratificada de 5 pliegues (media y desvío entre "
             "pliegues). El SVM clásico es el control del QSVC, no un cuarto paradigma."

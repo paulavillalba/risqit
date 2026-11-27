@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router";
 import { ExportMenu } from "../components/overlays";
 import { api, call, type Schemas } from "../api/client";
 import { ConfusionMatrix } from "../components/results";
-import { Badge, ErrorBox, PageHeader, Pager, QueryState } from "../components/ui";
+import { Badge, ErrorBox, MetricLabel, PageHeader, Pager, QueryState } from "../components/ui";
 import { useTheme } from "../lib/theme";
 import { dateTime, int, num } from "../lib/format";
 
@@ -166,18 +166,26 @@ function ResultCard({ m }: { m: Schemas["ModelResultSummary"] }) {
         {m.display_name}
       </h3>
       <dl className="facts">
-        <dt>Tiempo por flujo</dt>
+        <dt>
+          <MetricLabel label="Inferencia / flujo" help="inference" />
+        </dt>
         <dd>{num(m.time_per_flow_ms, 3)} ms</dd>
         {m.f1_macro !== null && m.f1_macro !== undefined && (
           <>
-            <dt>F1 macro</dt>
+            <dt>
+              <MetricLabel label="F1 macro" help="f1Lab" />
+            </dt>
             <dd>
               <strong>{num(m.f1_macro)}</strong>
             </dd>
-            <dt>Precisión / recall macro</dt>
-            <dd>
-              {num(m.precision_macro)} / {num(m.recall_macro)}
-            </dd>
+            <dt>
+              <MetricLabel label="Precisión macro" help="precision" />
+            </dt>
+            <dd>{num(m.precision_macro)}</dd>
+            <dt>
+              <MetricLabel label="Exhaustividad macro" help="recall" />
+            </dt>
+            <dd>{num(m.recall_macro)}</dd>
           </>
         )}
         <dt>Conteo por clase predicha</dt>
@@ -192,9 +200,15 @@ function ResultCard({ m }: { m: Schemas["ModelResultSummary"] }) {
           <thead>
             <tr>
               <th>Clase</th>
-              <th>Precisión</th>
-              <th>Recall</th>
-              <th>F1</th>
+              <th>
+                <MetricLabel label="Precisión" help="precision" />
+              </th>
+              <th>
+                <MetricLabel label="Exhaustividad" help="recall" />
+              </th>
+              <th>
+                <MetricLabel label="F1" help="f1Lab" />
+              </th>
             </tr>
           </thead>
           <tbody>

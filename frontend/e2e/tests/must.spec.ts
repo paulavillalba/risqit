@@ -185,3 +185,23 @@ test("cerrar sesión revoca la sesión", async ({ page }) => {
   await page.goto("/panel");
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test("panel (27/11): (i) en cada métrica con mouse y teclado, «Entrenamiento (total)» y opciones legibles en tema oscuro", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("risqit-theme", "dark"));
+  await login(page, ANALYST);
+  const table = page.getByRole("table", { name: "Comparación de modelos" });
+  await expect(table.getByRole("columnheader", { name: /Entrenamiento \(total\)/ })).toBeVisible();
+  const exactitud = table.getByRole("button", { name: "Qué significa Exactitud" });
+  await exactitud.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Porcentaje del total de flujos que el modelo clasificó bien.");
+  await page.mouse.move(0, 0);
+  await table.getByRole("button", { name: "Qué significa Inferencia / flujo" }).focus();
+  await expect(page.getByRole("tooltip")).toContainText("clasificar un solo flujo nuevo");
+  // Native option lists take the option's own colors: never the same as the text.
+  const colors = await page.getByLabel("Tarea").locator("option").first().evaluate((o) => {
+    const s = getComputedStyle(o);
+    return [s.backgroundColor, s.color];
+  });
+  expect(colors[0]).not.toBe(colors[1]);
+  expect(colors[0]).not.toBe("rgba(0, 0, 0, 0)");
+});

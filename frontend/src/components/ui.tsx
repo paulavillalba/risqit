@@ -5,7 +5,7 @@ import { STATE_LABEL } from "../lib/format";
 import { InfoTip as InfoTipInline } from "./InfoTip";
 
 export { PageHeader } from "./chrome";
-export { InfoTip } from "./InfoTip";
+export { InfoTip, MetricLabel } from "./InfoTip";
 
 export function Loading({ what = "Cargando…" }: { what?: string }) {
   return (

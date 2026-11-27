@@ -1,5 +1,6 @@
 import { Info } from "lucide-react";
 import { useId, useState } from "react";
+import { METRIC_HELP, type MetricKey } from "../lib/metricHelp";
 
 /** Small (i) button that shows an explanation on hover, focus or click (keyboard reachable). */
 export function InfoTip({ text, label = "Más información" }: { text: string; label?: string }) {
@@ -25,6 +26,16 @@ export function InfoTip({ text, label = "Más información" }: { text: string; l
           {text}
         </span>
       )}
+    </span>
+  );
+}
+
+/** A metric label followed by its (i) explanation (see lib/metricHelp.ts). */
+export function MetricLabel({ label, help }: { label: string; help: MetricKey }) {
+  return (
+    <span className="metric-label">
+      {label}
+      <InfoTip text={METRIC_HELP[help]} label={`Qué significa ${label}`} />
     </span>
   );
 }

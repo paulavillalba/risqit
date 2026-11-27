@@ -27,9 +27,12 @@ import {
   PrintButton,
   QueryState,
   Segmented,
+  MetricLabel,
 } from "../components/ui";
+import type { MetricKey } from "../lib/metricHelp";
 import { MODEL_FULL, MODEL_SHORT } from "../lib/colors";
-import { dateTime, int, meanSd, num, pct, seconds, TASK_LABEL } from "../lib/format";
+import { int, meanSd, num, pct, seconds, TASK_LABEL, trainTotal } from "../lib/format";
+import { formatInstant } from "../lib/dates";
 import { useTheme } from "../lib/theme";
 
 type Task = Schemas["Task"];
@@ -108,7 +111,7 @@ export function DashboardPage() {
             </option>
           ))}
         </FilterSelect>
-        {summary.dataUpdatedAt > 0 && <span className="updated">Actualizado {dateTime(new Date(summary.dataUpdatedAt).toISOString())}</span>}
+        {summary.dataUpdatedAt > 0 && <span className="updated">Actualizado {formatInstant(summary.dataUpdatedAt)}</span>}
       </section>
 
       <QueryState query={conditions} empty={conditions.data?.length === 0}>
@@ -186,20 +189,28 @@ function Kpis({ rows, avg }: { rows: Row[]; avg: string }) {
           </div>
           <div className="kpi-big">
             <strong>{num(r.test.f1?.value)}</strong>
-            <span>F1 {avg}</span>
+            <span>
+              <MetricLabel label={`F1 ${avg}`} help="f1" />
+            </span>
           </div>
           <dl className="kpi-row">
             <div>
-              <dt>Precisión</dt>
+              <dt>
+                <MetricLabel label="Precisión" help="precision" />
+              </dt>
               <dd>{num(r.test.precision?.value)}</dd>
             </div>
             <div>
-              <dt>Exhaustividad</dt>
+              <dt>
+                <MetricLabel label="Exhaustividad" help="recall" />
+              </dt>
               <dd>{num(r.test.recall?.value)}</dd>
             </div>
             <div>
-              <dt>Entrenamiento</dt>
-              <dd>{seconds(r.times.train_s?.value)}</dd>
+              <dt>
+                <MetricLabel label="Entrenamiento (total)" help="trainTotal" />
+              </dt>
+              <dd>{seconds(trainTotal(r.times))}</dd>
             </div>
           </dl>
         </article>
@@ -239,19 +250,20 @@ function ComparisonTable({
   onSelect: (type: string) => void;
 }) {
   const { modelColor } = useTheme();
-  const cols: { head: string; get: (r: Row) => number | null | undefined; show: (r: Row) => string; low?: boolean }[] = [
-    { head: "Exactitud", get: (r) => r.test.accuracy?.value, show: (r) => meanSd(r.test.accuracy) },
-    { head: `Precisión ${avg}`, get: (r) => r.test.precision?.value, show: (r) => meanSd(r.test.precision) },
-    { head: `Exhaustividad ${avg}`, get: (r) => r.test.recall?.value, show: (r) => meanSd(r.test.recall) },
-    { head: `F1 ${avg}`, get: (r) => r.test.f1?.value, show: (r) => meanSd(r.test.f1) },
-    { head: "F1 macro (5 rep.)", get: (r) => r.test_repetitions_f1_macro?.value, show: (r) => meanSd(r.test_repetitions_f1_macro) },
-    { head: `F1 ${avg} (CV)`, get: (r) => r.cv.f1?.value, show: (r) => meanSd(r.cv.f1) },
+  const cols: { head: string; help: MetricKey; get: (r: Row) => number | null | undefined; show: (r: Row) => string; low?: boolean }[] = [
+    { head: "Exactitud", help: "accuracy", get: (r) => r.test.accuracy?.value, show: (r) => meanSd(r.test.accuracy) },
+    { head: `Precisión ${avg}`, help: "precision", get: (r) => r.test.precision?.value, show: (r) => meanSd(r.test.precision) },
+    { head: `Exhaustividad ${avg}`, help: "recall", get: (r) => r.test.recall?.value, show: (r) => meanSd(r.test.recall) },
+    { head: `F1 ${avg}`, help: "f1", get: (r) => r.test.f1?.value, show: (r) => meanSd(r.test.f1) },
+    { head: "F1 macro (5 rep.)", help: "f1Repetitions", get: (r) => r.test_repetitions_f1_macro?.value, show: (r) => meanSd(r.test_repetitions_f1_macro) },
+    { head: `F1 ${avg} (CV)`, help: "f1Cv", get: (r) => r.cv.f1?.value, show: (r) => meanSd(r.cv.f1) },
     ...(task === "binaria"
-      ? [{ head: "AUC-PR", get: (r: Row) => ap(r.model.model_type), show: (r: Row) => num(ap(r.model.model_type)) }]
+      ? [{ head: "AUC-PR", help: "aucPr" as const, get: (r: Row) => ap(r.model.model_type), show: (r: Row) => num(ap(r.model.model_type)) }]
       : []),
-    { head: "Entrenamiento", get: (r) => r.times.train_s?.value, show: (r) => seconds(r.times.train_s?.value), low: true },
+    { head: "Entrenamiento (total)", help: "trainTotal", get: (r) => trainTotal(r.times), show: (r) => seconds(trainTotal(r.times)), low: true },
     {
       head: "Inferencia / flujo",
+      help: "inference",
       get: (r) => r.times.inference_ms?.value,
       show: (r) => (r.times.inference_ms ? `${num(r.times.inference_ms.value, 3)} ms` : "—"),
       low: true,
@@ -272,7 +284,7 @@ function ComparisonTable({
               <th>Modelo</th>
               {cols.map((c) => (
                 <th key={c.head} className="num">
-                  {c.head}
+                  <MetricLabel label={c.head} help={c.help} />
                 </th>
               ))}
               <th className="no-print">
@@ -411,11 +423,19 @@ function ModelDetail({ row }: { row: Row }) {
                   <thead>
                     <tr>
                       <th>Clase</th>
-                      <th className="num">Precisión</th>
-                      <th className="num">Exhaustividad</th>
-                      <th className="num">F1</th>
+                      <th className="num">
+                        <MetricLabel label="Precisión" help="precision" />
+                      </th>
+                      <th className="num">
+                        <MetricLabel label="Exhaustividad" help="recall" />
+                      </th>
+                      <th className="num">
+                        <MetricLabel label="F1" help="f1" />
+                      </th>
                       <th className="num">Soporte</th>
-                      <th className="num">F1 (CV)</th>
+                      <th className="num">
+                        <MetricLabel label="F1 (CV)" help="f1Cv" />
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -463,7 +483,9 @@ function RecallByFamily({ data }: { data: Record<string, unknown> }) {
           <tr>
             <th>Familia</th>
             <th className="num">Flujos</th>
-            <th className="num">Exhaustividad</th>
+            <th className="num">
+              <MetricLabel label="Exhaustividad" help="recall" />
+            </th>
           </tr>
         </thead>
         <tbody>

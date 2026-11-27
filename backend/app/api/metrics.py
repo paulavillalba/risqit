@@ -143,6 +143,14 @@ def _times(values: dict, scope: MetricScope) -> Times:
     )
 
 
+def total_train_s(t: Times) -> float | None:
+    """27/11: CV search + final fit (+ the QSVC's final kernel matrix), from recorded phases."""
+    if t.cv_search_s is None or t.train_s is None:
+        return None
+    kernel = t.train_kernel_s.value if t.train_kernel_s else 0.0
+    return t.cv_search_s.value + t.train_s.value + kernel
+
+
 def _scores(values: dict, scope: MetricScope, avg: str) -> Scores:
     def get(name: str) -> MetricValue | None:
         return values.get((scope, MetricName(name), None))
@@ -233,8 +241,8 @@ def _summary_report(data: Summary) -> Report:
             sd(r.cv.f1),
             v(r.test_repetitions_f1_macro),
             sd(r.test_repetitions_f1_macro),
+            total_train_s(r.times),
             v(r.times.cv_search_s),
-            v(r.times.train_s),
             v(r.times.inference_ms),
         ]
         for r in data.rows
@@ -255,8 +263,8 @@ def _summary_report(data: Summary) -> Report:
             f"F1 {avg} (CV, desvío)",
             "F1 macro (5 repeticiones, media)",
             "F1 macro (5 repeticiones, desvío)",
+            "Entrenamiento (total) (s)",
             "Búsqueda CV (s)",
-            "Entrenamiento (s)",
             "Inferencia por flujo (ms)",
         ],
         rows=rows,
