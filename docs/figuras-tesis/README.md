@@ -72,3 +72,14 @@ uv run --no-project --python 3.12 --with cairosvg --with pillow python build_uml
 ```
 
 La disposición de las tarjetas está fijada a mano en `layouts_er.py` y `build_uml.py`. Las conexiones las traza un enrutador ortogonal (A* sobre una grilla de 8 px, con penalización por quiebres, superposiciones y cruces). En el `.drawio` los conectores quedan con sus puntos de quiebre fijos: si se mueve una tabla, conviene reacomodar los quiebres a mano (o aplicar *Estilo de conector → Ortogonal*).
+
+## Figura 12: mapa de calor de F1 macro (tarea binaria)
+
+`figura-12-mapa-calor.png` (300 ppp, 16 cm de ancho) y `.svg`. F1 macro en el conjunto de prueba común, media de las 5 repeticiones, por tamaño de la submuestra y proporción de ataque, para los cuatro modelos con una misma escala. Se lee de `runs/<condición>/r<k>/<modelo>/result.json` (comparación principal: grilla extendida para QSVC y SVM); no se reentrena nada. Las 80 celdas coinciden con `results/fig_7_4_mapa_calor_f1.csv`.
+
+```bash
+FIG_FONTS=/ruta/a/fuentes uv run --no-project --python 3.12 --with matplotlib --with numpy \
+    python docs/figuras-tesis/fuente/figura_12_mapa_calor.py
+```
+
+Fuente: Times New Roman si está instalada; si no, Tinos (`tinos-{400,700}.ttf` en `FIG_FONTS`, mismas métricas). El SVG deja el texto como texto, con Times New Roman primero.
