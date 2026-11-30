@@ -1,0 +1,2338 @@
+{
+ "classes": [
+  {
+   "py": "Alert",
+   "table": "alerta",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idAlerta",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "request_id",
+     "db": "idSolicitud",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "solicitud.idSolicitud"
+     ],
+     "ondelete": [
+      "RESTRICT"
+     ]
+    },
+    {
+     "py": "assignee_id",
+     "db": "idUsuario",
+     "pytype": "int | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [
+      "usuario.idUsuario"
+     ],
+     "ondelete": [
+      "RESTRICT"
+     ]
+    },
+    {
+     "py": "state",
+     "db": "estadoAlerta",
+     "pytype": "<enum 'AlertState'>",
+     "enum": "enumEstadoAlerta",
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "created_at",
+     "db": "fechaCreacionAlerta",
+     "pytype": "<class 'datetime.datetime'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "closed_at",
+     "db": "fechaCierreAlerta",
+     "pytype": "datetime.datetime | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  },
+  {
+   "py": "AlertComment",
+   "table": "comentarioAlerta",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idComentarioAlerta",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "alert_id",
+     "db": "idAlerta",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "alerta.idAlerta"
+     ],
+     "ondelete": [
+      "RESTRICT"
+     ]
+    },
+    {
+     "py": "user_id",
+     "db": "idUsuario",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "usuario.idUsuario"
+     ],
+     "ondelete": [
+      "RESTRICT"
+     ]
+    },
+    {
+     "py": "text",
+     "db": "textoComentarioAlerta",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "created_at",
+     "db": "fechaComentarioAlerta",
+     "pytype": "<class 'datetime.datetime'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  },
+  {
+   "py": "AuditEvent",
+   "table": "registroEvento",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idRegistroEvento",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "user_id",
+     "db": "idUsuario",
+     "pytype": "int | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [
+      "usuario.idUsuario"
+     ],
+     "ondelete": [
+      "RESTRICT"
+     ]
+    },
+    {
+     "py": "event_type",
+     "db": "tipoRegistroEvento",
+     "pytype": "<enum 'EventType'>",
+     "enum": "enumTipoEvento",
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "occurred_at",
+     "db": "fechaRegistroEvento",
+     "pytype": "<class 'datetime.datetime'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "ip",
+     "db": "ipRegistroEvento",
+     "pytype": "str | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "detail",
+     "db": "detalleRegistroEvento",
+     "pytype": "dict[str, Any]",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  },
+  {
+   "py": "Classification",
+   "table": "clasificacion",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idClasificacion",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "request_id",
+     "db": "idSolicitud",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "solicitud.idSolicitud"
+     ],
+     "ondelete": [
+      "CASCADE"
+     ]
+    },
+    {
+     "py": "model_id",
+     "db": "idModelo",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "modelo.idModelo"
+     ],
+     "ondelete": [
+      "RESTRICT"
+     ]
+    },
+    {
+     "py": "state",
+     "db": "estadoClasificacion",
+     "pytype": "<enum 'JobState'>",
+     "enum": "enumEstadoTrabajo",
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "predicted_class",
+     "db": "claseClasificacion",
+     "pytype": "app.db.enums.TrafficClass | None",
+     "enum": "enumClase",
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "score",
+     "db": "puntajeClasificacion",
+     "pytype": "float | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "time_ms",
+     "db": "tiempoMsClasificacion",
+     "pytype": "float | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "attempts",
+     "db": "intentosClasificacion",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "error",
+     "db": "errorClasificacion",
+     "pytype": "str | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "created_at",
+     "db": "fechaCreacionClasificacion",
+     "pytype": "<class 'datetime.datetime'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "started_at",
+     "db": "fechaInicioClasificacion",
+     "pytype": "datetime.datetime | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "finished_at",
+     "db": "fechaFinClasificacion",
+     "pytype": "datetime.datetime | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  },
+  {
+   "py": "ClassificationRequest",
+   "table": "solicitud",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idSolicitud",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "user_id",
+     "db": "idUsuario",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "usuario.idUsuario"
+     ],
+     "ondelete": [
+      "RESTRICT"
+     ]
+    },
+    {
+     "py": "origin",
+     "db": "origenSolicitud",
+     "pytype": "<enum 'FlowOrigin'>",
+     "enum": "enumOrigenFlujo",
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "task",
+     "db": "tareaSolicitud",
+     "pytype": "<enum 'Task'>",
+     "enum": "enumTarea",
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "requested_at",
+     "db": "fechaSolicitud",
+     "pytype": "<class 'datetime.datetime'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "test_flow_id",
+     "db": "codigoPruebaSolicitud",
+     "pytype": "int | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "true_label",
+     "db": "etiquetaRealSolicitud",
+     "pytype": "app.db.enums.TrafficClass | None",
+     "enum": "enumClase",
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "features",
+     "db": "atributosSolicitud",
+     "pytype": "dict[str, Any] | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "batch_id",
+     "db": "loteSolicitud",
+     "pytype": "uuid.UUID | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  },
+  {
+   "py": "Dataset",
+   "table": "conjuntoDatos",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idConjuntoDatos",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "user_id",
+     "db": "idUsuario",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "usuario.idUsuario"
+     ],
+     "ondelete": [
+      "RESTRICT"
+     ]
+    },
+    {
+     "py": "name",
+     "db": "nombreConjuntoDatos",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "purpose",
+     "db": "propositoConjuntoDatos",
+     "pytype": "<enum 'DatasetPurpose'>",
+     "enum": "enumPropositoConjunto",
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "label_column",
+     "db": "columnaEtiquetaConjuntoDatos",
+     "pytype": "str | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "raw_sha256",
+     "db": "hashOrigenConjuntoDatos",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "sha256",
+     "db": "hashConjuntoDatos",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "path",
+     "db": "rutaConjuntoDatos",
+     "pytype": "str | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "raw_rows",
+     "db": "filasOrigenConjuntoDatos",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "raw_columns",
+     "db": "columnasOrigenConjuntoDatos",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "rows",
+     "db": "filasConjuntoDatos",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "columns",
+     "db": "columnasConjuntoDatos",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "report",
+     "db": "informeConjuntoDatos",
+     "pytype": "dict[str, Any]",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "uploaded_at",
+     "db": "fechaCargaConjuntoDatos",
+     "pytype": "<class 'datetime.datetime'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "expires_at",
+     "db": "fechaVencimientoConjuntoDatos",
+     "pytype": "<class 'datetime.datetime'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "deleted_at",
+     "db": "fechaEliminacionConjuntoDatos",
+     "pytype": "datetime.datetime | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "deletion_reason",
+     "db": "motivoEliminacionConjuntoDatos",
+     "pytype": "app.db.enums.DeletionReason | None",
+     "enum": "enumMotivoEliminacion",
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  },
+  {
+   "py": "DatasetClass",
+   "table": "claseConjunto",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idClaseConjunto",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "dataset_id",
+     "db": "idConjuntoDatos",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "conjuntoDatos.idConjuntoDatos"
+     ],
+     "ondelete": [
+      "RESTRICT"
+     ]
+    },
+    {
+     "py": "name",
+     "db": "nombreClaseConjunto",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "count",
+     "db": "cantidadClaseConjunto",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  },
+  {
+   "py": "DatasetClassification",
+   "table": "clasificacionConjunto",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idClasificacionConjunto",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "training_id",
+     "db": "idEntrenamiento",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "entrenamiento.idEntrenamiento"
+     ],
+     "ondelete": [
+      "RESTRICT"
+     ]
+    },
+    {
+     "py": "dataset_id",
+     "db": "idConjuntoDatos",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "conjuntoDatos.idConjuntoDatos"
+     ],
+     "ondelete": [
+      "RESTRICT"
+     ]
+    },
+    {
+     "py": "user_id",
+     "db": "idUsuario",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "usuario.idUsuario"
+     ],
+     "ondelete": [
+      "RESTRICT"
+     ]
+    },
+    {
+     "py": "state",
+     "db": "estadoClasificacionConjunto",
+     "pytype": "<enum 'JobState'>",
+     "enum": "enumEstadoTrabajo",
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "attempts",
+     "db": "intentosClasificacionConjunto",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "error",
+     "db": "errorClasificacionConjunto",
+     "pytype": "str | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "path",
+     "db": "rutaClasificacionConjunto",
+     "pytype": "str | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "sha256",
+     "db": "hashClasificacionConjunto",
+     "pytype": "str | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "created_at",
+     "db": "fechaCreacionClasificacionConjunto",
+     "pytype": "<class 'datetime.datetime'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "started_at",
+     "db": "fechaInicioClasificacionConjunto",
+     "pytype": "datetime.datetime | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "finished_at",
+     "db": "fechaFinClasificacionConjunto",
+     "pytype": "datetime.datetime | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "deleted_at",
+     "db": "fechaEliminacionClasificacionConjunto",
+     "pytype": "datetime.datetime | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  },
+  {
+   "py": "Feedback",
+   "table": "retroalimentacion",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idRetroalimentacion",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "request_id",
+     "db": "idSolicitud",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "solicitud.idSolicitud"
+     ],
+     "ondelete": [
+      "RESTRICT"
+     ]
+    },
+    {
+     "py": "user_id",
+     "db": "idUsuario",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "usuario.idUsuario"
+     ],
+     "ondelete": [
+      "RESTRICT"
+     ]
+    },
+    {
+     "py": "true_class",
+     "db": "claseRetroalimentacion",
+     "pytype": "<enum 'TrafficClass'>",
+     "enum": "enumClase",
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "origin",
+     "db": "origenRetroalimentacion",
+     "pytype": "<enum 'FeedbackOrigin'>",
+     "enum": "enumOrigenRetroalimentacion",
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "recorded_at",
+     "db": "fechaRetroalimentacion",
+     "pytype": "<class 'datetime.datetime'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  },
+  {
+   "py": "Model",
+   "table": "modelo",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idModelo",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "version",
+     "db": "versionModelo",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "model_type",
+     "db": "tipoModelo",
+     "pytype": "<enum 'ModelType'>",
+     "enum": "enumTipoModelo",
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "task",
+     "db": "tareaModelo",
+     "pytype": "<enum 'Task'>",
+     "enum": "enumTarea",
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "size",
+     "db": "tamanoModelo",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "attack_proportion",
+     "db": "proporcionAtaqueModelo",
+     "pytype": "<class 'decimal.Decimal'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "path",
+     "db": "rutaModelo",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "sha256",
+     "db": "hashModelo",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "predictions_sha256",
+     "db": "hashPrediccionesModelo",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "manifest",
+     "db": "manifiestoModelo",
+     "pytype": "dict[str, Any]",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "active",
+     "db": "activoModelo",
+     "pytype": "<class 'bool'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "registered_at",
+     "db": "fechaRegistroModelo",
+     "pytype": "<class 'datetime.datetime'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  },
+  {
+   "py": "ModelMetric",
+   "table": "metricaModelo",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idMetricaModelo",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "model_id",
+     "db": "idModelo",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "modelo.idModelo"
+     ],
+     "ondelete": [
+      "CASCADE"
+     ]
+    },
+    {
+     "py": "scope",
+     "db": "alcanceMetricaModelo",
+     "pytype": "<enum 'MetricScope'>",
+     "enum": "enumAlcanceMetrica",
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "name",
+     "db": "nombreMetricaModelo",
+     "pytype": "<enum 'MetricName'>",
+     "enum": "enumMetrica",
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "traffic_class",
+     "db": "claseMetricaModelo",
+     "pytype": "app.db.enums.TrafficClass | None",
+     "enum": "enumClase",
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "value",
+     "db": "valorMetricaModelo",
+     "pytype": "<class 'float'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "std",
+     "db": "desvioMetricaModelo",
+     "pytype": "float | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "count",
+     "db": "cantidadMetricaModelo",
+     "pytype": "int | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  },
+  {
+   "py": "PermissionRow",
+   "table": "permiso",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idPermiso",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "code",
+     "db": "codigoPermiso",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "name",
+     "db": "nombrePermiso",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "description",
+     "db": "descripcionPermiso",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  },
+  {
+   "py": "Profile",
+   "table": "perfil",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idPerfil",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "name",
+     "db": "nombrePerfil",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "description",
+     "db": "descripcionPerfil",
+     "pytype": "str | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "active",
+     "db": "activoPerfil",
+     "pytype": "<class 'bool'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "created_at",
+     "db": "fechaCreacionPerfil",
+     "pytype": "<class 'datetime.datetime'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  },
+  {
+   "py": "ProfilePermission",
+   "table": "perfilPermiso",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idPerfilPermiso",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "profile_id",
+     "db": "idPerfil",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "perfil.idPerfil"
+     ],
+     "ondelete": [
+      "CASCADE"
+     ]
+    },
+    {
+     "py": "permission_id",
+     "db": "idPermiso",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "permiso.idPermiso"
+     ],
+     "ondelete": [
+      "RESTRICT"
+     ]
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  },
+  {
+   "py": "Setting",
+   "table": "configuracion",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idConfiguracion",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "key",
+     "db": "claveConfiguracion",
+     "pytype": "<enum 'SettingKey'>",
+     "enum": "enumClaveConfiguracion",
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "value",
+     "db": "valorConfiguracion",
+     "pytype": "Any",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "description",
+     "db": "descripcionConfiguracion",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  },
+  {
+   "py": "TrainedModel",
+   "table": "modeloEntrenado",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idModeloEntrenado",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "training_id",
+     "db": "idEntrenamiento",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "entrenamiento.idEntrenamiento"
+     ],
+     "ondelete": [
+      "RESTRICT"
+     ]
+    },
+    {
+     "py": "model_type",
+     "db": "tipoModeloEntrenado",
+     "pytype": "<enum 'ModelType'>",
+     "enum": "enumTipoModelo",
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "path",
+     "db": "rutaModeloEntrenado",
+     "pytype": "str | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "sha256",
+     "db": "hashModeloEntrenado",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "manifest",
+     "db": "manifiestoModeloEntrenado",
+     "pytype": "dict[str, Any]",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "deleted_at",
+     "db": "fechaEliminacionModeloEntrenado",
+     "pytype": "datetime.datetime | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  },
+  {
+   "py": "Training",
+   "table": "entrenamiento",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idEntrenamiento",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "dataset_id",
+     "db": "idConjuntoDatos",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "conjuntoDatos.idConjuntoDatos"
+     ],
+     "ondelete": [
+      "RESTRICT"
+     ]
+    },
+    {
+     "py": "user_id",
+     "db": "idUsuario",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "usuario.idUsuario"
+     ],
+     "ondelete": [
+      "RESTRICT"
+     ]
+    },
+    {
+     "py": "state",
+     "db": "estadoEntrenamiento",
+     "pytype": "<enum 'JobState'>",
+     "enum": "enumEstadoTrabajo",
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "attempts",
+     "db": "intentosEntrenamiento",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "error",
+     "db": "errorEntrenamiento",
+     "pytype": "str | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "created_at",
+     "db": "fechaCreacionEntrenamiento",
+     "pytype": "<class 'datetime.datetime'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "started_at",
+     "db": "fechaInicioEntrenamiento",
+     "pytype": "datetime.datetime | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "finished_at",
+     "db": "fechaFinEntrenamiento",
+     "pytype": "datetime.datetime | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  },
+  {
+   "py": "User",
+   "table": "usuario",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idUsuario",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "profile_id",
+     "db": "idPerfil",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "perfil.idPerfil"
+     ],
+     "ondelete": [
+      "RESTRICT"
+     ]
+    },
+    {
+     "py": "username",
+     "db": "nombreUsuario",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "full_name",
+     "db": "nombreCompletoUsuario",
+     "pytype": "str | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "password_hash",
+     "db": "hashContrasenaUsuario",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "active",
+     "db": "activoUsuario",
+     "pytype": "<class 'bool'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "failed_attempts",
+     "db": "intentosFallidosUsuario",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "locked_until",
+     "db": "fechaFinBloqueoUsuario",
+     "pytype": "datetime.datetime | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "created_at",
+     "db": "fechaAltaUsuario",
+     "pytype": "<class 'datetime.datetime'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "email",
+     "db": "correoUsuario",
+     "pytype": "str | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "recovery_token_hash",
+     "db": "hashTokenRecuperacionUsuario",
+     "pytype": "str | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "recovery_code_hash",
+     "db": "hashCodigoRecuperacionUsuario",
+     "pytype": "str | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "recovery_expires_at",
+     "db": "fechaVencimientoRecuperacionUsuario",
+     "pytype": "datetime.datetime | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "recovery_attempts",
+     "db": "intentosRecuperacionUsuario",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "must_change_password",
+     "db": "debeCambiarContrasenaUsuario",
+     "pytype": "<class 'bool'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  },
+  {
+   "py": "UserSession",
+   "table": "sesion",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idSesion",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "user_id",
+     "db": "idUsuario",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [
+      "usuario.idUsuario"
+     ],
+     "ondelete": [
+      "CASCADE"
+     ]
+    },
+    {
+     "py": "token_hash",
+     "db": "hashTokenSesion",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "started_at",
+     "db": "fechaInicioSesion",
+     "pytype": "<class 'datetime.datetime'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "last_activity_at",
+     "db": "fechaUltimaActividadSesion",
+     "pytype": "<class 'datetime.datetime'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "revoked_at",
+     "db": "fechaRevocacionSesion",
+     "pytype": "datetime.datetime | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  },
+  {
+   "py": "Worker",
+   "table": "trabajador",
+   "attrs": [
+    {
+     "py": "id",
+     "db": "idTrabajador",
+     "pytype": "<class 'int'>",
+     "enum": null,
+     "nullable": false,
+     "pk": true,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "name",
+     "db": "nombreTrabajador",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "worker_type",
+     "db": "tipoTrabajador",
+     "pytype": "<enum 'WorkerType'>",
+     "enum": "enumTipoTrabajador",
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "started_at",
+     "db": "fechaInicioTrabajador",
+     "pytype": "<class 'datetime.datetime'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "heartbeat_at",
+     "db": "fechaLatidoTrabajador",
+     "pytype": "<class 'datetime.datetime'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    }
+   ],
+   "methods": [
+    "__init__"
+   ]
+  }
+ ],
+ "enums": [
+  {
+   "py": "Task",
+   "pg": "enumTarea",
+   "values": [
+    "binaria",
+    "multiclase"
+   ],
+   "mapped": true
+  },
+  {
+   "py": "ModelType",
+   "pg": "enumTipoModelo",
+   "values": [
+    "rf",
+    "xgb",
+    "qsvc",
+    "svm"
+   ],
+   "mapped": true
+  },
+  {
+   "py": "TrafficClass",
+   "pg": "enumClase",
+   "values": [
+    "Benigno",
+    "Ataque",
+    "DoS",
+    "DDoS",
+    "PortScan",
+    "FuerzaBruta",
+    "Web",
+    "Botnet"
+   ],
+   "mapped": true
+  },
+  {
+   "py": "FlowOrigin",
+   "pg": "enumOrigenFlujo",
+   "values": [
+    "prueba",
+    "manual",
+    "lote",
+    "simulacion"
+   ],
+   "mapped": true
+  },
+  {
+   "py": "JobState",
+   "pg": "enumEstadoTrabajo",
+   "values": [
+    "pendiente",
+    "en_proceso",
+    "completado",
+    "fallido"
+   ],
+   "mapped": true
+  },
+  {
+   "py": "MetricScope",
+   "pg": "enumAlcanceMetrica",
+   "values": [
+    "validacion_cruzada",
+    "prueba",
+    "prueba_repeticiones"
+   ],
+   "mapped": true
+  },
+  {
+   "py": "MetricName",
+   "pg": "enumMetrica",
+   "values": [
+    "accuracy",
+    "precision_macro",
+    "recall_macro",
+    "f1_macro",
+    "precision_micro",
+    "recall_micro",
+    "f1_micro",
+    "precision",
+    "recall",
+    "f1",
+    "soporte",
+    "tiempo_busqueda_cv_s",
+    "tiempo_kernel_cv_s",
+    "tiempo_entrenamiento_s",
+    "tiempo_kernel_entrenamiento_s",
+    "tiempo_inferencia_ms"
+   ],
+   "mapped": true
+  },
+  {
+   "py": "EventType",
+   "pg": "enumTipoEvento",
+   "values": [
+    "inicio_sesion",
+    "inicio_sesion_fallido",
+    "bloqueo_usuario",
+    "cierre_sesion",
+    "cambio_contrasena",
+    "alta_usuario",
+    "modificacion_usuario",
+    "desactivacion_usuario",
+    "alta_perfil",
+    "modificacion_perfil",
+    "desactivacion_perfil",
+    "cambio_permisos_perfil",
+    "registro_modelo",
+    "rechazo_artefacto",
+    "cambio_modelo_activo",
+    "cambio_configuracion",
+    "clasificacion_lote",
+    "acceso_denegado",
+    "carga_conjunto",
+    "eliminacion_conjunto",
+    "alta_entrenamiento",
+    "fin_entrenamiento",
+    "alta_clasificacion_conjunto",
+    "cambio_estado_alerta",
+    "asignacion_alerta",
+    "comentario_alerta",
+    "retroalimentacion",
+    "inicio_simulacion",
+    "fin_simulacion",
+    "exportacion",
+    "solicitud_recuperacion",
+    "restablecimiento_contrasena",
+    "envio_correo",
+    "fallo_envio_correo",
+    "cambio_contrasena_obligatorio",
+    "desbloqueo_usuario"
+   ],
+   "mapped": true
+  },
+  {
+   "py": "SettingKey",
+   "pg": "enumClaveConfiguracion",
+   "values": [
+    "lote_tamano_maximo_mb",
+    "lote_filas_maximas_qsvc",
+    "conjunto_tamano_maximo_mb",
+    "conjunto_atributos_minimos",
+    "conjunto_clases_maximas",
+    "conjunto_filas_minimas_clase",
+    "conjunto_filas_maximas_entrenamiento",
+    "conjunto_filas_maximas_clasificacion",
+    "conjunto_retencion_dias",
+    "entrenamiento_tiempo_maximo_min",
+    "simulacion_tasa_maxima"
+   ],
+   "mapped": true
+  },
+  {
+   "py": "DatasetPurpose",
+   "pg": "enumPropositoConjunto",
+   "values": [
+    "entrenamiento",
+    "clasificacion"
+   ],
+   "mapped": true
+  },
+  {
+   "py": "DeletionReason",
+   "pg": "enumMotivoEliminacion",
+   "values": [
+    "retencion",
+    "pedido"
+   ],
+   "mapped": true
+  },
+  {
+   "py": "AlertState",
+   "pg": "enumEstadoAlerta",
+   "values": [
+    "nueva",
+    "en_revision",
+    "confirmada",
+    "falso_positivo"
+   ],
+   "mapped": true
+  },
+  {
+   "py": "FeedbackOrigin",
+   "pg": "enumOrigenRetroalimentacion",
+   "values": [
+    "alerta",
+    "historial"
+   ],
+   "mapped": true
+  },
+  {
+   "py": "WorkerType",
+   "pg": "enumTipoTrabajador",
+   "values": [
+    "cuantico",
+    "entrenamiento"
+   ],
+   "mapped": true
+  }
+ ],
+ "relationships": [
+  {
+   "owner": "Classification",
+   "key": "request",
+   "target": "ClassificationRequest",
+   "uselist": false,
+   "delete_orphan": false,
+   "cascade": [
+    "merge",
+    "save-update"
+   ],
+   "back_populates": "classifications",
+   "direction": "MANYTOONE",
+   "fk_cols": [
+    "idSolicitud"
+   ]
+  },
+  {
+   "owner": "Classification",
+   "key": "model",
+   "target": "Model",
+   "uselist": false,
+   "delete_orphan": false,
+   "cascade": [
+    "merge",
+    "save-update"
+   ],
+   "back_populates": null,
+   "direction": "MANYTOONE",
+   "fk_cols": [
+    "idModelo"
+   ]
+  },
+  {
+   "owner": "ClassificationRequest",
+   "key": "classifications",
+   "target": "Classification",
+   "uselist": true,
+   "delete_orphan": true,
+   "cascade": [
+    "delete",
+    "delete-orphan",
+    "expunge",
+    "merge",
+    "refresh-expire",
+    "save-update"
+   ],
+   "back_populates": "request",
+   "direction": "ONETOMANY",
+   "fk_cols": [
+    "idSolicitud"
+   ]
+  },
+  {
+   "owner": "Dataset",
+   "key": "classes",
+   "target": "DatasetClass",
+   "uselist": true,
+   "delete_orphan": false,
+   "cascade": [
+    "merge",
+    "save-update"
+   ],
+   "back_populates": "dataset",
+   "direction": "ONETOMANY",
+   "fk_cols": [
+    "idConjuntoDatos"
+   ]
+  },
+  {
+   "owner": "Dataset",
+   "key": "user",
+   "target": "User",
+   "uselist": false,
+   "delete_orphan": false,
+   "cascade": [
+    "merge",
+    "save-update"
+   ],
+   "back_populates": null,
+   "direction": "MANYTOONE",
+   "fk_cols": [
+    "idUsuario"
+   ]
+  },
+  {
+   "owner": "DatasetClass",
+   "key": "dataset",
+   "target": "Dataset",
+   "uselist": false,
+   "delete_orphan": false,
+   "cascade": [
+    "merge",
+    "save-update"
+   ],
+   "back_populates": "classes",
+   "direction": "MANYTOONE",
+   "fk_cols": [
+    "idConjuntoDatos"
+   ]
+  },
+  {
+   "owner": "DatasetClassification",
+   "key": "training",
+   "target": "Training",
+   "uselist": false,
+   "delete_orphan": false,
+   "cascade": [
+    "merge",
+    "save-update"
+   ],
+   "back_populates": null,
+   "direction": "MANYTOONE",
+   "fk_cols": [
+    "idEntrenamiento"
+   ]
+  },
+  {
+   "owner": "DatasetClassification",
+   "key": "dataset",
+   "target": "Dataset",
+   "uselist": false,
+   "delete_orphan": false,
+   "cascade": [
+    "merge",
+    "save-update"
+   ],
+   "back_populates": null,
+   "direction": "MANYTOONE",
+   "fk_cols": [
+    "idConjuntoDatos"
+   ]
+  },
+  {
+   "owner": "DatasetClassification",
+   "key": "user",
+   "target": "User",
+   "uselist": false,
+   "delete_orphan": false,
+   "cascade": [
+    "merge",
+    "save-update"
+   ],
+   "back_populates": null,
+   "direction": "MANYTOONE",
+   "fk_cols": [
+    "idUsuario"
+   ]
+  },
+  {
+   "owner": "Profile",
+   "key": "permission_links",
+   "target": "ProfilePermission",
+   "uselist": true,
+   "delete_orphan": true,
+   "cascade": [
+    "delete",
+    "delete-orphan",
+    "expunge",
+    "merge",
+    "refresh-expire",
+    "save-update"
+   ],
+   "back_populates": "profile",
+   "direction": "ONETOMANY",
+   "fk_cols": [
+    "idPerfil"
+   ]
+  },
+  {
+   "owner": "ProfilePermission",
+   "key": "profile",
+   "target": "Profile",
+   "uselist": false,
+   "delete_orphan": false,
+   "cascade": [
+    "merge",
+    "save-update"
+   ],
+   "back_populates": "permission_links",
+   "direction": "MANYTOONE",
+   "fk_cols": [
+    "idPerfil"
+   ]
+  },
+  {
+   "owner": "ProfilePermission",
+   "key": "permission",
+   "target": "PermissionRow",
+   "uselist": false,
+   "delete_orphan": false,
+   "cascade": [
+    "merge",
+    "save-update"
+   ],
+   "back_populates": null,
+   "direction": "MANYTOONE",
+   "fk_cols": [
+    "idPermiso"
+   ]
+  },
+  {
+   "owner": "TrainedModel",
+   "key": "training",
+   "target": "Training",
+   "uselist": false,
+   "delete_orphan": false,
+   "cascade": [
+    "merge",
+    "save-update"
+   ],
+   "back_populates": "models",
+   "direction": "MANYTOONE",
+   "fk_cols": [
+    "idEntrenamiento"
+   ]
+  },
+  {
+   "owner": "Training",
+   "key": "dataset",
+   "target": "Dataset",
+   "uselist": false,
+   "delete_orphan": false,
+   "cascade": [
+    "merge",
+    "save-update"
+   ],
+   "back_populates": null,
+   "direction": "MANYTOONE",
+   "fk_cols": [
+    "idConjuntoDatos"
+   ]
+  },
+  {
+   "owner": "Training",
+   "key": "user",
+   "target": "User",
+   "uselist": false,
+   "delete_orphan": false,
+   "cascade": [
+    "merge",
+    "save-update"
+   ],
+   "back_populates": null,
+   "direction": "MANYTOONE",
+   "fk_cols": [
+    "idUsuario"
+   ]
+  },
+  {
+   "owner": "Training",
+   "key": "models",
+   "target": "TrainedModel",
+   "uselist": true,
+   "delete_orphan": false,
+   "cascade": [
+    "merge",
+    "save-update"
+   ],
+   "back_populates": "training",
+   "direction": "ONETOMANY",
+   "fk_cols": [
+    "idEntrenamiento"
+   ]
+  },
+  {
+   "owner": "User",
+   "key": "profile",
+   "target": "Profile",
+   "uselist": false,
+   "delete_orphan": false,
+   "cascade": [
+    "merge",
+    "save-update"
+   ],
+   "back_populates": null,
+   "direction": "MANYTOONE",
+   "fk_cols": [
+    "idPerfil"
+   ]
+  },
+  {
+   "owner": "UserSession",
+   "key": "user",
+   "target": "User",
+   "uselist": false,
+   "delete_orphan": false,
+   "cascade": [
+    "merge",
+    "save-update"
+   ],
+   "back_populates": null,
+   "direction": "MANYTOONE",
+   "fk_cols": [
+    "idUsuario"
+   ]
+  }
+ ],
+ "other_enums": [
+  "Permission",
+  "Severity"
+ ]
+}
