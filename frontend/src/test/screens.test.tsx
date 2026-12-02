@@ -2,7 +2,8 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toApiError } from "../api/client";
 import { ScoreCell } from "../components/results";
-import { AlertDetailPage } from "../pages/Alerts";
+import { DashboardPage } from "../pages/Dashboard";
+import { TrainingDetailPage } from "../pages/Trainings";
 import { ClassifyPage } from "../pages/Classify";
 import { DatasetsPage, NewDatasetPage } from "../pages/Datasets";
 import { AccountPage } from "../pages/Account";
@@ -28,14 +29,12 @@ const request = {
   task: "binaria",
   origin: "prueba",
   requested_at: "2026-11-23T10:00:00Z",
-  username: "synthetic-analista",
+  username: "synthetic-investigador",
   test_flow_id: 123,
   true_label: "Ataque",
   results: [result("rf", "Ataque"), result("xgb", "Benigno"), result("qsvc", "Ataque")],
   disagreement: true,
   features: null,
-  verdict: null,
-  alert: { id: 3, state: "nueva", severity: "media" },
 };
 const limits = {
   max_mb: 50, min_attributes: 2, min_classes: 2, max_classes: 10, min_rows_per_class: 10, max_train_rows: 2000,
@@ -76,7 +75,7 @@ const ATTRS = { task: "binaria", features: ["Flow Duration", "Total Fwd Packets"
 
 test("clasificación manual: el formulario indica qué atributo falla, sin llamar a la API", async () => {
   const calls = mockApi({
-    "GET /api/auth/me": synthMe("Analista"),
+    "GET /api/auth/me": synthMe("Investigador"),
     "GET /api/test-flows": { items: [], total: 0, page: 1, page_size: 10 },
     "GET /api/classify/attributes": ATTRS,
   });
@@ -98,7 +97,7 @@ test("clasificación manual: el formulario indica qué atributo falla, sin llama
 
 test("clasificación manual: una fila CSV inválida muestra el atributo que indica la API", async () => {
   mockApi({
-    "GET /api/auth/me": synthMe("Analista"),
+    "GET /api/auth/me": synthMe("Investigador"),
     "GET /api/test-flows": { items: [], total: 0, page: 1, page_size: 10 },
     "GET /api/classify/attributes": ATTRS,
     "POST /api/classify/manual": reply(422, {
@@ -117,7 +116,7 @@ test("clasificación manual: una fila CSV inválida muestra el atributo que indi
 test("clasificar un flujo de prueba abre el panel con la etiqueta real, los tres modelos y el QSVC procesando", async () => {
   const pending = { ...request, results: [result("rf", "Ataque"), result("xgb", "Ataque"), result("qsvc", null, "pendiente")], disagreement: false };
   const calls = mockApi({
-    "GET /api/auth/me": synthMe("Analista"),
+    "GET /api/auth/me": synthMe("Investigador"),
     "GET /api/test-flows": { items: [{ flow_id: 123, true_label: "Ataque", family: "DoS" }], total: 1, page: 1, page_size: 10 },
     "GET /api/test-flows/123": {
       flow_id: 123, true_label: "Ataque", family: "DoS", attributes_unavailable: null,
@@ -147,7 +146,7 @@ test.each([
   [true, false],
 ])("confirmar un conjunto: checklist ok=%s → botón deshabilitado=%s", async (ok, disabled) => {
   mockApi({
-    "GET /api/auth/me": synthMe("Analista"),
+    "GET /api/auth/me": synthMe("Investigador"),
     "GET /api/datasets/limits": limits,
     "POST /api/datasets/analyze": report(ok),
   });
@@ -164,7 +163,7 @@ test.each([
 
 test("confirmar reenvía el mismo archivo con la huella del análisis", async () => {
   const calls = mockApi({
-    "GET /api/auth/me": synthMe("Analista"),
+    "GET /api/auth/me": synthMe("Investigador"),
     "GET /api/datasets/limits": limits,
     "POST /api/datasets/analyze": report(true),
     "POST /api/datasets": reply(201, { id: 9 }),
@@ -188,7 +187,7 @@ test("confirmar reenvía el mismo archivo con la huella del análisis", async ()
 
 test("puertos: el analista puede volver a incluir una columna; se reanaliza y se ve la advertencia", async () => {
   const calls = mockApi({
-    "GET /api/auth/me": synthMe("Analista"),
+    "GET /api/auth/me": synthMe("Investigador"),
     "GET /api/datasets/limits": limits,
     "POST /api/datasets/analyze": (url: URL) => {
       const kept = url.searchParams.getAll("keep_ports");
@@ -210,59 +209,132 @@ test("puertos: el analista puede volver a incluir una columna; se reanaliza y se
   expect(calls.length).toBeGreaterThan(0);
 });
 
-describe("el perfil Auditor no ve ningún control de modificación", () => {
+describe("replanteo 01/12: sin veredictos y Lector de solo lectura", () => {
   test("historial: sin veredicto ni exportación de retroalimentación", async () => {
     mockApi({
-      "GET /api/auth/me": synthMe("Auditor"),
+      "GET /api/auth/me": synthMe("Investigador"),
       "GET /api/history": { items: [request], total: 1, page: 1, page_size: 20 },
     });
     renderWith(<HistoryPage />);
     await userEvent.click(await screen.findByRole("button", { name: "Detalle" }));
     expect(screen.getByText("Los modelos no coinciden en la clase predicha.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Guardar veredicto" })).toBeNull();
-    expect(screen.queryByText("Exportar retroalimentación")).toBeNull();
+    expect(screen.queryByText(/Retroalimentación/)).toBeNull();
+    expect(screen.queryByText(/veredicto/i)).toBeNull();
   });
 
-  test("alerta: sin asignar, cambiar estado ni comentar", async () => {
-    mockApi({
-      "GET /api/auth/me": synthMe("Auditor"),
-      "GET /api/alerts/3": {
-        id: 3, state: "nueva", severity: "media", assignee: null, created_at: "2026-11-23T10:00:00Z", closed_at: null,
-        comments: 0, request, comment_history: [],
-      },
-    });
-    renderWith(
-      <Routes>
-        <Route path="/alertas/:id" element={<AlertDetailPage />} />
-      </Routes>,
-      { path: "/alertas/3" },
-    );
-    expect(await screen.findByText("Solicitud clasificada (Binaria)")).toBeTruthy();
-    expect(screen.queryByText("Gestionar")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Confirmar|falso positivo|Comentar|revisión/ })).toBeNull();
-  });
-
-  test("conjuntos: sin botón para subir", async () => {
-    mockApi({ "GET /api/auth/me": synthMe("Auditor"), "GET /api/datasets": [] });
+  test("conjuntos: quien ve todos pero no gestiona no tiene botón para subir", async () => {
+    const me = { ...synthMe("Lector"), permissions: ["ver_laboratorio", "ver_todos_los_conjuntos"] };
+    mockApi({ "GET /api/auth/me": me, "GET /api/datasets": [] });
     renderWith(<DatasetsPage />);
     expect(await screen.findByText(/Ves los conjuntos de todos los usuarios/)).toBeTruthy();
     expect(screen.queryByText("Subir conjunto")).toBeNull();
   });
 
-  test("el analista sí ve los controles (control positivo)", async () => {
+  test("entrenamiento ajeno: el Lector no tiene enlace al conjunto ni puede clasificar", async () => {
     mockApi({
-      "GET /api/auth/me": synthMe("Analista"),
-      "GET /api/history": { items: [request], total: 1, page: 1, page_size: 20 },
+      "GET /api/auth/me": synthMe("Lector"),
+      "GET /api/trainings/5": { ...TRAINING, classical: [], quantum: [] },
     });
-    renderWith(<HistoryPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "Detalle" }));
-    expect(await screen.findByRole("button", { name: "Guardar veredicto" })).toBeTruthy();
+    renderWith(
+      <Routes>
+        <Route path="/laboratorio/entrenamientos/:id" element={<TrainingDetailPage />} />
+      </Routes>,
+      { path: "/laboratorio/entrenamientos/5" },
+    );
+    expect(await screen.findByText("conjunto sintético")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "conjunto sintético" })).toBeNull();
+    expect(screen.queryByText("Clasificar un conjunto con estos modelos")).toBeNull();
+  });
+});
+
+// Synthetic training results (synthetic: true; not experiment results).
+const TRAINING = {
+  id: 5, dataset_id: 9, dataset_name: "conjunto sintético", task: "binaria", state: "completado", attempts: 1,
+  error: null, created_at: "2026-12-01T10:00:00Z", started_at: "2026-12-01T10:00:01Z",
+  finished_at: "2026-12-01T10:01:00Z", user: "synthetic-otra",
+};
+const cvModel = (model_type: string, f1: number) => ({
+  model_type, display_name: model_type.toUpperCase(), role: model_type === "svm" ? "control" : "compared",
+  hyperparameters: { synthetic: 1 }, cv_folds: 5,
+  cv: { f1_macro: { mean: f1, std: 0.01 }, accuracy: { mean: f1, std: 0.02 } },
+  cv_per_class: { normal: { f1: { mean: f1, std: 0.01 } }, anomalo: { f1: { mean: f1, std: 0.01 } } },
+  cv_search_s: 2, cv_kernel_s: null, train_s: 0.5, total_train_s: 2.5, qubits: model_type === "qsvc" ? 3 : null,
+  flags: {}, deleted: false,
+});
+const testModel = (model_type: string, f1: number) => ({
+  model_type, display_name: model_type.toUpperCase(), role: model_type === "svm" ? "control" : "compared",
+  counts: { normal: 10, anomalo: 10 }, time_per_flow_ms: 0.1, f1_macro: f1, precision_macro: f1, recall_macro: f1,
+  per_class: { anomalo: { precision: f1, recall: f1, f1 }, normal: { precision: f1, recall: f1, f1 } },
+  confusion_matrix: { labels: ["anomalo", "normal"], matrix: [[9, 1], [1, 9]] },
+});
+
+describe("panel: selector de experimento (replanteo 01/12)", () => {
+  const base = {
+    "GET /api/metrics/conditions": [],
+    "GET /api/config/active": [],
+    "GET /api/trainings": [TRAINING, { ...TRAINING, id: 6, state: "en_proceso" }],
+  };
+
+  test("el Lector elige un entrenamiento ajeno y ve CV, prueba y matriz de confusión", async () => {
+    mockApi({
+      ...base,
+      "GET /api/auth/me": synthMe("Lector"),
+      "GET /api/trainings/5/results": {
+        ...TRAINING,
+        models: [cvModel("rf", 0.91), cvModel("xgb", 0.9), cvModel("qsvc", 0.8), cvModel("svm", 0.85)],
+        test: {
+          id: 11, training_id: 5, dataset_id: 12, dataset_name: "prueba sintética", state: "completado", attempts: 1,
+          error: null, created_at: "2026-12-01T11:00:00Z", finished_at: "2026-12-01T11:00:05Z", deleted: false,
+          user: "synthetic-otra", rows: 20, labeled: true, rows_with_unknown_label: 0, disagreements: 2,
+          classical: [testModel("rf", 0.95), testModel("xgb", 0.9), testModel("svm", 0.85)],
+          quantum: [testModel("qsvc", 0.75)],
+        },
+        labeled_classifications: 1,
+      },
+    });
+    renderWith(<DashboardPage />);
+    const select = await screen.findByLabelText("Experimento");
+    await within(select).findByRole("option", { name: /Entrenamiento 5/ });
+    const options = within(select).getAllByRole("option").map((o) => o.textContent);
+    // only finished trainings, with their owner (the Lector sees everyone's)
+    expect(options).toEqual(["Experimento de referencia (tesis)", "Entrenamiento 5 · conjunto sintético · synthetic-otra"]);
+    await userEvent.selectOptions(select, "5");
+    const table = await screen.findByRole("table", { name: "Comparación de modelos del entrenamiento" });
+    const rf = within(table).getAllByRole("row")[1];
+    expect(within(rf).getAllByText("0,910 ± 0,010").length).toBeGreaterThan(0); // RF F1 macro (CV)
+    expect(within(rf).getByText("0,950")).toBeTruthy(); // RF F1 macro (prueba)
+    expect(screen.getByRole("table", { name: "Matriz de confusión de RF" })).toBeTruthy();
+    expect(screen.getByText("synthetic-otra")).toBeTruthy();
+    expect(screen.getByText("Hiperparámetros elegidos")).toBeTruthy();
+  });
+
+  test("sin conjunto etiquetado clasificado no hay métricas de prueba y se explica", async () => {
+    mockApi({
+      ...base,
+      "GET /api/auth/me": synthMe("Investigador"),
+      "GET /api/trainings/5/results": {
+        ...TRAINING,
+        models: [cvModel("rf", 0.91), cvModel("xgb", 0.9), cvModel("qsvc", 0.8), cvModel("svm", 0.85)],
+        test: null,
+        labeled_classifications: 0,
+      },
+    });
+    renderWith(<DashboardPage />);
+    const select = await screen.findByLabelText("Experimento");
+    await within(select).findByRole("option", { name: /Entrenamiento 5/ });
+    // an Investigador sees only their own trainings: no owner in the option
+    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toContain("Entrenamiento 5 · conjunto sintético");
+    await userEvent.selectOptions(select, "5");
+    expect(await screen.findByText(/No se clasificó ningún conjunto etiquetado/)).toBeTruthy();
+    expect(screen.queryByRole("table", { name: /Matriz de confusión/ })).toBeNull();
+    expect(screen.getByText("F1 por clase (CV)")).toBeTruthy();
   });
 });
 
 test("historial: las tarjetas usan los conteos exactos y «Solo desacuerdos» filtra en el servidor", async () => {
   const calls = mockApi({
-    "GET /api/auth/me": synthMe("Analista"),
+    "GET /api/auth/me": synthMe("Investigador"),
     "GET /api/history": { items: [request], total: 1, page: 1, page_size: 20 },
     "GET /api/history/summary": { total: 1248, known_label: 1102, disagreements: 74, pending_qsvc: 2 },
   });
@@ -281,7 +353,7 @@ test("historial: las tarjetas usan los conteos exactos y «Solo desacuerdos» fi
 });
 
 test("mi cuenta: guardar el nombre y el correo los manda a la API y actualiza el usuario", async () => {
-  const me = { ...synthMe("Analista"), full_name: null, email: null };
+  const me = { ...synthMe("Investigador"), full_name: null, email: null };
   const calls = mockApi({
     "GET /api/auth/me": me,
     "PATCH /api/auth/me": (_u: URL, init: { body: unknown }) => ({ body: { ...me, ...(init.body as object) } }),

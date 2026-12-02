@@ -40,15 +40,17 @@ export function ModelsPage() {
     mutationFn: () => call(api.POST("/api/models/scan")),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["models"] });
-      setFlash(`Escaneo: ${r.registered.length} nuevos, ${r.rejected.length} rechazados, ${r.already_registered} ya registrados.`);
+      setFlash(
+        `Escaneo: ${r.registered.length} nuevos, ${r.results_only.length} solo con resultados, ${r.verified.length} artefactos verificados, ${r.rejected.length} rechazados, ${r.already_registered} ya registrados.`,
+      );
     },
   });
   return (
     <>
       <PageHeader
         title="Modelos"
-        description="Artefactos registrados y modelo activo por algoritmo y tarea"
-        info="Se leen de /artifacts (solo lectura); la huella SHA-256 se verifica antes de cargar. El SVM clásico (control) se registra para el panel pero no clasifica."
+        description="Modelos del experimento de referencia y modelo activo por algoritmo y tarea"
+        info="Se leen de /artifacts (solo lectura); la huella SHA-256 se verifica antes de cargar. Sin los artefactos (clon limpio), los modelos se registran solo con sus resultados (results/referencia): el panel los muestra pero no clasifican. El SVM clásico (control) se registra para el panel pero no clasifica."
       >
         <button type="button" className="secondary" disabled={scan.isPending} onClick={() => scan.mutate()}>
           <RefreshCw size={16} aria-hidden="true" /> {scan.isPending ? "Escaneando…" : "Escanear artefactos"}
@@ -63,7 +65,7 @@ export function ModelsPage() {
         <header className="card-header">
           <div className="card-titles">
             <h2>Modelos activos</h2>
-            <span className="card-subtitle">los que usan la clasificación y la simulación</span>
+            <span className="card-subtitle">los que usa la clasificación</span>
           </div>
         </header>
         <QueryState query={active}>
@@ -170,6 +172,11 @@ export function ModelsPage() {
                       ) : (
                         <span className="muted small">Registrado</span>
                       )}
+                      {!m.artifact_verified && (
+                        <Badge value="solo resultados" kind="warn">
+                          Solo resultados
+                        </Badge>
+                      )}
                     </td>
                     <td className="row-actions">
                       <RowMenu
@@ -178,8 +185,14 @@ export function ModelsPage() {
                           { label: "Ver parámetros", onSelect: () => setParams(m.version) },
                           {
                             label: "Activar",
-                            disabled: m.active || m.model_type === "svm",
-                            hint: m.active ? "Ya es el modelo activo" : m.model_type === "svm" ? "El SVM de control no clasifica" : undefined,
+                            disabled: m.active || m.model_type === "svm" || !m.artifact_verified,
+                            hint: m.active
+                              ? "Ya es el modelo activo"
+                              : m.model_type === "svm"
+                                ? "El SVM de control no clasifica"
+                                : !m.artifact_verified
+                                  ? "Falta el artefacto: solo están sus resultados"
+                                  : undefined,
                             onSelect: () => setActivating(m),
                           },
                         ]}

@@ -391,7 +391,7 @@ export function UnloadedModelsNotice({
       <strong>
         {missing.length === models.length ? "Ningún modelo activo está cargado" : `${missing.length} de ${models.length} modelos activos no están cargados`}
       </strong>
-      : la clasificación, el registro manual, los lotes y la simulación no van a funcionar hasta resolverlo.
+      : la clasificación, el registro manual y los lotes no van a funcionar hasta resolverlo.
       <ul className="notice-list">
         {[...byReason].map(([reason, names]) => (
           <li key={reason}>

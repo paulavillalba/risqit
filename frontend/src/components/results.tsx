@@ -90,14 +90,6 @@ export function RequestSummary({ c }: { c: Schemas["ClassificationOut"] }) {
           </dd>
         </>
       )}
-      {c.verdict && (
-        <>
-          <dt>Veredicto del analista</dt>
-          <dd>
-            {c.verdict.true_class} ({c.verdict.username}, {dateTime(c.verdict.recorded_at)})
-          </dd>
-        </>
-      )}
     </dl>
   );
 }

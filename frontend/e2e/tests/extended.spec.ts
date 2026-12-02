@@ -1,7 +1,8 @@
-// Extended scope (increment 6B screens): alerts, live simulation, system status, laboratory
-// (upload with the pre-validation report, training and split comparison) and reports.
+// Extended scope (increment 6B screens, updated by the replanteo of 01/12): read-only Lector,
+// retired alerts and simulation, system status, experiments (upload with the pre-validation
+// report, training and split comparison) and reports.
 import { expect, test } from "@playwright/test";
-import { ADMIN, ANALYST, AUDITOR, login, navTo, sidebar } from "./users";
+import { ADMIN, RESEARCHER, READER, login, navTo, sidebar } from "./users";
 
 /** Synthetic CSV (synthetic: true): two classes, 3 numeric attributes, a port and an IP. */
 function syntheticCsv(rows = 20, seed = 1): string {
@@ -16,40 +17,33 @@ function syntheticCsv(rows = 20, seed = 1): string {
   return lines.join("\n") + "\n";
 }
 
-test("simulación en vivo: inicia, muestra el feed y se detiene", async ({ page }) => {
-  await login(page, ANALYST);
-  await navTo(page, "Simulación en vivo");
-  await page.getByLabel(/Tasa/).fill("10");
-  await page.getByRole("button", { name: "Iniciar" }).click();
-  await expect(page.getByText(/En curso/)).toBeVisible();
-  const feed = page.getByRole("log", { name: "Feed de la simulación" });
-  await expect(feed.locator(".line").first()).toBeVisible({ timeout: 20_000 });
-  await expect(feed.locator(".line .ok, .line .alert").first()).toBeVisible(); // OK / ALERT status
-  await page.getByRole("button", { name: "Detener" }).click();
-  await expect(page.getByText(/Última simulación/)).toBeVisible();
+test("lector: solo lectura de experimentos, sin conjuntos de datos ni acciones", async ({ page }) => {
+  await login(page, READER);
+  const nav = sidebar(page);
+  await expect(nav.getByRole("button", { name: "Experimentos" })).toBeVisible();
+  for (const hidden of ["Conjuntos de datos", "Clasificar", "Historial", "Auditoría", "Estado del sistema"]) {
+    await expect(nav.getByRole("link", { name: hidden, exact: true })).toHaveCount(0);
+  }
+  await navTo(page, "Entrenamientos");
+  await expect(page.getByRole("heading", { name: "Entrenamientos" })).toBeVisible();
+  await navTo(page, "Panel");
+  await expect(page.getByRole("combobox", { name: /^Experimento\b/ }).locator("option").first()).toHaveText("Experimento de referencia (tesis)");
+  // the API agrees: no datasets, no training, no classification
+  expect((await page.request.get("/api/datasets")).status()).toBe(200);
+  expect(await (await page.request.get("/api/datasets")).json()).toEqual([]);
+  const origin = new URL(page.url()).origin;
+  const train = await page.request.post("/api/trainings", { data: { dataset_id: 1 }, headers: { Origin: origin } });
+  expect(train.status()).toBe(403);
 });
 
-test("alertas: lista, detalle, comentario y cierre con veredicto", async ({ page }) => {
-  await login(page, ANALYST);
-  await navTo(page, "Alertas");
-  await page.getByLabel("Estado").selectOption("nueva");
-  await page.getByRole("link", { name: /^Alerta \d+$/ }).first().click();
-  await expect(page.getByRole("heading", { name: "Gestionar" })).toBeVisible();
-  await page.getByLabel("Nuevo comentario").fill("Revisión sintética de la prueba e2e.");
-  await page.getByRole("button", { name: "Comentar" }).click();
-  await expect(page.getByText("Revisión sintética de la prueba e2e.").first()).toBeVisible();
-  await page.getByRole("button", { name: "Cerrar como falso positivo" }).click();
-  await expect(page.getByText("Falso positivo").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Reabrir" })).toBeVisible();
-});
-
-test("auditor: ve las alertas pero no puede gestionarlas", async ({ page }) => {
-  await login(page, AUDITOR);
-  await navTo(page, "Alertas");
-  await page.getByRole("link", { name: /^Alerta \d+$/ }).first().click();
-  await expect(page.getByRole("heading", { name: /Solicitud clasificada/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Gestionar" })).toHaveCount(0);
-  await expect(page.getByLabel("Nuevo comentario")).toHaveCount(0);
+test("sin alertas ni simulación: las rutas retiradas no existen", async ({ page }) => {
+  await login(page, ADMIN);
+  for (const path of ["/alertas", "/simulacion"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Página no encontrada" })).toBeVisible();
+  }
+  expect((await page.request.get("/api/alerts")).status()).toBe(404);
+  expect((await page.request.get("/api/simulation")).status()).toBe(404);
 });
 
 test("estado del sistema: colas, trabajadores y modelos", async ({ page }) => {
@@ -60,12 +54,12 @@ test("estado del sistema: colas, trabajadores y modelos", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Modelos activos cargados" })).toBeVisible();
 });
 
-test("laboratorio: límites, informe previo con puertos excluidos, confirmación, entrenamiento y comparación", async ({
+test("experimentos: límites, informe previo con puertos excluidos, confirmación, entrenamiento y comparación", async ({
   page,
   browserName,
 }, testInfo) => {
   test.setTimeout(300_000);
-  await login(page, ANALYST);
+  await login(page, RESEARCHER);
   await navTo(page, "Conjuntos de datos");
   await page.getByRole("link", { name: "Subir conjunto" }).click();
   await expect(page.getByText(/Tamaño máximo: \d+ MB/)).toBeVisible(); // before choosing the file
@@ -106,7 +100,7 @@ test("laboratorio: límites, informe previo con puertos excluidos, confirmación
 });
 
 test("vista imprimible: el CSS de impresión oculta la navegación", async ({ page }) => {
-  await login(page, ANALYST);
+  await login(page, RESEARCHER);
   await page.goto("/historial");
   await page.emulateMedia({ media: "print" });
   await expect(sidebar(page)).toBeHidden();

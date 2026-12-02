@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ExportMenu } from "../components/overlays";
 import { api, call, type Schemas } from "../api/client";
 import { Badge, ErrorBox, MetricLabel, PageHeader, QueryState } from "../components/ui";
-import { Can } from "../lib/auth";
+import { Can, useAuth } from "../lib/auth";
 import { useTheme } from "../lib/theme";
 import { dateTime, num, seconds } from "../lib/format";
 import { parseUtc } from "../lib/dates";
@@ -22,8 +22,8 @@ export function TrainingsPage() {
     <>
       <PageHeader
         title="Entrenamientos"
-        description="Los 4 modelos entrenados con el protocolo del experimento sobre tus conjuntos"
-        info="Cada entrenamiento ajusta RF, XGBoost, QSVC (simulado) y el SVM clásico (control) con el mismo pipeline, pliegues y búsqueda de hiperparámetros del experimento. Para lanzar uno, abrí un conjunto de entrenamiento."
+        description="Experimentos: los 4 modelos entrenados con el protocolo de referencia sobre un conjunto"
+        info="Cada entrenamiento ajusta RF, XGBoost, QSVC (simulado) y el SVM clásico (control) con el mismo pipeline, pliegues y búsqueda de hiperparámetros del experimento de referencia. Para lanzar uno, abrí un conjunto de entrenamiento. Cada usuario puede tener a la vez un número limitado de entrenamientos en cola o en curso (lo fija un administrador). Los resultados también se ven en el Panel, eligiendo el experimento."
       />
       <QueryState query={list} empty={list.data?.length === 0}>
         <section className="card">
@@ -34,7 +34,14 @@ export function TrainingsPage() {
   );
 }
 
+/** A Lector sees everyone's trainings but never the datasets: no link to them. */
+function useCanOpenDataset() {
+  const { me, can } = useAuth();
+  return (owner: string) => can(P.VIEW_ALL_DATASETS) || (owner === me?.username && can(P.MANAGE_DATASETS));
+}
+
 function TrainingTable({ rows }: { rows: Schemas["TrainingOut"][] }) {
+  const canOpenDataset = useCanOpenDataset();
   return (
     <table className="table">
       <thead>
@@ -54,9 +61,7 @@ function TrainingTable({ rows }: { rows: Schemas["TrainingOut"][] }) {
             <td>
               <Link to={`/laboratorio/entrenamientos/${t.id}`}>Entrenamiento {t.id}</Link>
             </td>
-            <td>
-              <Link to={`/laboratorio/conjuntos/${t.dataset_id}`}>{t.dataset_name}</Link>
-            </td>
+            <td>{canOpenDataset(t.user) ? <Link to={`/laboratorio/conjuntos/${t.dataset_id}`}>{t.dataset_name}</Link> : t.dataset_name}</td>
             <td>{t.task ?? "—"}</td>
             <td>
               <Badge value={t.state} />
@@ -80,6 +85,7 @@ function duration(start?: string | null, end?: string | null): string {
 
 export function TrainingDetailPage() {
   const id = Number(useParams().id);
+  const canOpenDataset = useCanOpenDataset();
   const t = useQuery({
     queryKey: ["training", id],
     queryFn: () => call(api.GET("/api/trainings/{training_id}", { params: { path: { training_id: id } } })),
@@ -98,7 +104,7 @@ export function TrainingDetailPage() {
               <dl className="facts">
                 <dt>Conjunto</dt>
                 <dd>
-                  <Link to={`/laboratorio/conjuntos/${d.dataset_id}`}>{d.dataset_name}</Link>
+                  {canOpenDataset(d.user) ? <Link to={`/laboratorio/conjuntos/${d.dataset_id}`}>{d.dataset_name}</Link> : d.dataset_name}
                 </dd>
                 <dt>Tarea</dt>
                 <dd>{d.task ?? "—"}</dd>

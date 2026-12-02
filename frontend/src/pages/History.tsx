@@ -3,7 +3,6 @@ import { Fragment, useState } from "react";
 import { ExportMenu } from "../components/overlays";
 import { api, call, withQuery, type Schemas } from "../api/client";
 import { RequestSummary, ResultsTable } from "../components/results";
-import { VerdictForm } from "../components/VerdictForm";
 import {
   Badge,
   Chip,
@@ -15,10 +14,8 @@ import {
   QueryState,
   StatTile,
 } from "../components/ui";
-import { Can, useAuth } from "../lib/auth";
 import { localToIso } from "../lib/dates";
 import { dateTime, int, MULTICLASS_CLASSES, ORIGIN_LABEL, pct } from "../lib/format";
-import { P } from "../lib/nav";
 
 const PAGE = 20;
 type C = Schemas["ClassificationOut"];
@@ -46,9 +43,9 @@ function toQuery(f: Filters) {
   };
 }
 
-/** The true label when known: from the test set, or the analyst's verdict. */
+/** The true label when known (flows of the common test set). */
 function knownLabel(c: C): string | null {
-  return c.true_label ?? c.verdict?.true_class ?? null;
+  return c.true_label ?? null;
 }
 
 function flowId(c: C): string {
@@ -62,7 +59,6 @@ function isWrong(c: C, predicted: string | null | undefined): boolean {
 }
 
 export function HistoryPage() {
-  const { can } = useAuth();
   const [draft, setDraft] = useState<Filters>(EMPTY);
   const [applied, setApplied] = useState<Filters>(EMPTY);
   const [page, setPage] = useState(1);
@@ -100,18 +96,7 @@ export function HistoryPage() {
         title="Historial de clasificaciones"
         description="Registro de cada clasificación con la versión exacta de modelo que la respaldó"
       >
-        <ExportMenu
-          groups={[
-            {
-              title: can(P.RECORD_FEEDBACK) ? "Historial (con los filtros)" : undefined,
-              csv: withQuery("/api/history/export.csv", query),
-              pdf: withQuery("/api/history/export.pdf", query),
-            },
-            ...(can(P.RECORD_FEEDBACK)
-              ? [{ title: "Retroalimentación (para reentrenar)", csv: "/api/feedback/export.csv", pdf: "/api/feedback/export.pdf" }]
-              : []),
-          ]}
-        />
+        <ExportMenu csv={withQuery("/api/history/export.csv", query)} pdf={withQuery("/api/history/export.pdf", query)} />
       </PageHeader>
 
       <div className="tiles" aria-busy={stats.isPending}>
@@ -126,7 +111,7 @@ export function HistoryPage() {
           hint={
             <>
               {share(s?.known_label ?? 0)}{" "}
-              <InfoTip text="Flujos del conjunto de prueba o de la simulación, más los que tienen el veredicto de un analista." />
+              <InfoTip text="Flujos del conjunto de prueba común: su clase real se conoce." />
             </>
           }
         />
@@ -166,7 +151,9 @@ export function HistoryPage() {
           </FilterSelect>
           <FilterSelect label="Origen" value={draft.origin} onChange={set("origin")}>
             <option value="">Todos</option>
-            {Object.entries(ORIGIN_LABEL).map(([k, v]) => (
+            {Object.entries(ORIGIN_LABEL)
+              .filter(([k]) => k !== "simulacion")
+              .map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
               </option>
@@ -231,7 +218,6 @@ export function HistoryPage() {
                         <td>{ORIGIN_LABEL[c.origin]}</td>
                         <td>
                           {real ? <ClassBadge value={real} /> : <span className="muted">Desconocida</span>}
-                          {!c.true_label && c.verdict && <span className="small muted"> (veredicto)</span>}
                         </td>
                         <td>{cell("rf")}</td>
                         <td>{cell("xgb")}</td>
@@ -260,9 +246,6 @@ export function HistoryPage() {
                           <td colSpan={10}>
                             <RequestSummary c={c} />
                             <ResultsTable c={c} />
-                            <Can anyOf={[P.RECORD_FEEDBACK]}>
-                              <VerdictForm c={c} />
-                            </Can>
                           </td>
                         </tr>
                       )}

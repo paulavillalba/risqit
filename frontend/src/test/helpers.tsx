@@ -6,23 +6,17 @@ import { MemoryRouter } from "react-router";
 import { vi } from "vitest";
 import { AuthProvider } from "../lib/auth";
 
-/** Permissions of the seeded profiles (migrations 0001–0003, docs/db-schema.md §13 and §17). */
+/** Permissions of the seeded profiles (replanteo 01/12, migration 0008, docs/db-schema.md §22). */
 export const SEEDED: Record<string, string[]> = {
   Administrador: [
     "ver_panel", "clasificar_flujos", "ver_historial", "gestionar_usuarios", "gestionar_perfiles", "ver_auditoria",
-    "modificar_configuracion", "ver_alertas", "gestionar_alertas", "registrar_retroalimentacion",
-    "ejecutar_simulacion", "ver_laboratorio", "gestionar_conjuntos_datos", "entrenar_modelos", "ver_estado_sistema",
-    "ver_todos_los_conjuntos",
+    "modificar_configuracion", "ver_laboratorio", "gestionar_conjuntos_datos", "entrenar_modelos", "ver_estado_sistema",
+    "ver_todos_los_conjuntos", "ver_todos_los_experimentos",
   ],
-  Analista: [
-    "ver_panel", "clasificar_flujos", "ver_historial", "ver_alertas", "gestionar_alertas",
-    "registrar_retroalimentacion", "ejecutar_simulacion", "ver_laboratorio", "gestionar_conjuntos_datos",
-    "entrenar_modelos",
+  Investigador: [
+    "ver_panel", "clasificar_flujos", "ver_historial", "ver_laboratorio", "gestionar_conjuntos_datos", "entrenar_modelos",
   ],
-  Auditor: [
-    "ver_panel", "ver_historial", "ver_auditoria", "ver_alertas", "ver_laboratorio", "ver_estado_sistema",
-    "ver_todos_los_conjuntos",
-  ],
+  Lector: ["ver_panel", "ver_laboratorio", "ver_todos_los_experimentos"],
 };
 
 export function synthMe(profile: string) {

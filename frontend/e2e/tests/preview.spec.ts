@@ -1,8 +1,9 @@
 // Design preview captures (not the thesis screenshots): `make preview`. Skipped unless PREVIEW=1.
-// Panel, Historial, Alertas, Simulación en vivo and Comparación, light and dark, 1440 × 900.
+// Panel, Historial and Comparación, light and dark, 1440 × 900 (alerts and live simulation were
+// retired on 01/12).
 // The lab comparison uses a SYNTHETIC dataset (synthetic: true), created here through the API.
 import { expect, test, type Page } from "@playwright/test";
-import { ADMIN, ANALYST, login, logout } from "./users";
+import { ADMIN, RESEARCHER, login, logout } from "./users";
 
 test.skip(!process.env.PREVIEW, "solo con PREVIEW=1 (make preview)");
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -60,29 +61,25 @@ async function both(page: Page, name: string, setup: () => Promise<void> = async
 
 test("capturas de vista previa del diseño", async ({ page }) => {
   test.setTimeout(420_000);
-  await login(page, ANALYST);
+  await login(page, RESEARCHER);
   const origin = new URL(page.url()).origin;
   const headers = { Origin: origin };
 
-  // Some traffic first: a short simulation fills history and alerts.
-  await page.request.post("/api/simulation/start", { data: { task: "binaria", rate: 20 }, headers });
-  await page.waitForTimeout(6000);
+  // Some traffic first: a few test flows classified fill the history (the live simulation that
+  // used to do this was retired on 01/12).
+  const flows = await (await page.request.get("/api/test-flows?task=binaria&page_size=20")).json();
+  for (const f of flows.items as { flow_id: number }[]) {
+    await page.request.post("/api/classify/test-flow", { data: { flow_id: f.flow_id, task: "binaria" }, headers });
+  }
 
   await page.goto("/panel");
   const panelReady = () => expect(page.getByRole("table", { name: /^Matriz de confusión/ })).toBeVisible();
   await both(page, "panel", panelReady);
 
-  await page.goto("/simulacion");
-  await both(page, "simulacion", () =>
-    expect(page.getByRole("log", { name: "Feed de la simulación" }).locator(".line").first()).toBeVisible({ timeout: 20_000 }),
-  );
-  await page.request.post("/api/simulation/stop", { headers });
 
   await page.goto("/historial");
   await both(page, "historial", () => expect(page.getByRole("button", { name: "Detalle" }).first()).toBeVisible());
 
-  await page.goto("/alertas");
-  await both(page, "alertas", () => expect(page.getByRole("link", { name: /^Alerta \d+$/ }).first()).toBeVisible());
 
   // Confusion matrix in both tasks (the card only).
   const matrix = async (task: string, name: string) => {
@@ -122,8 +119,8 @@ test("capturas de vista previa del diseño", async ({ page }) => {
     "barra-colapsada-desplegable",
     async () => {
       await panelReady();
-      await page.getByRole("button", { name: "Monitoreo", exact: true }).click();
-      await expect(page.getByRole("link", { name: "Simulación en vivo" })).toBeVisible();
+      await page.getByRole("button", { name: "Experimentos", exact: true }).click();
+      await expect(page.getByRole("link", { name: "Entrenamientos" })).toBeVisible();
     },
     false,
   );
@@ -194,7 +191,7 @@ test("captura de vista previa del inicio de sesión y de la recuperación", asyn
   const profiles = (await (await admin.get("/api/profiles")).json()) as { id: number; name: string }[];
   const initial = "frase inicial sintetica vista";
   await admin.post("/api/users", {
-    data: { username: "e2e-vista-nueva", password: initial, email: "e2e-vista-nueva@ejemplo.test", profile_id: profiles.find((p) => p.name === "Analista")!.id },
+    data: { username: "e2e-vista-nueva", password: initial, email: "e2e-vista-nueva@ejemplo.test", profile_id: profiles.find((p) => p.name === "Investigador")!.id },
   });
   await admin.dispose();
   for (const [suffix, theme] of THEMES) {
@@ -205,10 +202,10 @@ test("captura de vista previa del inicio de sesión y de la recuperación", asyn
     await page.waitForTimeout(500);
     await page.screenshot({ path: `preview/inicio-sesion-${suffix}.png` });
     await page.goto("/recuperar");
-    await page.getByLabel("Usuario o correo").fill("analista@ejemplo.test");
+    await page.getByLabel("Usuario o correo").fill("investigador@ejemplo.test");
     await page.waitForTimeout(300);
     await page.screenshot({ path: `preview/recuperar-${suffix}.png` });
-    await page.goto("/restablecer?usuario=analista%40ejemplo.test");
+    await page.goto("/restablecer?usuario=investigador%40ejemplo.test");
     await page.getByLabel("Código de 6 dígitos").fill("482 913");
     await page.waitForTimeout(300);
     await page.getByLabel("Contraseña nueva", { exact: true }).fill("una frase sintetica");

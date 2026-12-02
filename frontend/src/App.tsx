@@ -6,9 +6,8 @@ import { Layout } from "./components/Layout";
 import { Loading, Notice, PageHeader } from "./components/ui";
 import { AuthProvider, markSessionExpired, useAuth } from "./lib/auth";
 import { ThemeProvider } from "./lib/theme";
-import { LAB_READ, P, homePath } from "./lib/nav";
+import { DATASETS_READ, LAB_READ, P, homePath } from "./lib/nav";
 import { AccountPage } from "./pages/Account";
-import { AlertDetailPage, AlertsPage } from "./pages/Alerts";
 import { AuditPage } from "./pages/Audit";
 import { ClassifyPage } from "./pages/Classify";
 import { ComparisonDetailPage, ComparisonPage } from "./pages/Comparison";
@@ -19,7 +18,6 @@ import { FORCED_CHANGE_PATH, ForcedChangePage, LoginPage, RecoverPage, ResetPage
 import { ModelsPage } from "./pages/Models";
 import { ProfilesPage } from "./pages/Profiles";
 import { SettingsPage } from "./pages/Settings";
-import { SimulationPage } from "./pages/Simulation";
 import { SystemStatusPage } from "./pages/SystemStatus";
 import { TrainingDetailPage, TrainingsPage } from "./pages/Trainings";
 import { UsersPage } from "./pages/Users";
@@ -118,14 +116,11 @@ export function AppRoutes({ client }: { client: QueryClient }) {
           <Route index element={<Home />} />
           <Route path="cuenta" element={<AccountPage />} />
           <Route path="panel" element={<Guard anyOf={[P.VIEW_DASHBOARD]}><DashboardPage /></Guard>} />
-          <Route path="alertas" element={<Guard anyOf={[P.VIEW_ALERTS]}><AlertsPage /></Guard>} />
-          <Route path="alertas/:id" element={<Guard anyOf={[P.VIEW_ALERTS]}><AlertDetailPage /></Guard>} />
-          <Route path="simulacion" element={<Guard anyOf={[P.RUN_SIMULATION]}><SimulationPage /></Guard>} />
           <Route path="clasificar" element={<Guard anyOf={[P.CLASSIFY]}><ClassifyPage /></Guard>} />
           <Route path="historial" element={<Guard anyOf={[P.VIEW_HISTORY]}><HistoryPage /></Guard>} />
-          <Route path="laboratorio/conjuntos" element={<Guard anyOf={LAB_READ}><DatasetsPage /></Guard>} />
+          <Route path="laboratorio/conjuntos" element={<Guard anyOf={DATASETS_READ}><DatasetsPage /></Guard>} />
           <Route path="laboratorio/conjuntos/nuevo" element={<Guard anyOf={[P.MANAGE_DATASETS]}><NewDatasetPage /></Guard>} />
-          <Route path="laboratorio/conjuntos/:id" element={<Guard anyOf={LAB_READ}><DatasetDetailPage /></Guard>} />
+          <Route path="laboratorio/conjuntos/:id" element={<Guard anyOf={DATASETS_READ}><DatasetDetailPage /></Guard>} />
           <Route path="laboratorio/entrenamientos" element={<Guard anyOf={LAB_READ}><TrainingsPage /></Guard>} />
           <Route path="laboratorio/entrenamientos/:id" element={<Guard anyOf={LAB_READ}><TrainingDetailPage /></Guard>} />
           <Route path="laboratorio/comparacion" element={<Guard anyOf={LAB_READ}><ComparisonPage /></Guard>} />

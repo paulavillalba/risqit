@@ -1,6 +1,5 @@
 // Grouped sidebar. Items without permission are hidden; authorization stays with the API.
 import {
-  Activity,
   Boxes,
   BrainCircuit,
   Columns2,
@@ -10,13 +9,11 @@ import {
   History,
   LayoutDashboard,
   type LucideIcon,
-  Radar,
   ScanSearch,
   ScrollText,
   Settings,
   Settings2,
   ShieldCheck,
-  Siren,
   UserCog,
   Users,
 } from "lucide-react";
@@ -29,19 +26,18 @@ export const P = {
   MANAGE_PROFILES: "gestionar_perfiles",
   VIEW_AUDIT: "ver_auditoria",
   EDIT_SETTINGS: "modificar_configuracion",
-  VIEW_ALERTS: "ver_alertas",
-  MANAGE_ALERTS: "gestionar_alertas",
-  RECORD_FEEDBACK: "registrar_retroalimentacion",
-  RUN_SIMULATION: "ejecutar_simulacion",
   VIEW_LAB: "ver_laboratorio",
   MANAGE_DATASETS: "gestionar_conjuntos_datos",
   TRAIN_MODELS: "entrenar_modelos",
   VIEW_SYSTEM_STATUS: "ver_estado_sistema",
   VIEW_ALL_DATASETS: "ver_todos_los_conjuntos",
+  VIEW_ALL_EXPERIMENTS: "ver_todos_los_experimentos",
 } as const;
 
 /** Same rule as the API's lab read routes: any of these grants read access. */
 export const LAB_READ = [P.VIEW_LAB, P.MANAGE_DATASETS, P.TRAIN_MODELS];
+/** Dataset screens: only who uploads datasets or sees everyone's (a Lector never sees them). */
+export const DATASETS_READ = [P.MANAGE_DATASETS, P.VIEW_ALL_DATASETS];
 
 export interface NavItem {
   label: string;
@@ -59,14 +55,17 @@ export interface NavGroup {
   items: NavItem[];
 }
 
+// Replanteo 01/12: RisQit is an experimentation platform. The "Laboratorio" screens are shown as
+// "Experimentos" (UI text only: the paths stay under /laboratorio).
 export const NAV: NavGroup[] = [
   {
-    label: "Monitoreo",
-    icon: Radar,
+    label: "Experimentos",
+    icon: FlaskConical,
     items: [
-      { label: "Panel", path: "/panel", icon: LayoutDashboard, anyOf: [P.VIEW_DASHBOARD], description: "Comparación de los modelos del experimento sobre el conjunto de prueba común" },
-      { label: "Alertas", path: "/alertas", icon: Siren, anyOf: [P.VIEW_ALERTS], description: "Flujos que algún modelo clasificó como ataque, con su severidad y seguimiento" },
-      { label: "Simulación en vivo", path: "/simulacion", icon: Activity, anyOf: [P.RUN_SIMULATION], description: "Reproduce el conjunto de prueba como tráfico en tiempo real" },
+      { label: "Panel", path: "/panel", icon: LayoutDashboard, anyOf: [P.VIEW_DASHBOARD], description: "Resultados del experimento de referencia (tesis) y de los entrenamientos visibles" },
+      { label: "Conjuntos de datos", path: "/laboratorio/conjuntos", icon: Database, anyOf: DATASETS_READ, description: "Conjuntos propios para entrenar o clasificar, con su ficha y su linaje" },
+      { label: "Entrenamientos", path: "/laboratorio/entrenamientos", icon: BrainCircuit, anyOf: LAB_READ, description: "Experimentos: los 4 modelos entrenados con el protocolo de referencia sobre un conjunto" },
+      { label: "Comparación", path: "/laboratorio/comparacion", icon: Columns2, anyOf: LAB_READ, description: "Clásicos frente al cuántico sobre un conjunto clasificado" },
     ],
   },
   {
@@ -78,23 +77,14 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    label: "Laboratorio",
-    icon: FlaskConical,
-    items: [
-      { label: "Conjuntos de datos", path: "/laboratorio/conjuntos", icon: Database, anyOf: LAB_READ, description: "Conjuntos propios para entrenar o clasificar, con su ficha y su linaje" },
-      { label: "Entrenamientos", path: "/laboratorio/entrenamientos", icon: BrainCircuit, anyOf: LAB_READ, description: "Los 4 modelos entrenados con el protocolo del experimento sobre tus conjuntos" },
-      { label: "Comparación", path: "/laboratorio/comparacion", icon: Columns2, anyOf: LAB_READ, description: "Clásicos frente al cuántico sobre un conjunto clasificado" },
-    ],
-  },
-  {
     label: "Administración",
     icon: Settings2,
     items: [
       { label: "Usuarios", path: "/admin/usuarios", icon: Users, anyOf: [P.MANAGE_USERS], description: "Altas, perfiles, activación y contraseñas" },
       { label: "Perfiles", path: "/admin/perfiles", icon: UserCog, anyOf: [P.MANAGE_PROFILES], description: "Conjuntos de permisos asignables a los usuarios" },
       { label: "Auditoría", path: "/admin/auditoria", icon: ScrollText, anyOf: [P.VIEW_AUDIT], description: "Registro de solo agregado de lo que pasó en el sistema" },
-      { label: "Modelos", path: "/admin/modelos", icon: Boxes, anyOf: [P.EDIT_SETTINGS], description: "Artefactos registrados y modelo activo por algoritmo y tarea" },
-      { label: "Configuración", path: "/admin/configuracion", icon: Settings, anyOf: [P.EDIT_SETTINGS], description: "Parámetros de la aplicación" },
+      { label: "Modelos", path: "/admin/modelos", icon: Boxes, anyOf: [P.EDIT_SETTINGS], description: "Modelos del experimento de referencia y modelo activo por algoritmo y tarea" },
+      { label: "Configuración", path: "/admin/configuracion", icon: Settings, anyOf: [P.EDIT_SETTINGS], description: "Parámetros de la aplicación, incluido el cupo de entrenamientos por usuario" },
       { label: "Estado del sistema", path: "/admin/estado", icon: Gauge, anyOf: [P.VIEW_SYSTEM_STATUS], description: "Colas, trabajadores, modelos cargados y tiempos" },
     ],
   },

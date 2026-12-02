@@ -1,5 +1,5 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Bar,
   BarChart,
@@ -34,13 +34,62 @@ import { MODEL_FULL, MODEL_SHORT } from "../lib/colors";
 import { int, meanSd, num, pct, seconds, TASK_LABEL, trainTotal } from "../lib/format";
 import { formatInstant } from "../lib/dates";
 import { useTheme } from "../lib/theme";
+import { useAuth } from "../lib/auth";
+import { P } from "../lib/nav";
+import { TrainingResultsView } from "./DashboardTraining";
 
 type Task = Schemas["Task"];
 type Row = Schemas["SummaryRow"];
 const TICKS = [0, 0.2, 0.4, 0.6, 0.8, 1];
 const ACTIVE_TYPES = ["rf", "xgb", "qsvc"];
 
+const REFERENCE = "referencia";
+
+/** Replanteo 01/12: the dashboard shows the reference experiment (the thesis) or one of the lab
+ * trainings the user can see (own; everyone's with "ver todos los experimentos"). */
 export function DashboardPage() {
+  const [experiment, setExperiment] = useState<string>(REFERENCE);
+  const { can } = useAuth();
+  const trainings = useQuery({
+    queryKey: ["trainings"],
+    queryFn: () => call(api.GET("/api/trainings")),
+  });
+  const done = (trainings.data ?? []).filter((t) => t.state === "completado");
+  const showOwner = can(P.VIEW_ALL_EXPERIMENTS, P.VIEW_ALL_DATASETS);
+  const selector = (
+    <section className="card filter-card no-print experiment-selector" aria-label="Elección del experimento">
+      <FilterSelect label="Experimento" value={experiment} onChange={setExperiment}>
+        <option value={REFERENCE}>Experimento de referencia (tesis)</option>
+        {done.map((t) => (
+          <option key={t.id} value={String(t.id)}>
+            Entrenamiento {t.id} · {t.dataset_name}
+            {showOwner ? ` · ${t.user}` : ""}
+          </option>
+        ))}
+      </FilterSelect>
+      {trainings.isSuccess && done.length === 0 && (
+        <span className="small muted">Todavía no hay entrenamientos terminados para elegir.</span>
+      )}
+    </section>
+  );
+  if (experiment !== REFERENCE)
+    return (
+      <>
+        <PageHeader
+          title="Panel del experimento"
+          description="Resultados de un entrenamiento propio: validación cruzada y, si se clasificó un conjunto etiquetado, prueba"
+          info="Mismo protocolo que el experimento de referencia (pipeline, pliegues y búsqueda de hiperparámetros) sobre el conjunto del entrenamiento. Sin un conjunto etiquetado clasificado no hay métricas de prueba ni matriz de confusión."
+        >
+          <PrintButton />
+        </PageHeader>
+        {selector}
+        <TrainingResultsView id={Number(experiment)} showOwner={showOwner} />
+      </>
+    );
+  return <ReferenceDashboard selector={selector} />;
+}
+
+function ReferenceDashboard({ selector }: { selector: ReactNode }) {
   const [task, setTask] = useState<Task>("binaria");
   const [condition, setCondition] = useState<string>("");
   const [avg, setAvg] = useState<"macro" | "micro">("macro");
@@ -82,8 +131,8 @@ export function DashboardPage() {
     <>
       <PageHeader
         title="Panel del experimento"
-        description="Comparación de los modelos sobre el conjunto de prueba común de 10.000 flujos"
-        info="Resultados del protocolo experimental sobre CIC-IDS2017. Los modelos entrenados en el laboratorio no aparecen acá. El SVM clásico (control) separa «método de kernel vs. árboles» de «cuántico vs. clásico»; no es un cuarto paradigma."
+        description="Experimento de referencia (tesis): los modelos sobre el conjunto de prueba común de 10.000 flujos"
+        info="Resultados del protocolo experimental sobre CIC-IDS2017. Los entrenamientos propios se eligen en «Experimento». El SVM clásico (control) separa «método de kernel vs. árboles» de «cuántico vs. clásico»; no es un cuarto paradigma."
       >
         {cond && (
           <ExportMenu
@@ -94,6 +143,7 @@ export function DashboardPage() {
         )}
         <PrintButton />
       </PageHeader>
+      {selector}
 
       <section className="card filter-card no-print" aria-label="Filtros del panel">
         <FilterSelect label="Tarea" value={task} onChange={(v) => setTask(v as Task)}>

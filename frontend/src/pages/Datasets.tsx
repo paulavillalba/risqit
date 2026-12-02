@@ -34,7 +34,7 @@ export function DatasetsPage() {
             ? "Ves los conjuntos de todos los usuarios, con su ficha y su linaje"
             : "Ves solo los conjuntos que subiste, con sus entrenamientos y clasificaciones"
         }
-        info="Los modelos del laboratorio nunca se mezclan con los del experimento."
+        info="Los modelos de tus experimentos nunca se mezclan con los del experimento de referencia."
       >
         <Can anyOf={[P.MANAGE_DATASETS]}>
           <Link className="button" to="/laboratorio/conjuntos/nuevo">

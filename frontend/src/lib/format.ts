@@ -65,7 +65,7 @@ export const ORIGIN_LABEL: Record<string, string> = {
   prueba: "Conjunto de prueba",
   manual: "Registro manual",
   lote: "Lote CSV",
-  simulacion: "Simulación",
+  simulacion: "Simulación en vivo (retirada)",
 };
 
 export const TASK_LABEL: Record<string, string> = { binaria: "Binaria", multiclase: "Multiclase" };

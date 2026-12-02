@@ -46,7 +46,7 @@ test("inicio de sesión: el aviso de bloqueo aparece tras un intento fallido y q
 
 const userRow = (over: object) => ({
   id: 2, username: "synthetic-ana", full_name: null, email: "ana@ejemplo.test", active: true, must_change_password: false,
-  profile: { id: 2, name: "Analista", active: true }, locked_until: null, created_at: "2026-11-20T10:00:00Z", last_login_at: null, ...over,
+  profile: { id: 2, name: "Investigador", active: true }, locked_until: null, created_at: "2026-11-20T10:00:00Z", last_login_at: null, ...over,
 });
 
 test("usuarios: «Desbloquear» solo en cuentas bloqueadas, con confirmación", async () => {
@@ -112,7 +112,7 @@ test("menú ⋯: se abre hacia arriba cuando no hay lugar abajo y nunca sale de 
 test("lote CSV: la plantilla trae el encabezado de los modelos activos y el ejemplo es el archivo de docs/ejemplos", async () => {
   const features = ["Flow Duration", "Total Fwd Packets", "Flow Bytes/s"];
   mockApi({
-    "GET /api/auth/me": synthMe("Analista"),
+    "GET /api/auth/me": synthMe("Investigador"),
     "GET /api/test-flows": { items: [], total: 0, page: 1, page_size: 10 },
     "GET /api/config/settings": [],
     "GET /api/classify/attributes": { task: "binaria", features },
@@ -146,7 +146,7 @@ test("los ejemplos que sirve la interfaz son los mismos de docs/ejemplos", () =>
 
 test("mi cuenta: el correo propio se puede cambiar pero no borrar; sin correo, el resto se edita igual", async () => {
   const { AccountPage } = await import("../pages/Account");
-  const withEmail = { ...synthMe("Analista"), email: "yo@ejemplo.test" };
+  const withEmail = { ...synthMe("Investigador"), email: "yo@ejemplo.test" };
   const calls = mockApi({
     "GET /api/auth/me": withEmail,
     "PATCH /api/auth/me": (_u: URL, init: { body: unknown }) => ({ body: { ...withEmail, ...(init.body as object) } }),
@@ -161,7 +161,7 @@ test("mi cuenta: el correo propio se puede cambiar pero no borrar; sin correo, e
   await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ full_name: null, email: "otro@ejemplo.test" }));
   unmount();
 
-  const noEmail = { ...synthMe("Analista"), email: null };
+  const noEmail = { ...synthMe("Investigador"), email: null };
   const later = mockApi({
     "GET /api/auth/me": noEmail,
     "PATCH /api/auth/me": (_u: URL, init: { body: unknown }) => ({ body: { ...noEmail, ...(init.body as object) } }),

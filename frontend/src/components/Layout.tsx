@@ -1,10 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Bell, LogOut, Menu, Moon, Sun, UserRound } from "lucide-react";
+import { LogOut, Menu, Moon, Sun, UserRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { api, call } from "../api/client";
 import { useAuth } from "../lib/auth";
-import { int } from "../lib/format";
 import { P, locate, visibleNav } from "../lib/nav";
 import { store, useTheme } from "../lib/theme";
 import { ChromeContext, pageTitle, type HeaderInfo } from "./chrome";
@@ -100,7 +99,7 @@ export function Layout() {
             <div className="topbar-actions no-print">
               <div className="page-actions" ref={setActionsEl} />
               <StatusPill />
-              <AlertBell />
+              
               <ThemeToggle />
               <UserMenu />
             </div>
@@ -146,29 +145,6 @@ function StatusPill() {
       <span className="dot" aria-hidden="true" />
       {text}
     </span>
-  );
-}
-
-function AlertBell() {
-  const { can } = useAuth();
-  const visible = can(P.VIEW_ALERTS);
-  const q = useQuery({
-    queryKey: ["alerts-new-count"],
-    enabled: visible,
-    queryFn: () => call(api.GET("/api/alerts", { params: { query: { state: "nueva", page_size: 1 } } })),
-    refetchInterval: 30_000,
-  });
-  if (!visible) return null;
-  const n = q.data?.total ?? 0;
-  return (
-    <Link to="/alertas?estado=nueva" className="icon-button bell" aria-label={`Alertas nuevas: ${n}`} title="Alertas nuevas">
-      <Bell size={20} aria-hidden="true" />
-      {n > 0 && (
-        <span className="bell-count" aria-hidden="true">
-          {n > 99 ? "99+" : int(n)}
-        </span>
-      )}
-    </Link>
   );
 }
 

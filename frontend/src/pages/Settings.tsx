@@ -27,7 +27,7 @@ export function SettingsPage() {
         <header className="card-header">
           <div className="card-titles">
             <h2>Parámetros</h2>
-            <span className="card-subtitle">límites del lote, del laboratorio y de la simulación</span>
+            <span className="card-subtitle">límites del lote y de los experimentos, y cupo de entrenamientos por usuario</span>
           </div>
         </header>
         <QueryState query={settings}>

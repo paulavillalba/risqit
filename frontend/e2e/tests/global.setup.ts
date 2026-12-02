@@ -1,7 +1,7 @@
 import { expect, test as setup } from "@playwright/test";
-import { ADMIN, ANALYST, AUDITOR, INITIAL_PASSWORD } from "./users";
+import { ADMIN, RESEARCHER, READER, INITIAL_PASSWORD } from "./users";
 
-// Creates the synthetic analyst and auditor through the API, as the bootstrap admin. Since
+// Creates the synthetic Investigador and Lector through the API, as the bootstrap admin. Since
 // contract 2.5.0 an account created by an administrator must choose its own password on the
 // first login: each user logs in once with the initial password and changes it to PASSWORD.
 setup("crear usuarios sintéticos", async ({ playwright, baseURL }) => {
@@ -14,8 +14,8 @@ setup("crear usuarios sintéticos", async ({ playwright, baseURL }) => {
   const profiles = (await (await api.get("/api/profiles")).json()) as { id: number; name: string }[];
   const id = (name: string) => profiles.find((p) => p.name === name)!.id;
   for (const [user, profile] of [
-    [ANALYST, "Analista"],
-    [AUDITOR, "Auditor"],
+    [RESEARCHER, "Investigador"],
+    [READER, "Lector"],
   ] as const) {
     const r = await api.post("/api/users", {
       data: { ...user, password: INITIAL_PASSWORD, profile_id: id(profile), email: `${user.username}@ejemplo.test` },

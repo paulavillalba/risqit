@@ -13,7 +13,7 @@ import { mockApi, renderWith, reply, synthMe } from "./helpers";
 
 const user = (over: object) => ({
   id: 2, username: "synthetic-ana", full_name: "Ana Sintética", email: "ana@ejemplo.test", active: true,
-  profile: { id: 2, name: "Analista", active: true }, locked_until: null, created_at: "2026-11-20T10:00:00Z",
+  profile: { id: 2, name: "Investigador", active: true }, locked_until: null, created_at: "2026-11-20T10:00:00Z",
   last_login_at: null, ...over,
 });
 
@@ -85,7 +85,7 @@ test("usuarios: tabla de solo lectura con acciones en el menú ⋯ y edición en
   const calls = mockApi({
     "GET /api/auth/me": synthMe("Administrador"),
     "GET /api/users": [user({}), user({ id: 3, username: "synthetic-sin-correo", email: null, full_name: null })],
-    "GET /api/profiles": [{ id: 2, name: "Analista", active: true, description: null, permissions: [], user_count: 1 }],
+    "GET /api/profiles": [{ id: 2, name: "Investigador", active: true, description: null, permissions: [], user_count: 1 }],
     "PATCH /api/users/2": (_u: URL, init: { body: unknown }) => ({ body: user(init.body as object) }),
   });
   renderWith(<UsersPage />);
@@ -112,7 +112,7 @@ test("usuarios: el correo se puede cambiar pero no borrar; quien no tiene sigue 
   const calls = mockApi({
     "GET /api/auth/me": synthMe("Administrador"),
     "GET /api/users": [user({}), user({ id: 3, username: "synthetic-sin-correo", email: null, full_name: null })],
-    "GET /api/profiles": [{ id: 2, name: "Analista", active: true, description: null, permissions: [], user_count: 2 }],
+    "GET /api/profiles": [{ id: 2, name: "Investigador", active: true, description: null, permissions: [], user_count: 2 }],
     "PATCH /api/users/3": (_u: URL, init: { body: unknown }) => ({ body: user({ id: 3, username: "synthetic-sin-correo", email: null, ...(init.body as object) }) }),
   });
   renderWith(<UsersPage />);
@@ -157,7 +157,7 @@ test("usuarios: desactivar pide confirmación", async () => {
 });
 
 test("matriz de confusión binaria: porcentaje y cantidad, nombre de cada celda y resumen en una oración", async () => {
-  mockApi({ "GET /api/auth/me": synthMe("Analista") });
+  mockApi({ "GET /api/auth/me": synthMe("Investigador") });
   const data = { labels: ["Benigno", "Ataque"], matrix: [[8117, 42], [202, 1639]] };
   renderWith(<ConfusionMatrix data={data} model="QSVC (simulado)" />);
   const table = await screen.findByRole("table");
@@ -235,7 +235,7 @@ test("configuración: probar el envío de correo muestra el error del servidor e
 });
 
 test("el título de la pestaña empieza con RisQit", () => {
-  renderWith(<PageHeader title="Alertas" />);
-  expect(screen.getByRole("heading", { name: "Alertas" })).toBeTruthy();
-  expect(document.title).toBe("RisQit · Alertas");
+  renderWith(<PageHeader title="Historial" />);
+  expect(screen.getByRole("heading", { name: "Historial" })).toBeTruthy();
+  expect(document.title).toBe("RisQit · Historial");
 });

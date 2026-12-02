@@ -97,7 +97,7 @@ test("la lista de requisitos se marca en vivo, con ícono y texto, y se anuncia"
 });
 
 test("con el cambio pendiente, cualquier pantalla lleva a «Elegí tu contraseña», sin menú", async () => {
-  const me = { ...synthMe("Analista"), username: "synthetic-nueva", must_change_password: true };
+  const me = { ...synthMe("Investigador"), username: "synthetic-nueva", must_change_password: true };
   const calls = mockApi({
     "GET /api/auth/me": me,
     "GET /common-passwords.txt": COMMON,

@@ -1,9 +1,10 @@
-// Testing round of 25/11, item 7: the seeded Analista profile end to end on the real stack (real
-// active models, quantum worker and trainer): classify a test flow, a manual row and a batch
-// (the committed example files, served by the app), run the live simulation, upload lab
-// datasets, train the 4 models and compare. The lab CSVs are synthetic (synthetic: true).
+// Testing round of 25/11, item 7 (updated by the replanteo of 01/12): the seeded Investigador
+// profile end to end on the real stack (real active models, quantum worker and trainer): classify
+// a test flow, a manual row and a batch (the committed example files, served by the app), upload
+// datasets, train the 4 models, compare, and see the training in the Panel's experiment selector.
+// The lab CSVs are synthetic (synthetic: true).
 import { expect, test } from "@playwright/test";
-import { ANALYST, login, navTo } from "./users";
+import { RESEARCHER, login, navTo } from "./users";
 
 function syntheticCsv(rows: number, seed: number, withLabel = true): string {
   let x = seed;
@@ -18,9 +19,9 @@ function syntheticCsv(rows: number, seed: number, withLabel = true): string {
   return lines.join("\n") + "\n";
 }
 
-test("analista: clasifica (flujo, fila y lote), simula, sube conjuntos, entrena y compara", async ({ page, browserName }, testInfo) => {
+test("investigador: clasifica (flujo, fila y lote), sube conjuntos, entrena, compara y lo ve en el panel", async ({ page, browserName }, testInfo) => {
   test.setTimeout(420_000);
-  await login(page, ANALYST);
+  await login(page, RESEARCHER);
 
   // 1. Test flow: the three active models answer (the stack loaded them at startup).
   await navTo(page, "Clasificar");
@@ -55,16 +56,7 @@ test("analista: clasifica (flujo, fila y lote), simula, sube conjuntos, entrena 
   await expect(facts).toContainText("Válidas20");
   await expect(facts).toContainText("Inválidas0");
 
-  // 4. Live simulation.
-  await navTo(page, "Simulación en vivo");
-  await page.getByLabel(/Tasa/).fill("5");
-  await page.getByRole("button", { name: "Iniciar" }).click();
-  await expect(page.getByText(/En curso/)).toBeVisible();
-  await expect(page.getByRole("log", { name: "Feed de la simulación" }).locator(".line").first()).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("button", { name: "Detener" }).click();
-  await expect(page.getByText(/Última simulación/)).toBeVisible();
-
-  // 5. Lab: a training dataset and a classification dataset (synthetic), train, classify, compare.
+  // 4. Experiments: a training dataset and a classification dataset (synthetic), train, classify, compare.
   const upload = async (name: string, purpose: "entrenamiento" | "clasificacion", body: string) => {
     await navTo(page, "Conjuntos de datos");
     await page.getByRole("link", { name: "Subir conjunto" }).click();
@@ -77,12 +69,12 @@ test("analista: clasifica (flujo, fila y lote), simula, sube conjuntos, entrena 
     await expect(page.getByRole("heading", { name: `Conjunto «${name}»` })).toBeVisible();
   };
   const seed = browserName.length + 7;
-  await upload(`analista entrenamiento ${testInfo.project.name}`, "entrenamiento", syntheticCsv(20, seed));
+  await upload(`investigador entrenamiento ${testInfo.project.name}`, "entrenamiento", syntheticCsv(20, seed));
   await page.getByRole("button", { name: "Entrenar los 4 modelos" }).click();
   await expect(page.getByRole("heading", { name: /^Entrenamiento \d+$/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Clásicos" })).toBeVisible({ timeout: 240_000 });
   const training = page.url();
-  const target = `analista clasificación ${testInfo.project.name}`;
+  const target = `investigador clasificación ${testInfo.project.name}`;
   await upload(target, "clasificacion", syntheticCsv(10, seed + 1, false));
   await page.goto(training);
   const select = page.getByLabel("Conjunto de clasificación");
@@ -93,4 +85,15 @@ test("analista: clasifica (flujo, fila y lote), simula, sube conjuntos, entrena 
   await expect(page.getByText("Desacuerdos entre modelos")).toBeVisible({ timeout: 120_000 });
   await navTo(page, "Comparación");
   await expect(page.getByRole("link", { name: /^Clasificación \d+$/ }).first()).toBeVisible();
+
+  // 5. Panel: the training is one of the experiments to choose; the set classified had no label,
+  // so there are CV results but no test metrics (and the screen says why).
+  const trainingId = training.split("/").pop()!;
+  await navTo(page, "Panel");
+  const experiment = page.getByRole("combobox", { name: /^Experimento\b/ });
+  await expect(experiment.locator("option").first()).toHaveText("Experimento de referencia (tesis)");
+  await experiment.selectOption(trainingId);
+  await expect(page.getByRole("table", { name: "Comparación de modelos del entrenamiento" })).toBeVisible();
+  await expect(page.getByText(/No se clasificó ningún conjunto etiquetado/)).toBeVisible();
+  await expect(page.getByText("Hiperparámetros elegidos")).toBeVisible();
 });

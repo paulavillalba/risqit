@@ -22,7 +22,7 @@ test("cambio obligatorio: alta por el administrador, nada más disponible hasta 
   await page.getByRole("button", { name: "Nuevo usuario" }).click();
   const panel = page.getByRole("dialog", { name: "Nuevo usuario" });
   await panel.getByLabel("Usuario").fill(username);
-  await panel.getByLabel("Perfil").selectOption({ label: "Analista" });
+  await panel.getByLabel("Perfil").selectOption({ label: "Investigador" });
   await panel.getByLabel("Contraseña inicial").fill(username);
   await expect(requirement(page, "No es igual al nombre de usuario")).toHaveClass("check-fail");
   await panel.getByLabel("Contraseña inicial").fill(INITIAL);

@@ -422,6 +422,7 @@ tr.control-row td { color: var(--ink-2); }
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 12px; }
 .facts dt { color: var(--muted); font-size: 0.85rem; }
 .facts dd { margin: 0; }
+.facts-row { display: contents; }
 
 /* --- badges --------------------------------------------------------------------------------- */
 .badge {

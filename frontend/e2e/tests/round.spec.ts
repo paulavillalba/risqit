@@ -4,7 +4,7 @@
 // tab titles, and a smoke test that visits every screen per profile. Data are synthetic.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { ADMIN, ANALYST, AUDITOR, PASSWORD, expandNav, login, requirement, sidebar } from "./users";
+import { ADMIN, RESEARCHER, READER, PASSWORD, expandNav, login, requirement, sidebar } from "./users";
 
 const MAILPIT = process.env.MAILPIT_URL ?? "http://mailpit:8025/mailpit";
 const MAILPIT_AUTH = "Basic " + Buffer.from(process.env.MAILPIT_AUTH ?? "e2e:e2e-mailpit-sintetico").toString("base64");
@@ -60,7 +60,7 @@ async function userWithEmail(playwright: typeof import("@playwright/test"), base
   const username = `e2e-${tag}-${info.project.name}`.toLowerCase();
   const email = `${username}@ejemplo.test`;
   const r = await admin.post("/api/users", {
-    data: { username, password: PASSWORD, profile_id: profiles.find((p) => p.name === "Analista")!.id, email },
+    data: { username, password: PASSWORD, profile_id: profiles.find((p) => p.name === "Investigador")!.id, email },
   });
   expect([201, 409]).toContain(r.status());
   await admin.dispose();
@@ -72,10 +72,10 @@ async function userWithEmail(playwright: typeof import("@playwright/test"), base
 for (const theme of THEMES) {
   test(`contraste WCAG AA (${theme}): inicio de sesión con «Tu sesión venció» y con un error`, async ({ page }) => {
     await setTheme(page, theme);
-    await login(page, ANALYST);
+    await login(page, RESEARCHER);
     await page.waitForLoadState("networkidle");
     await page.context().clearCookies(); // the session is gone, as after 30 min idle
-    await sidebar(page).getByRole("link", { name: "Alertas" }).click(); // its requests answer 401
+    await sidebar(page).getByRole("link", { name: "Entrenamientos" }).click(); // its requests answer 401
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByText("Tu sesión venció. Volvé a iniciar sesión.")).toBeVisible();
     await expectAccessible(page, "login con aviso");
@@ -175,7 +175,7 @@ test("usuarios: panel de alta con correo, menú ⋯ y envío del correo de recup
   await panel.getByLabel("Usuario").fill(username);
   await panel.getByLabel("Nombre completo (opcional)").fill("Persona Sintética");
   await panel.getByLabel(/^Correo/).fill(email);
-  await panel.getByLabel("Perfil").selectOption({ label: "Analista" });
+  await panel.getByLabel("Perfil").selectOption({ label: "Investigador" });
   await panel.getByLabel("Contraseña inicial").fill(PASSWORD);
   await expect(panel.getByRole("button", { name: "Crear usuario" })).toBeDisabled(); // not confirmed yet
   await panel.getByLabel("Repetí la contraseña nueva").fill(PASSWORD);
@@ -206,7 +206,7 @@ test("configuración: «Probar envío de correo» llega a Mailpit y lo informa",
 // --- classify --------------------------------------------------------------------------------
 
 test("modificar y reclasificar: copia los atributos al formulario y vuelve a clasificar", async ({ page }) => {
-  await login(page, ANALYST);
+  await login(page, RESEARCHER);
   await page.goto("/clasificar");
   await page.getByRole("button", { name: /^Ver atributos del flujo / }).first().click();
   const panel = page.getByRole("dialog", { name: /^Flujo de prueba #/ });
@@ -226,11 +226,11 @@ test("modificar y reclasificar: copia los atributos al formulario y vuelve a cla
 // --- exports -------------------------------------------------------------------------------------
 
 test("exportar el historial en PDF", async ({ page }) => {
-  await login(page, ANALYST);
+  await login(page, RESEARCHER);
   await page.goto("/historial");
   await page.getByRole("button", { name: "Exportar", exact: true }).click();
   const download = page.waitForEvent("download");
-  await page.getByRole("menuitem", { name: /^PDF de Historial/ }).click();
+  await page.getByRole("menuitem", { name: "PDF", exact: true }).click();
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^historial-.*\.pdf$/);
   const head = (await (await import("node:fs/promises")).readFile((await file.path())!)).subarray(0, 4).toString();
@@ -244,10 +244,10 @@ test("título de la pestaña: «RisQit · <pantalla>» en cada ruta", async ({ p
   await expect(page).toHaveTitle("RisQit · Iniciar sesión");
   await page.goto("/restablecer");
   await expect(page).toHaveTitle("RisQit · Restablecer contraseña");
-  await login(page, ANALYST);
+  await login(page, RESEARCHER);
   await expect(page).toHaveTitle("RisQit · Panel del experimento");
-  await sidebar(page).getByRole("link", { name: "Alertas" }).click();
-  await expect(page).toHaveTitle("RisQit · Alertas");
+  await sidebar(page).getByRole("link", { name: "Entrenamientos" }).click();
+  await expect(page).toHaveTitle("RisQit · Entrenamientos");
   await page.goto("/no-existe");
   await expect(page).toHaveTitle("RisQit · Página no encontrada");
 });
@@ -256,8 +256,8 @@ test("título de la pestaña: «RisQit · <pantalla>» en cada ruta", async ({ p
 
 for (const [profile, user] of [
   ["Administrador", ADMIN],
-  ["Analista", ANALYST],
-  ["Auditor", AUDITOR],
+  ["Investigador", RESEARCHER],
+  ["Lector", READER],
 ] as const) {
   test(`recorrido: ${profile} visita cada pantalla sin errores de consola, de CSP ni de pedidos`, async ({ page }) => {
     test.setTimeout(150_000);
@@ -266,7 +266,9 @@ for (const [profile, user] of [
     );
     await login(page, user); // before listening: the login screen's own 401 for /api/auth/me is expected
     const problems: string[] = [];
-    page.on("console", (m) => m.type() === "error" && problems.push(`consola: ${m.text()}`));
+    // NS_BINDING_ABORTED (2152398850): Firefox logs a web font whose download a navigation aborted
+    // as a console error. It is the same abort the request listener below already ignores.
+    page.on("console", (m) => m.type() === "error" && !m.text().includes("status=2152398850") && problems.push(`consola: ${m.text()}`));
     page.on("pageerror", (e) => problems.push(`excepción: ${e.message}`));
     page.on("requestfailed", (r) => {
       const failure = r.failure()?.errorText ?? "";
@@ -275,7 +277,7 @@ for (const [profile, user] of [
     page.on("response", (r) => r.status() >= 500 && problems.push(`HTTP ${r.status()}: ${r.url()}`));
     await expandNav(page);
     const links = await sidebar(page).getByRole("link").evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).pathname));
-    expect(links.length).toBeGreaterThan(5);
+    expect(links.length).toBeGreaterThanOrEqual(3); // the Lector has 3 screens
     for (const path of [...links, "/cuenta"]) {
       await page.goto(path);
       await expect(page.locator("main#contenido")).toBeVisible();

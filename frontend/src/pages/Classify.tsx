@@ -342,7 +342,7 @@ function ModelResults({ c }: { c: Schemas["ClassificationOut"] }) {
       </div>
       {c.disagreement && <Notice kind="warn">Los modelos no coinciden en la clase asignada.</Notice>}
       <p className="muted small">
-        Solicitud #{c.request_id} · queda en el Historial{c.alert ? " y generó una alerta" : ""}.
+        Solicitud #{c.request_id} · queda en el Historial.
       </p>
     </>
   );
