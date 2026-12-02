@@ -29,12 +29,9 @@ FULL = {
     "Modelo": (64, 1216), "Clasificacion": (392, 1216), "Solicitud": (752, 1216),
     "MetricaModelo": (64, 1600), "enumAlcanceMetrica": (392, 1600), "enumMetrica": (608, 1600),
     "enumTarea": (856, 1600), "enumOrigenFlujo": (856, 1744),
-    # alertas
-    "Alerta": (1160, 1216), "ComentarioAlerta": (1488, 1216), "Retroalimentacion": (1160, 1448),
-    "enumEstadoAlerta": (1560, 1448), "enumOrigenRetroalimentacion": (1504, 1640),
-    # sistema
-    "Configuracion": (1880, 1216), "enumClaveConfiguracion": (1880, 1400),
-    "Trabajador": (2200, 1216), "enumTipoTrabajador": (2200, 1400),
+    # sistema (Alerta, ComentarioAlerta y Retroalimentacion: eliminadas por la migración 0008)
+    "Configuracion": (1160, 1216), "enumClaveConfiguracion": (1160, 1400),
+    "Trabajador": (1560, 1216), "enumTipoTrabajador": (1560, 1400),
     # compartidas
     "enumClase": (1160, 2032), "enumTipoModelo": (1352, 2032), "enumEstadoTrabajo": (1576, 2032),
 }
@@ -49,11 +46,6 @@ PAGES = {
         "MetricaModelo": (64, 512), "enumAlcanceMetrica": (392, 512), "enumMetrica": (608, 512),
         "enumTarea": (856, 512), "enumOrigenFlujo": (856, 656),
         "enumClase": (64, 968), "enumTipoModelo": (256, 968), "enumEstadoTrabajo": (480, 968)}),
-    "alertas": dict(title="Alertas", packages=["alertas", "compartidas"], size=(1120, 860), legend=(64, 728), layout={
-        "Solicitud": (64, 128), "Usuario": (64, 384),
-        "Alerta": (392, 128), "ComentarioAlerta": (760, 128), "Retroalimentacion": (392, 368),
-        "enumEstadoAlerta": (816, 368), "enumOrigenRetroalimentacion": (816, 560),
-        "enumClase": (64, 608)}),
     "laboratorio": dict(title="Laboratorio", packages=["laboratorio", "compartidas"], size=(1320, 1120), legend=(64, 992), layout={
         "Usuario": (64, 128), "ConjuntoDatos": (360, 128), "Entrenamiento": (848, 128), "ModeloEntrenado": (848, 440),
         "ClasificacionConjunto": (848, 672), "ClaseConjunto": (360, 584),

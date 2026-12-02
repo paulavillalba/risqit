@@ -30,7 +30,7 @@
 <text x="408.0" y="313">conjunto_filas_maximas_clasificacion</text>
 <text x="408.0" y="331">conjunto_retencion_dias</text>
 <text x="408.0" y="349">entrenamiento_tiempo_maximo_min</text>
-<text x="408.0" y="367">simulacion_tasa_maxima</text>
+<text x="408.0" y="367">entrenamientos_maximos_usuario</text>
 <rect x="680" y="128" width="224" height="144" fill="#ffffff" stroke="#000000"/>
 <text x="792.0" y="146.5" text-anchor="middle" font-weight="700" font-size="13.0">Trabajador</text>
 <line x1="680" y1="156" x2="904" y2="156" stroke="#000000"/>

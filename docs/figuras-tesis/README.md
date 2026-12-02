@@ -1,19 +1,21 @@
 # Figuras de la tesis: modelo de datos y diagrama de clases
 
 Generadas el 30/11/2026 desde el código y la base reales, no desde la documentación.
+**Regeneradas el 01/12/2026 después de la migración `0008`** (replanteo como plataforma de
+experimentación: sin `alerta`, `comentarioAlerta` ni `retroalimentacion`; vista «Alertas» eliminada).
 
 | Figura | Fuente |
 |---|---|
-| Modelo de datos (ER) | Catálogo de PostgreSQL (`pg_class`, `pg_attribute`, `pg_constraint`, `pg_index`, `pg_enum`) de la base del `docker compose`, con Alembic en `0007` (la última migración). Consulta: `fuente/schema.sql`; volcado: `fuente/schema.json`. |
+| Modelo de datos (ER) | Catálogo de PostgreSQL (`pg_class`, `pg_attribute`, `pg_constraint`, `pg_index`, `pg_enum`) de una base PostgreSQL 16 descartable (misma imagen que el `docker compose`) migrada con Alembic hasta `0008` (la última migración): la base de la aplicación no se migró para no tocar sus datos. Consulta: `fuente/schema.sql`; volcado: `fuente/schema.json`. |
 | Diagrama de clases | Introspección de los mappers de SQLAlchemy (`backend/app/db/models.py` y `enums.py`) en el entorno del backend: columnas, tipos de Python, relaciones, cascadas y métodos. Script: `fuente/introspect.py`; volcado: `fuente/domain.json`. Las restricciones únicas para las multiplicidades salen de `schema.json`. |
 
 ## Archivos
 
-Cada `.drawio` es editable y tiene una página por vista: **Completo** y una por área (Acceso y auditoría, Modelos y clasificación, Alertas, Laboratorio, Sistema). Cada página está exportada como SVG (fuentes embebidas) y PNG (3 px por unidad, 300 ppp; las páginas por área dan unos 400 ppp impresas al ancho de texto de una A4).
+Cada `.drawio` es editable y tiene una página por vista: **Completo** y una por área (Acceso y auditoría, Modelos y clasificación, Laboratorio, Sistema). Cada página está exportada como SVG (fuentes embebidas) y PNG (3 px por unidad, 300 ppp; las páginas por área dan unos 400 ppp impresas al ancho de texto de una A4).
 
 | Base | Vistas |
 |---|---|
-| `modelo-datos-oscuro` | `.drawio`, `.svg`/`.png` completo y `-acceso`, `-modelos`, `-alertas`, `-laboratorio`, `-sistema` |
+| `modelo-datos-oscuro` | `.drawio`, `.svg`/`.png` completo y `-acceso`, `-modelos`, `-laboratorio`, `-sistema` |
 | `modelo-datos-claro` | ídem (misma geometría, tarjetas blancas, para imprimir) |
 | `diagrama-clases` | ídem |
 
@@ -21,13 +23,13 @@ El diagrama completo sirve de panorama: impreso en una A4 la letra queda por deb
 
 ## Contenido
 
-**Modelo de datos:** 20 tablas (se excluye `alembic_version`, que es de Alembic), 156 columnas, 20 claves primarias, 23 claves foráneas (23 conectores), 17 restricciones `UNIQUE` (12 de una columna, marcadas `UQ`; 5 compuestas, al pie de cada tabla), 2 índices únicos (parcial `uq_modelo_activo`, por expresión `uq_perfil_nombrePerfil_lower`, también al pie) y 14 tipos enumerados con sus 100 valores.
+**Modelo de datos:** 17 tablas (se excluye `alembic_version`, que es de Alembic), 140 columnas, 17 claves primarias, 17 claves foráneas (17 conectores), 15 restricciones `UNIQUE` (10 de una columna, marcadas `UQ`; 5 compuestas, al pie de cada tabla), 2 índices únicos (parcial `uq_modelo_activo`, por expresión `uq_perfil_nombrePerfil_lower`, también al pie) y 12 tipos enumerados con sus 95 valores.
 
 - Íconos: llave = PK; eslabón = FK; rombo lleno = `NOT NULL`; rombo vacío = admite `NULL`; `UQ` = única.
 - Áreas: las cuatro pedidas más **Sistema** (`configuracion` y `trabajador`), porque esas dos tablas no tienen claves foráneas ni pertenecen a ninguna de las cuatro.
 - Vistas por área: las tablas de otra área a las que apunta una FK aparecen como tarjeta de referencia (borde punteado, solo la PK y el área donde está completa).
 
-**Diagrama de clases:** 20 clases, 14 enumeraciones y 43 relaciones: 16 asociaciones, 3 composiciones, 2 agregaciones, 1 asociación con clase de asociación (`PerfilPermiso`) y 21 dependencias.
+**Diagrama de clases:** 17 clases, 12 enumeraciones y 34 relaciones: 10 asociaciones, 3 composiciones, 2 agregaciones, 1 asociación con clase de asociación (`PerfilPermiso`) y 18 dependencias.
 
 Reglas de derivación (todas automáticas):
 
@@ -43,7 +45,7 @@ Reglas de derivación (todas automáticas):
 | Dependencia (flecha punteada) | La clase tiene un atributo del tipo enumerado. |
 | Multiplicidad | Lado del todo: `1` si la FK es `NOT NULL`, `0..1` si admite nulo. Lado de la parte: `0..1` si la FK es `UNIQUE`; `0..n` si es única junto con un enum de n valores (`ModeloEntrenado`: `0..4`, uno por algoritmo); si no, `0..*`. |
 
-No se dibujan los enums de Python que no se guardan en la base: `Permission` (códigos de la tabla `permiso`) y `Severity` (solo de la API).
+No se dibujan los enums de Python que no se guardan en la base: `Permission` (códigos de la tabla `permiso`).
 
 ## Diferencias con `docs/db-schema.md`
 
@@ -52,11 +54,11 @@ Se informan, no se corrigieron.
 1. **Tipo de `clasificacion.estadoClasificacion`.** La base usa `enumEstadoTrabajo`. La tabla 3.9, la sección 2, los ejemplos de las secciones 1 y 1.1 y el diagrama de la sección 5 siguen diciendo `enumEstadoClasificacion`. La sección 9 documenta el cambio de nombre, pero no se actualizaron las secciones anteriores.
 2. **Falta `usuario.debeCambiarContrasenaUsuario` en la tabla 3.4.** La columna existe (boolean, NOT NULL, `false` por defecto, migración `0006`) y solo se describe en la sección 20.
 3. **Diagrama ER de la sección 5 (que la sección 15 reutiliza para la parte I):** a `usuario` le faltan 6 columnas: `correoUsuario`, `hashTokenRecuperacionUsuario`, `hashCodigoRecuperacionUsuario`, `fechaVencimientoRecuperacionUsuario`, `intentosRecuperacionUsuario` y `debeCambiarContrasenaUsuario`.
-4. **Encabezado del documento:** dice "Estado: contrato 2.4.0 … migraciones `0003` a `0005`"; la base está en `0007` y el contrato en 2.6.1.
+4. ~~**Encabezado del documento**~~ (corregido el 01/12: ahora dice contrato 3.0.0 y migración `0008`).
 5. **Nombres de índices.** La convención fija `ix_<tabla>_<columnas>` para los índices y `uq_` para las restricciones únicas. Los dos índices únicos se llaman `uq_modelo_activo` y `uq_perfil_nombrePerfil_lower`: llevan prefijo `uq_` aunque no son restricciones. El segundo, además, no aparece por nombre en el documento. Otros 13 índices usan nombres abreviados en lugar de las columnas (p. ej., `ix_clasificacion_cola`, `ix_modelo_condicion`, `ix_registroEvento_tipo_fecha`). Doce figuran con ese nombre en el documento, así que son desvíos documentados. `ix_clasificacionConjunto_cola` se describe en 11.5 («igual que `entrenamiento`»), pero sin nombre.
 6. **Multiplicidad `solicitud`–`clasificacion`:** el diagrama del documento la marca 1..* (`||--|{`). La base admite una solicitud sin clasificaciones (0..*), y así se dibujó. El 1..* lo garantiza el servicio, no el esquema.
 
-Lo demás coincide. Las 20 tablas, las 156 columnas y los 14 tipos cumplen la convención de la sección 1 (nombres de tabla, PK `id<Tabla>`, FK con el nombre de la PK referenciada, demás columnas terminadas en el nombre de la tabla, fechas `timestamptz` con prefijo `fecha`, prefijo `enum`). Las 20 PK se llaman `pk_<tabla>`, las 23 FK `fk_<tabla>_<columna>` y las restricciones únicas `uq_<tabla>_<columnas>`. La única excepción es `uq_metricaModelo_clave`, que el documento declara como nombre corto explícito. Las 48 `CHECK` siguen `ck_<tabla>_<regla>`. Coinciden también los tipos, la nulabilidad y el `ON DELETE` de cada FK. Todos los valores de los 14 enums aparecen en el documento (los agregados después de la sección 2 están en las secciones 9, 19, 20 y 21).
+Lo demás coincide (revisado el 30/11 sobre `0007`; el 01/12 se volvieron a contar las cifras sobre `0008`). Las tablas, columnas y tipos cumplen la convención de la sección 1 (nombres de tabla, PK `id<Tabla>`, FK con el nombre de la PK referenciada, demás columnas terminadas en el nombre de la tabla, fechas `timestamptz` con prefijo `fecha`, prefijo `enum`). Las PK se llaman `pk_<tabla>`, las FK `fk_<tabla>_<columna>` y las restricciones únicas `uq_<tabla>_<columnas>`. La única excepción es `uq_metricaModelo_clave`, que el documento declara como nombre corto explícito. Las `CHECK` siguen `ck_<tabla>_<regla>`. Coinciden también los tipos, la nulabilidad y el `ON DELETE` de cada FK. Todos los valores de los enums aparecen en el documento (los agregados después de la sección 2 están en las secciones 9, 19, 20, 21 y 22).
 
 ## Cómo regenerarlas
 

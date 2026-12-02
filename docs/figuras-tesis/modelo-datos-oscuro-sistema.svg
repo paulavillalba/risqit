@@ -85,7 +85,7 @@
 <circle cx="520" cy="345" r="2" fill="#b4b4b4"/>
 <text x="530" y="349" font-size="12.0" fill="#e6e6e6">entrenamiento_tiempo_maximo_min</text>
 <circle cx="520" cy="367" r="2" fill="#b4b4b4"/>
-<text x="530" y="371" font-size="12.0" fill="#e6e6e6">simulacion_tasa_maxima</text>
+<text x="530" y="371" font-size="12.0" fill="#e6e6e6">entrenamientos_maximos_usuario</text>
 <rect x="784" y="96" width="200" height="88" rx="7" fill="#1c1c1c" stroke="#333333"/>
 <path d="M784,132 V103 Q784,96 791,96 H977 Q984,96 984,103 V132 Z" fill="#262626"/>
 <line x1="784" y1="132" x2="984" y2="132" stroke="#333333"/>

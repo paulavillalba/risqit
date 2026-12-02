@@ -1,7 +1,10 @@
 # RisQit
 
-Sistema híbrido clásico-cuántico de detección de intrusiones sobre **CIC-IDS2017**. Trabajo
-Integrador Final de la Licenciatura en Sistemas de Información.
+**Plataforma de experimentación de código abierto** para comparar clasificadores clásicos y
+cuánticos simulados en la detección de intrusiones de red. No es un IDS operativo: es un banco de
+pruebas reproducible. Trae un **experimento de referencia** (el del Trabajo Integrador Final de la
+Licenciatura en Sistemas de Información, sobre **CIC-IDS2017**) y permite que cada usuario corra
+**sus propios experimentos** con sus conjuntos de datos bajo el mismo protocolo.
 
 Compara **Random Forest**, **XGBoost** y un **QSVC simulado** (kernel cuántico de fidelidad sobre
 vector de estado, sin ruido), con un **SVM clásico (control)** que separa "método de kernel vs.
@@ -10,14 +13,15 @@ vector de estado, sin ruido), con un **SVM clásico (control)** que separa "mét
 | Parte | Carpeta | Qué hace |
 |---|---|---|
 | Módulo experimental reproducible | `experiment/` (paquete `risqit_exp`) | Prepara el dataset, corre la grilla de 28 condiciones × 5 repeticiones, la estadística y exporta tablas y figuras a `results/` y modelos a `artifacts/`. |
-| Aplicación web | `backend/` (FastAPI) + `frontend/` (React) | Expone los modelos ya entrenados: tablero, clasificación (flujos de prueba, registro manual, lote CSV), historial, alertas, simulación en vivo, laboratorio de conjuntos de usuario y administración. |
+| Aplicación web | `backend/` (FastAPI) + `frontend/` (React) | Panel con el experimento de referencia y los experimentos de los usuarios, experimentos propios (conjuntos de datos, entrenamientos y comparación), clasificación con los modelos de referencia (flujos de prueba, registro manual, lote CSV), historial y administración. |
 
-**La aplicación nunca entrena con los datos del experimento ni escribe en `artifacts/`.** El
-laboratorio entrena modelos de usuario aislados en el volumen `lab`.
+**La aplicación nunca entrena con los datos del experimento de referencia ni escribe en
+`artifacts/`.** Los experimentos de los usuarios entrenan modelos aislados en el volumen `lab`.
 
-Documentación: plan y decisiones en `docs/PLAN.md`; esquema de la base en `docs/db-schema.md`;
-contrato de la API en `docs/openapi.json` (2.6.1); versiones en `docs/VERSIONES.md`; trazabilidad
-de requisitos en `docs/TRAZABILIDAD.md`; puntos de control de cada incremento en `docs/checkpoints/`.
+Documentación: plan y decisiones en `docs/PLAN.md`; replanteo como plataforma de experimentación
+(01/12/2026) en `docs/decisiones-replanteo.md`; esquema de la base en `docs/db-schema.md`; contrato
+de la API en `docs/openapi.json` (3.0.0); versiones en `docs/VERSIONES.md`; trazabilidad de
+requisitos en `docs/TRAZABILIDAD.md`; puntos de control de cada incremento en `docs/checkpoints/`.
 
 ---
 
@@ -50,8 +54,7 @@ redirige a 443).
 
 El conjunto de prueba se monta **de solo lectura** en `api` (nunca el pool de entrenamiento) y se
 verifica contra las huellas de los manifiestos de los modelos activos antes de mostrar un valor:
-así la pantalla Clasificar muestra los 68 atributos de cada flujo de prueba y la exportación de la
-retroalimentación los incluye. Si falta, la aplicación funciona igual y avisa que los atributos no
+así la pantalla Clasificar muestra los 68 atributos de cada flujo de prueba. Si falta, la aplicación funciona igual y avisa que los atributos no
 están disponibles.
 
 Para generar secretos: `openssl rand -hex 32`. `PUBLIC_ORIGIN` es la dirección (o las direcciones,
@@ -68,7 +71,8 @@ Otros comandos: `make down` (detiene, conserva la base), `make logs`, `make help
 
 `make up` termina con `make check`: la API informa al iniciar qué modelos activos cargó y
 `python -m app.cli selfcheck` falla, con el motivo de cada uno, si falta alguno de los seis (RF,
-XGBoost y QSVC, binaria y multiclase). También muestra los orígenes permitidos y comprueba que los
+XGBoost y QSVC, binaria y multiclase). En un clon sin los modelos (sección 3) pasa en **modo solo
+resultados** y lo avisa: el Panel muestra el experimento de referencia, pero no se puede clasificar. También muestra los orígenes permitidos y comprueba que los
 seis servicios (`db`, `api`, `worker`, `trainer`, `mailpit`, `web`) estén en ejecución, sanos y con
 reinicio automático, e informa cuántas veces Docker reinició cada uno. El trabajador cuántico y el
 servicio de entrenamiento son sanos si latieron en los últimos 90 s o tienen una tarea en proceso
@@ -117,13 +121,14 @@ Se puede bloquear la pantalla, pero no cerrar la sesión de Windows. Todos los s
 
 ### Perfiles
 
-Los permisos se agrupan en perfiles editables desde **Administración → Perfiles**. Vienen tres:
+Los permisos se agrupan en perfiles editables desde **Administración → Perfiles**. Vienen tres
+(replanteo del 01/12/2026; la migración 0008 renombró Analista → Investigador y Auditor → Lector):
 
 | Perfil | Qué puede hacer |
 |---|---|
-| **Administrador** | Todo: usuarios, perfiles, auditoría, modelos activos, configuración y estado del sistema, además del trabajo operativo. |
-| **Analista** | Panel, clasificar, historial, alertas (gestionarlas), simulación en vivo, retroalimentación y laboratorio con sus propios conjuntos. |
-| **Auditor** | Solo lectura: panel, historial, alertas, laboratorio (todos los conjuntos), auditoría y estado del sistema. |
+| **Administrador** | Todo: usuarios, perfiles, auditoría, modelos activos, configuración (incluido el cupo de entrenamientos por usuario) y estado del sistema, además de experimentar. Ve los experimentos y conjuntos de todos. |
+| **Investigador** | Sube conjuntos de datos, entrena, compara, clasifica y consulta su historial. Ve sus propios experimentos y el experimento de referencia. |
+| **Lector** | Solo lectura: el experimento de referencia y los resultados de los experimentos de todos los usuarios, con su dueño (solo métricas, nunca los conjuntos de datos). No entrena ni clasifica. |
 
 Siempre tiene que quedar al menos un usuario activo que pueda gestionar perfiles (lo controlan el
 servicio y la base de datos).
@@ -175,7 +180,7 @@ y `make up`.
 
 ### Exportaciones
 
-Historial, Alertas, Retroalimentación, el resumen del Panel y la comparación del laboratorio se
+El historial, el resumen del Panel, los entrenamientos y la comparación de los experimentos se
 exportan desde el menú **Exportar**: **CSV** para Excel en castellano (UTF-8 con BOM, separador
 `;`, coma decimal, fechas `dd/mm/aaaa` y etiquetas en lugar de códigos) o **PDF** generado en el
 servidor (logo, filtros, quién y cuándo, encabezado repetido en cada página y «Página X de Y»).
@@ -194,6 +199,32 @@ La aplicación lee los modelos de `artifacts/<version_id>/` (`model.joblib`, `ma
   primer escaneo se activan los de n = 4000 (binaria con 20 % de ataque, multiclase con 50 %).
 - Las métricas de "5 repeticiones" del tablero salen de `results/resumen_grilla_*.csv`, que también
   se monta de solo lectura.
+
+### Resultados del experimento de referencia sin los modelos (clon limpio)
+
+Los artefactos pesan demasiado para el repositorio y no se versionan, pero **los resultados sí**:
+`results/referencia/manifiestos.json.gz` (unos 540 KB) trae los 112 manifiestos de la repetición 0
+tal como los escribió el módulo experimental (métricas de prueba y de CV, matrices de confusión,
+curvas PR, importancia de atributos, tiempos, hiperparámetros y huellas). Al arrancar, cada modelo
+que no tiene carpeta en `artifacts/` se registra **solo con sus resultados**: el Panel muestra el
+experimento de referencia completo, pero esos modelos no clasifican (Administración → Modelos los
+marca «Solo resultados» y dice por qué). `make reference-snapshot` regenera el archivo desde
+`./artifacts`.
+
+### Obtener los modelos del experimento de referencia
+
+Para clasificar hacen falta los artefactos en `artifacts/<version_id>/`. Hay dos caminos:
+
+1. **Regenerarlos** con el módulo experimental (sección 4): `make prepare`, `make splits` y
+   `make grid` con los CSV de CIC-IDS2017 en `data/raw/`. Son deterministas (semilla 42), así que
+   los `version_id` y los SHA-256 coinciden con los de `results/referencia/`.
+2. **Copiarlos** desde una copia existente de `artifacts/` (la de la autora, o la que se publique).
+   *La forma de distribuirlos (por ejemplo, GitHub Releases) todavía no está decidida: por ahora no
+   hay una descarga publicada.*
+
+Con los artefactos en su lugar, reiniciá la API (o "Escanear artefactos"): cada modelo que estaba
+solo con resultados se verifica **contra el manifiesto ya registrado** (los dos SHA-256) y pasa a
+poder clasificar; uno alterado se rechaza y queda en la auditoría.
 
 ## 4. El experimento
 
@@ -278,21 +309,28 @@ investigadores y pide que quien use el conjunto cite el artículo que lo describ
 Los ejemplos se usan con ese fin (investigación, en este trabajo final) y con esa cita. Los 8 CSV
 completos no se versionan: hay que descargarlos de la página del conjunto (sección 1).
 
-## 7. Laboratorio: conjuntos de datos de usuario
+## 7. Experimentos: conjuntos de datos de usuario
 
-En **Laboratorio → Conjuntos de datos** se sube un CSV propio para entrenar los cuatro modelos con
+En **Experimentos → Conjuntos de datos** se sube un CSV propio para entrenar los cuatro modelos con
 el mismo pipeline, pliegues y búsqueda de hiperparámetros del experimento, o para clasificarlo con un
 entrenamiento existente. Antes de elegir el archivo se muestran los límites. El análisis previo no
 guarda nada: informa columnas usadas y excluidas con el motivo, limpieza por regla y por clase,
 tarea, qubits, submuestreo y un checklist. Solo se puede confirmar si el checklist pasa entero.
 **Las columnas de puertos se excluyen por defecto**: son un atajo que identifica el servicio y no
 el comportamiento, igual que `Destination Port` en el experimento (Engelen et al., 2021; Arp et al.,
-2022). El analista puede volver a incluir cada una desde el informe previo. En ese caso se muestra una
+2022). El investigador puede volver a incluir cada una desde el informe previo. En ese caso se muestra una
 advertencia, y la decisión queda en la ficha del conjunto y en la auditoría.
+
+Cada usuario puede tener a la vez **como máximo 2 entrenamientos en cola o en curso** (parámetro
+`entrenamientos_maximos_usuario`, que cambia un administrador en Configuración). Pedir uno más
+responde con un mensaje claro y queda en la auditoría. Los resultados de cada entrenamiento
+también se ven en el **Panel**, eligiéndolo en «Experimento» (métricas de la validación cruzada,
+tiempos, hiperparámetros elegidos y, si se clasificó con él un conjunto etiquetado, métricas de
+prueba y matriz de confusión).
 
 ## 8. Protección de datos personales (Ley 25.326)
 
-El laboratorio y la retroalimentación pueden recibir datos de terceros. Medidas:
+Los experimentos pueden recibir datos de terceros. Medidas:
 
 - **Minimización:** las columnas que parecen datos personales o identificadores (IP, MAC, correo,
   host o URL, usuario, identificadores, fechas y horas) se detectan por nombre y por el patrón de sus
@@ -301,16 +339,16 @@ El laboratorio y la retroalimentación pueden recibir datos de terceros. Medidas
 - **El archivo original no se guarda nunca:** se procesa en memoria (la subida es el cuerpo crudo
   del pedido, sin archivos temporales) y solo se guarda la versión procesada, con su huella SHA-256.
 - **Mínimo privilegio:** cada usuario ve solo los conjuntos que subió, con sus entrenamientos y
-  clasificaciones; ver los de todos requiere el permiso "Ver todos los conjuntos" (Administrador y
-  Auditor). Solo el dueño o un administrador puede eliminar un conjunto.
+  clasificaciones; ver los de todos requiere el permiso "Ver todos los conjuntos" (Administrador).
+  El Lector ("Ver todos los experimentos") ve los resultados de los entrenamientos de todos, pero
+  nunca los conjuntos ni los resultados fila por fila. Solo el dueño o un administrador puede
+  eliminar un conjunto.
 - **Retención y supresión:** cada conjunto vence a los 30 días (configurable) y lo borra la purga
   diaria del trabajador; el dueño puede eliminarlo antes. Eliminar borra también los modelos y
   resultados derivados, y conserva la ficha (qué se subió, cuándo, quién y con qué huellas).
 - **Trazabilidad:** cargas, eliminaciones, entrenamientos, exportaciones y accesos denegados quedan
   en una auditoría de solo agregado.
-- **Exportaciones:** la retroalimentación exporta los atributos de los registros manuales y de lote,
-  y solo el `flow_id` de los flujos del conjunto público. Los CSV exportados se protegen contra la
-  inyección de fórmulas.
+- **Exportaciones:** los CSV exportados se protegen contra la inyección de fórmulas.
 
 ## 9. Seguridad
 
@@ -352,7 +390,8 @@ y al restablecer se cierran todas las sesiones. nginx agrega CSP estricta, HSTS,
 - **Lista local de contraseñas comunes:** no consulta servicios de filtraciones en línea.
 - **Simulación cuántica sin ruido:** el QSVC usa el vector de estado exacto; no modela el ruido ni
   los límites de un procesador cuántico real.
-- **La simulación en vivo corre dentro de la API:** si la API se reinicia, la simulación se detiene
-  (queda auditado).
+- **No es un IDS operativo:** no hay alertas, veredictos ni simulación de tráfico en vivo (se
+  retiraron el 01/12/2026, `docs/decisiones-replanteo.md`); la clasificación sirve para explorar
+  los modelos de referencia, no para monitorear una red.
 - **Detección de datos personales por heurística:** nombres y patrones de valores; puede no reconocer
   un formato inusual. Por eso el informe previo se revisa antes de confirmar.

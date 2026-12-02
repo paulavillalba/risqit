@@ -2,8 +2,8 @@
 
 ALL_ENUMS_ROWS = [
     ["enumTipoEvento", "enumMetrica", "enumClaveConfiguracion", "enumClase", "enumAlcanceMetrica", "enumTipoModelo"],
-    ["enumTarea", "enumOrigenFlujo", "enumEstadoTrabajo", "enumEstadoAlerta", "enumOrigenRetroalimentacion",
-     "enumPropositoConjunto", "enumMotivoEliminacion", "enumTipoTrabajador"],
+    ["enumTarea", "enumOrigenFlujo", "enumEstadoTrabajo", "enumPropositoConjunto", "enumMotivoEliminacion",
+     "enumTipoTrabajador"],
 ]
 
 # widths/heights filled in at import by build (see pack_enums)
@@ -38,10 +38,8 @@ FULL_TABLES = {
     "conjuntoDatos": (1160, 432), "claseConjunto": (1640, 432), "clasificacionConjunto": (1640, 680),
     # modelos y clasificación
     "modelo": (64, 912), "clasificacion": (432, 912), "solicitud": (808, 912), "metricaModelo": (64, 1352),
-    # alertas
-    "alerta": (1160, 1168), "comentarioAlerta": (1496, 1168), "retroalimentacion": (1160, 1416),
-    # sistema
-    "configuracion": (1864, 1168), "trabajador": (1864, 1384),
+    # sistema (alerta, comentarioAlerta y retroalimentacion: eliminadas por la migración 0008)
+    "configuracion": (1160, 1168), "trabajador": (1560, 1168),
 }
 _EY = 1736
 FULL_ENUMS = pack_rows(ALL_ENUMS_ROWS, 64, _EY)
@@ -70,11 +68,6 @@ PAGES["modelos"] = area_page(
      "metricaModelo": (64, 536)},
     [["enumMetrica", "enumClase", "enumAlcanceMetrica", "enumTipoModelo"],
      ["enumTarea", "enumOrigenFlujo", "enumEstadoTrabajo"]], 920, 1144)
-PAGES["alertas"] = area_page(
-    "Alertas", "alertas",
-    {"solicitud": (64, 96), "usuario": (64, 400), "alerta": (360, 96), "comentarioAlerta": (720, 96),
-     "retroalimentacion": (360, 368)},
-    [["enumEstadoAlerta", "enumClase", "enumOrigenRetroalimentacion"]], 656, 1056)
 PAGES["laboratorio"] = area_page(
     "Laboratorio", "laboratorio",
     {"conjuntoDatos": (64, 96), "claseConjunto": (64, 632), "entrenamiento": (544, 96),

@@ -21,7 +21,6 @@ TYPE_ALIAS = {
 AREAS = {
     "acceso": ("Acceso y auditoría", ["perfil", "perfilPermiso", "permiso", "usuario", "sesion", "registroEvento"]),
     "modelos": ("Modelos y clasificación", ["modelo", "metricaModelo", "solicitud", "clasificacion"]),
-    "alertas": ("Alertas", ["alerta", "comentarioAlerta", "retroalimentacion"]),
     "laboratorio": ("Laboratorio", ["conjuntoDatos", "claseConjunto", "entrenamiento", "modeloEntrenado", "clasificacionConjunto"]),
     "sistema": ("Sistema (sin claves foráneas)", ["configuracion", "trabajador"]),
 }

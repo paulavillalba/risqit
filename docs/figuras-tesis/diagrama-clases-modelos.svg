@@ -11,9 +11,9 @@
 <polygon points="752,232 744.0,227.0 736,232 744.0,237.0" fill="#000000" stroke="#000000" stroke-width="1"/>
 <text x="726" y="226" font-size="11" text-anchor="end">1</text>
 <text x="650" y="226" font-size="11" text-anchor="start">0..*</text>
-<path d="M176,400 L176,512" fill="none" stroke="#000000" stroke-width="1"/>
-<polygon points="176,400 171.0,408.0 176,416 181.0,408.0" fill="#000000" stroke="#000000" stroke-width="1"/>
-<text x="182" y="436" font-size="11" text-anchor="start">1</text>
+<path d="M176,416 L176,512" fill="none" stroke="#000000" stroke-width="1"/>
+<polygon points="176,416 171.0,424.0 176,432 181.0,424.0" fill="#000000" stroke="#000000" stroke-width="1"/>
+<text x="182" y="452" font-size="11" text-anchor="start">1</text>
 <text x="182" y="500" font-size="11" text-anchor="start">0..*</text>
 <path d="M280,248 L392,248" fill="none" stroke="#000000" stroke-width="1"/>
 <text x="290" y="242" font-size="11" text-anchor="start">1</text>
@@ -33,15 +33,15 @@
 <path d="M846,667 L856,672 L846,677" fill="none" stroke="#000000" stroke-width="1"/>
 <path d="M576,360 L576,968" fill="none" stroke="#000000" stroke-width="1" stroke-dasharray="6 4"/>
 <path d="M581,958 L576,968 L571,958" fill="none" stroke="#000000" stroke-width="1"/>
-<path d="M280,384 L352,384 L352,968" fill="none" stroke="#000000" stroke-width="1" stroke-dasharray="6 4"/>
+<path d="M280,400 L352,400 L352,968" fill="none" stroke="#000000" stroke-width="1" stroke-dasharray="6 4"/>
 <path d="M357,958 L352,968 L347,958" fill="none" stroke="#000000" stroke-width="1"/>
 <path d="M392,344 L360,344 L360,952 L160,952 L160,968" fill="none" stroke="#000000" stroke-width="1" stroke-dasharray="6 4"/>
 <path d="M165,958 L160,968 L155,958" fill="none" stroke="#000000" stroke-width="1"/>
-<path d="M264,400 L264,496 L872,496 L872,512" fill="none" stroke="#000000" stroke-width="1" stroke-dasharray="6 4"/>
+<path d="M280,376 L872,376 L872,512" fill="none" stroke="#000000" stroke-width="1" stroke-dasharray="6 4"/>
 <path d="M877,502 L872,512 L867,502" fill="none" stroke="#000000" stroke-width="1"/>
-<path d="M768,328 L768,488 L584,488 L584,952 L160,952 L160,968" fill="none" stroke="#000000" stroke-width="1" stroke-dasharray="6 4"/>
+<path d="M768,328 L768,496 L584,496 L584,952 L160,952 L160,968" fill="none" stroke="#000000" stroke-width="1" stroke-dasharray="6 4"/>
 <path d="M165,958 L160,968 L155,958" fill="none" stroke="#000000" stroke-width="1"/>
-<rect x="64" y="128" width="216" height="272" fill="#ffffff" stroke="#000000"/>
+<rect x="64" y="128" width="216" height="288" fill="#ffffff" stroke="#000000"/>
 <text x="172.0" y="146.5" text-anchor="middle" font-weight="700" font-size="13.0">Modelo</text>
 <line x1="64" y1="156" x2="280" y2="156" stroke="#000000"/>
 <text x="72" y="175">- idModelo: int {id}</text>
@@ -55,8 +55,9 @@
 <text x="72" y="319">- hashPrediccionesModelo: str</text>
 <text x="72" y="337">- manifiestoModelo: dict</text>
 <text x="72" y="355">- activoModelo: bool</text>
-<text x="72" y="373">- fechaRegistroModelo: datetime</text>
-<line x1="64" y1="384" x2="280" y2="384" stroke="#000000"/>
+<text x="72" y="373">- artefactoVerificadoModelo: bool</text>
+<text x="72" y="391">- fechaRegistroModelo: datetime</text>
+<line x1="64" y1="404" x2="280" y2="404" stroke="#000000"/>
 <rect x="392" y="128" width="248" height="232" fill="#ffffff" stroke="#000000"/>
 <text x="516.0" y="146.5" text-anchor="middle" font-weight="700" font-size="13.0">Clasificacion</text>
 <line x1="392" y1="156" x2="640" y2="156" stroke="#000000"/>

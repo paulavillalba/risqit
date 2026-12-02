@@ -1,150 +1,6 @@
 {
  "classes": [
   {
-   "py": "Alert",
-   "table": "alerta",
-   "attrs": [
-    {
-     "py": "id",
-     "db": "idAlerta",
-     "pytype": "<class 'int'>",
-     "enum": null,
-     "nullable": false,
-     "pk": true,
-     "fk": [],
-     "ondelete": []
-    },
-    {
-     "py": "request_id",
-     "db": "idSolicitud",
-     "pytype": "<class 'int'>",
-     "enum": null,
-     "nullable": false,
-     "pk": false,
-     "fk": [
-      "solicitud.idSolicitud"
-     ],
-     "ondelete": [
-      "RESTRICT"
-     ]
-    },
-    {
-     "py": "assignee_id",
-     "db": "idUsuario",
-     "pytype": "int | None",
-     "enum": null,
-     "nullable": true,
-     "pk": false,
-     "fk": [
-      "usuario.idUsuario"
-     ],
-     "ondelete": [
-      "RESTRICT"
-     ]
-    },
-    {
-     "py": "state",
-     "db": "estadoAlerta",
-     "pytype": "<enum 'AlertState'>",
-     "enum": "enumEstadoAlerta",
-     "nullable": false,
-     "pk": false,
-     "fk": [],
-     "ondelete": []
-    },
-    {
-     "py": "created_at",
-     "db": "fechaCreacionAlerta",
-     "pytype": "<class 'datetime.datetime'>",
-     "enum": null,
-     "nullable": false,
-     "pk": false,
-     "fk": [],
-     "ondelete": []
-    },
-    {
-     "py": "closed_at",
-     "db": "fechaCierreAlerta",
-     "pytype": "datetime.datetime | None",
-     "enum": null,
-     "nullable": true,
-     "pk": false,
-     "fk": [],
-     "ondelete": []
-    }
-   ],
-   "methods": [
-    "__init__"
-   ]
-  },
-  {
-   "py": "AlertComment",
-   "table": "comentarioAlerta",
-   "attrs": [
-    {
-     "py": "id",
-     "db": "idComentarioAlerta",
-     "pytype": "<class 'int'>",
-     "enum": null,
-     "nullable": false,
-     "pk": true,
-     "fk": [],
-     "ondelete": []
-    },
-    {
-     "py": "alert_id",
-     "db": "idAlerta",
-     "pytype": "<class 'int'>",
-     "enum": null,
-     "nullable": false,
-     "pk": false,
-     "fk": [
-      "alerta.idAlerta"
-     ],
-     "ondelete": [
-      "RESTRICT"
-     ]
-    },
-    {
-     "py": "user_id",
-     "db": "idUsuario",
-     "pytype": "<class 'int'>",
-     "enum": null,
-     "nullable": false,
-     "pk": false,
-     "fk": [
-      "usuario.idUsuario"
-     ],
-     "ondelete": [
-      "RESTRICT"
-     ]
-    },
-    {
-     "py": "text",
-     "db": "textoComentarioAlerta",
-     "pytype": "<class 'str'>",
-     "enum": null,
-     "nullable": false,
-     "pk": false,
-     "fk": [],
-     "ondelete": []
-    },
-    {
-     "py": "created_at",
-     "db": "fechaComentarioAlerta",
-     "pytype": "<class 'datetime.datetime'>",
-     "enum": null,
-     "nullable": false,
-     "pk": false,
-     "fk": [],
-     "ondelete": []
-    }
-   ],
-   "methods": [
-    "__init__"
-   ]
-  },
-  {
    "py": "AuditEvent",
    "table": "registroEvento",
    "attrs": [
@@ -845,83 +701,6 @@
    ]
   },
   {
-   "py": "Feedback",
-   "table": "retroalimentacion",
-   "attrs": [
-    {
-     "py": "id",
-     "db": "idRetroalimentacion",
-     "pytype": "<class 'int'>",
-     "enum": null,
-     "nullable": false,
-     "pk": true,
-     "fk": [],
-     "ondelete": []
-    },
-    {
-     "py": "request_id",
-     "db": "idSolicitud",
-     "pytype": "<class 'int'>",
-     "enum": null,
-     "nullable": false,
-     "pk": false,
-     "fk": [
-      "solicitud.idSolicitud"
-     ],
-     "ondelete": [
-      "RESTRICT"
-     ]
-    },
-    {
-     "py": "user_id",
-     "db": "idUsuario",
-     "pytype": "<class 'int'>",
-     "enum": null,
-     "nullable": false,
-     "pk": false,
-     "fk": [
-      "usuario.idUsuario"
-     ],
-     "ondelete": [
-      "RESTRICT"
-     ]
-    },
-    {
-     "py": "true_class",
-     "db": "claseRetroalimentacion",
-     "pytype": "<enum 'TrafficClass'>",
-     "enum": "enumClase",
-     "nullable": false,
-     "pk": false,
-     "fk": [],
-     "ondelete": []
-    },
-    {
-     "py": "origin",
-     "db": "origenRetroalimentacion",
-     "pytype": "<enum 'FeedbackOrigin'>",
-     "enum": "enumOrigenRetroalimentacion",
-     "nullable": false,
-     "pk": false,
-     "fk": [],
-     "ondelete": []
-    },
-    {
-     "py": "recorded_at",
-     "db": "fechaRetroalimentacion",
-     "pytype": "<class 'datetime.datetime'>",
-     "enum": null,
-     "nullable": false,
-     "pk": false,
-     "fk": [],
-     "ondelete": []
-    }
-   ],
-   "methods": [
-    "__init__"
-   ]
-  },
-  {
    "py": "Model",
    "table": "modelo",
    "attrs": [
@@ -1028,6 +807,16 @@
     {
      "py": "active",
      "db": "activoModelo",
+     "pytype": "<class 'bool'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "artifact_verified",
+     "db": "artefactoVerificadoModelo",
      "pytype": "<class 'bool'>",
      "enum": null,
      "nullable": false,
@@ -1963,7 +1752,8 @@
     "envio_correo",
     "fallo_envio_correo",
     "cambio_contrasena_obligatorio",
-    "desbloqueo_usuario"
+    "desbloqueo_usuario",
+    "rechazo_entrenamiento"
    ],
    "mapped": true
   },
@@ -1981,7 +1771,7 @@
     "conjunto_filas_maximas_clasificacion",
     "conjunto_retencion_dias",
     "entrenamiento_tiempo_maximo_min",
-    "simulacion_tasa_maxima"
+    "entrenamientos_maximos_usuario"
    ],
    "mapped": true
   },
@@ -2000,26 +1790,6 @@
    "values": [
     "retencion",
     "pedido"
-   ],
-   "mapped": true
-  },
-  {
-   "py": "AlertState",
-   "pg": "enumEstadoAlerta",
-   "values": [
-    "nueva",
-    "en_revision",
-    "confirmada",
-    "falso_positivo"
-   ],
-   "mapped": true
-  },
-  {
-   "py": "FeedbackOrigin",
-   "pg": "enumOrigenRetroalimentacion",
-   "values": [
-    "alerta",
-    "historial"
    ],
    "mapped": true
   },
@@ -2332,7 +2102,6 @@
   }
  ],
  "other_enums": [
-  "Permission",
-  "Severity"
+  "Permission"
  ]
 }

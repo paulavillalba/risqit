@@ -1,6 +1,6 @@
 # Esquema de la base de datos (incrementos 4–6 y ampliación 6B)
 
-**Fecha:** 23/11/2026 · **Estado:** contrato 2.4.0 (secciones 17 a 19, migraciones `0003` a `0005`). Partes 1–7 **aprobadas el 23/11/2026** e implementadas (incrementos 4–6). **La parte II (ampliación 6B) fue aprobada el 23/11** con las respuestas de la sección 16; se implementa en el incremento 6B. Partes 1–7: aprobadas con tres cambios (tabla `flujo` → `solicitud`, columnas de fecha con prefijo `fecha`, sección de excepciones a la 1FN) y las respuestas de la sección 7. Se implementa en el incremento 4.
+**Fecha:** 23/11/2026, actualizado el 01/12/2026 · **Estado:** contrato **3.0.0** (sección 22, migración `0008`: replanteo como plataforma de experimentación; **17 tablas**: se eliminaron `alerta`, `comentarioAlerta` y `retroalimentacion`). Contratos anteriores: secciones 17 a 21, migraciones `0003` a `0007`. Partes 1–7 **aprobadas el 23/11/2026** e implementadas (incrementos 4–6). **La parte II (ampliación 6B) fue aprobada el 23/11** con las respuestas de la sección 16; se implementa en el incremento 6B. Partes 1–7: aprobadas con tres cambios (tabla `flujo` → `solicitud`, columnas de fecha con prefijo `fecha`, sección de excepciones a la 1FN) y las respuestas de la sección 7. Se implementa en el incremento 4.
 
 PostgreSQL 16 · SQLAlchemy 2 · Alembic. Reemplaza la lista de 10 tablas de la especificación (`usuarios`, `sesiones`, `auditoria`, `versiones_modelo`, `modelo_activo`, `metricas`, `predicciones_prueba`, `lotes`, `clasificaciones`, `resultados_clasificacion`) por **11 tablas**: las del punto de partida del 23/11, sin agregar ninguna. Dónde quedó cada tabla vieja: sección 6.
 
@@ -167,6 +167,7 @@ Notación: **PK** clave primaria · **FK** clave foránea · **NN** `NOT NULL` �
 | `hashPrediccionesModelo` | char(64) | ✓ | mismo `ck` — SHA-256 de `test_predictions.parquet` |
 | `manifiestoModelo` | jsonb | ✓ | `ck`: `jsonb_typeof = 'object'` — manifiesto completo |
 | `activoModelo` | boolean | ✓ | `false` |
+| `artefactoVerificadoModelo` | boolean | ✓ | `true` — `false` si el modelo se registró solo con los resultados versionados del experimento de referencia, sin su artefacto (**migración `0008`**, sección 22) |
 | `fechaRegistroModelo` | timestamptz | ✓ | `now()` |
 
 - **Índice único parcial** `uq_modelo_activo` sobre (`tipoModelo`, `tareaModelo`) `WHERE "activoModelo"`: a lo sumo un modelo activo por algoritmo y tarea. Reemplaza a la tabla `modelo_activo` sin perder la integridad referencial (el "activo" es una fila real de `modelo`). El cambio es una transacción: primero se apaga el anterior, después se prende el nuevo, después se cambia la memoria (si la transacción falla, la memoria no se toca).
@@ -627,7 +628,10 @@ La severidad (`alta`, `media`, `baja`) es un enum **solo de la API**, porque no 
 - Índice de la cola: parcial, igual que `entrenamiento`.
 - **3FN:** todo depende de la clave. Las métricas, los conteos y los desacuerdos se calculan desde el archivo (decisión 2 de la sección 8).
 
-### 11.6 `alerta`
+> **Secciones 11.6 a 11.8: tablas eliminadas por la migración `0008` (01/12/2026, sección 22).**
+> Se conservan como registro de la ampliación 6B; ya no existen en la base.
+
+### 11.6 `alerta` (eliminada en `0008`)
 
 | Columna | Tipo | NN | Por defecto / restricción |
 |---|---|:---:|---|
@@ -644,7 +648,7 @@ La severidad (`alta`, `media`, `baja`) es un enum **solo de la API**, porque no 
 - **Por qué es tabla y no columnas de `solicitud`:** el analista asignado es una segunda FK a `usuario`, y la regla de nombres no permite dos columnas `idUsuario` en una tabla. Además, solo una parte de las solicitudes tiene alerta.
 - **3FN:** todo depende de `idAlerta` (y de `idSolicitud`, clave candidata). Quién cambió el estado y cuándo queda en `registroEvento`.
 
-### 11.7 `comentarioAlerta`
+### 11.7 `comentarioAlerta` (eliminada en `0008`)
 
 | Columna | Tipo | NN | Por defecto / restricción |
 |---|---|:---:|---|
@@ -657,7 +661,7 @@ La severidad (`alta`, `media`, `baja`) es un enum **solo de la API**, porque no 
 - Índice: `ix_comentarioAlerta_idAlerta_fecha`. Los comentarios no se editan ni se borran (historial).
 - **3FN:** todo depende de `idComentarioAlerta`.
 
-### 11.8 `retroalimentacion` — veredicto del analista sobre la clase real
+### 11.8 `retroalimentacion` — veredicto del analista sobre la clase real (eliminada en `0008`)
 
 | Columna | Tipo | NN | Por defecto / restricción |
 |---|---|:---:|---|
@@ -698,6 +702,10 @@ La severidad (`alta`, `media`, `baja`) es un enum **solo de la API**, porque no 
 
 ## 13. Permisos nuevos y perfiles
 
+> **Reemplazada por la sección 22 (migración `0008`):** los cuatro permisos de alertas,
+> retroalimentación y simulación ya no existen, Analista pasó a ser Investigador y Auditor pasó a
+> ser Lector, con otros permisos.
+
 | `codigoPermiso` | Qué habilita |
 |---|---|
 | `ver_alertas` | Ver alertas, sus comentarios y su severidad; exportarlas |
@@ -734,7 +742,7 @@ La severidad (`alta`, `media`, `baja`) es un enum **solo de la API**, porque no 
 
 **Recomiendo A.** Descartada: guardar las etiquetas solo como texto dentro de `informeConjuntoDatos` (sin integridad ni validación en la base).
 
-## 15. Diagrama entidad-relación completo (partes I y II)
+## 15. Diagrama entidad-relación completo (partes I y II, después de `0008`)
 
 ```mermaid
 erDiagram
@@ -747,12 +755,6 @@ erDiagram
     solicitud ||--|{ clasificacion : "idSolicitud"
     modelo ||--o{ clasificacion : "idModelo"
     modelo ||--o{ metricaModelo : "idModelo"
-    solicitud ||--o| alerta : "idSolicitud"
-    usuario |o--o{ alerta : "idUsuario (asignado)"
-    alerta ||--o{ comentarioAlerta : "idAlerta"
-    usuario ||--o{ comentarioAlerta : "idUsuario"
-    solicitud ||--o| retroalimentacion : "idSolicitud"
-    usuario ||--o{ retroalimentacion : "idUsuario"
     usuario ||--o{ conjuntoDatos : "idUsuario (dueño)"
     conjuntoDatos ||--o{ claseConjunto : "idConjuntoDatos"
     conjuntoDatos ||--o{ entrenamiento : "idConjuntoDatos"
@@ -822,29 +824,6 @@ erDiagram
         timestamptz fechaFinClasificacionConjunto
         timestamptz fechaEliminacionClasificacionConjunto
     }
-    alerta {
-        bigint idAlerta PK
-        bigint idSolicitud FK
-        bigint idUsuario FK
-        enumEstadoAlerta estadoAlerta
-        timestamptz fechaCreacionAlerta
-        timestamptz fechaCierreAlerta
-    }
-    comentarioAlerta {
-        bigint idComentarioAlerta PK
-        bigint idAlerta FK
-        bigint idUsuario FK
-        text textoComentarioAlerta
-        timestamptz fechaComentarioAlerta
-    }
-    retroalimentacion {
-        bigint idRetroalimentacion PK
-        bigint idSolicitud FK
-        bigint idUsuario FK
-        enumClase claseRetroalimentacion
-        enumOrigenRetroalimentacion origenRetroalimentacion
-        timestamptz fechaRetroalimentacion
-    }
     trabajador {
         bigint idTrabajador PK
         text nombreTrabajador UK
@@ -854,7 +833,7 @@ erDiagram
     }
 ```
 
-Las entidades de la parte I conservan los atributos del diagrama de la sección 5 (no se repiten). `trabajador` no se relaciona con nada.
+Las entidades de la parte I conservan los atributos del diagrama de la sección 5 (no se repiten), más `modelo.artefactoVerificadoModelo` (`0008`). `trabajador` no se relaciona con nada. Las figuras generadas desde la base real están en `docs/figuras-tesis/` (sección 22).
 
 ## 16. Decisiones de la revisión (23/11)
 
@@ -977,3 +956,56 @@ Migración `0007`. Sin tablas ni columnas nuevas (20 tablas); 79 operaciones (un
 (`PATCH /api/auth/me`) se puede cambiar, pero no borrar (422 si ya tiene uno). Solo cambia la
 descripción de `MeUpdate.email`; sin migración.
 
+## 22. Cambios del contrato 3.0.0 (01/12/2026): plataforma de experimentación
+
+Migración `0008`. Tras la revisión de la defensa, RisQit deja de presentarse como un IDS operativo
+y pasa a ser una plataforma de experimentación; el experimento de la tesis es el **experimento de
+referencia**. Decisiones y motivos: `docs/decisiones-replanteo.md`. Resultado: **17 tablas**
+(eran 20), **66 operaciones** (eran 79).
+
+1. **Tablas eliminadas:** `comentarioAlerta`, `alerta` y `retroalimentacion` (con sus índices), y
+   los tipos que solo ellas usaban: `enumEstadoAlerta` y `enumOrigenRetroalimentacion`. Las filas
+   se pierden; el `downgrade` recrea las tablas vacías.
+2. **Se conservan a propósito:** el valor `simulacion` de `enumOrigenFlujo` (las solicitudes que
+   creó la simulación siguen en el historial, rotuladas «Simulación en vivo (retirada)», y la
+   restricción `ck_solicitud_origen` no cambia) y los valores de alertas, retroalimentación y
+   simulación de `enumTipoEvento` (la auditoría es de solo agregado). La aplicación ya no los
+   escribe.
+3. **`configuracion`:** sale `simulacion_tasa_maxima` y entra **`entrenamientos_maximos_usuario`**
+   (2 por defecto, de 1 a 20): entrenamientos en cola o en curso por usuario. `enumClaveConfiguracion`
+   se reconstruye con los valores nuevos (en la misma transacción: un tipo nuevo se puede usar
+   enseguida, a diferencia de `ADD VALUE`).
+4. **`enumTipoEvento`** suma `rechazo_entrenamiento` (bloque autocommit): un entrenamiento rechazado
+   por el cupo, con el conjunto, el motivo (`cupo_por_usuario`), el límite y los que había en curso.
+   El cupo se controla con un candado de transacción por usuario (`pg_advisory_xact_lock`).
+5. **`modelo.artefactoVerificadoModelo`** (boolean, `true` por defecto). `false` = registrado desde
+   `results/referencia/manifiestos.json.gz` (los 112 manifiestos de la repetición 0, versionados)
+   porque falta la carpeta en `/artifacts`: el Panel lo muestra, pero no se carga ni se activa para
+   clasificar. Cuando el artefacto aparece, el escaneo verifica sus dos SHA-256 contra
+   `manifiestoModelo` (el ya registrado) y lo pasa a `true`; si no coinciden, `rechazo_artefacto`.
+   El control de montajes vacíos cuenta solo los modelos con `true`.
+6. **Permisos:** se eliminan `ver_alertas`, `gestionar_alertas`, `registrar_retroalimentacion` y
+   `ejecutar_simulacion` (y sus asignaciones); se agrega **`ver_todos_los_experimentos`** (los
+   resultados de los entrenamientos y clasificaciones de conjuntos de todos los usuarios, con su
+   dueño; nunca los conjuntos ni los resultados fila por fila). Cambian el nombre o la descripción
+   de `ver_panel`, `ver_laboratorio` («Ver experimentos») y `entrenar_modelos`. **Catálogo: 13.**
+7. **Perfiles (datos):** Analista → **Investigador** y Auditor → **Lector**, por nombre y solo si el
+   nombre destino está libre. Sus permisos se fijan a la definición nueva (nunca se quita
+   `gestionar_perfiles`, por la salvaguarda de la sección 4). Si la base ya tiene usuarios, cada
+   cambio queda en la auditoría con `"origen": "migracion 0008"`.
+
+| Perfil | Permisos | Cantidad |
+|---|---|:-:|
+| **Administrador** | todos | 13 |
+| **Investigador** | `ver_panel`, `clasificar_flujos`, `ver_historial`, `ver_laboratorio`, `gestionar_conjuntos_datos`, `entrenar_modelos` | 6 |
+| **Lector** | `ver_panel`, `ver_laboratorio`, `ver_todos_los_experimentos` | 3 |
+
+8. **Visibilidad que cambia sin cambiar el esquema:** el historial muestra las solicitudes propias
+   (todas con `ver_todos_los_experimentos`); los entrenamientos son visibles para su dueño, para
+   quien ve su conjunto y para quien tiene `ver_todos_los_experimentos`.
+
+**Contrato 3.0.0:** se quitan `/api/alerts*` (7 operaciones), `/api/simulation*` (4),
+`PUT /api/history/{id}/verdict` y `/api/feedback/export.{csv,pdf}`; se agrega
+`GET /api/trainings/{training_id}/results` (Panel con selector de experimento). `ClassificationOut`
+pierde `verdict` y `alert`; `SystemStatus` pierde `simulation_running`; `ModelOut` suma
+`artifact_verified`; `ScanOut` suma `results_only` y `verified`.
