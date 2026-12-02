@@ -29,6 +29,8 @@ class ModelOut(BaseModel):
     active: bool
     sha256: str
     registered_at: datetime
+    # False: registered only from the reference experiment's committed results (no artifact).
+    artifact_verified: bool
 
 
 def model_out(m: Model) -> ModelOut:
@@ -45,6 +47,7 @@ def model_out(m: Model) -> ModelOut:
         active=m.active,
         sha256=m.sha256,
         registered_at=m.registered_at,
+        artifact_verified=m.artifact_verified,
     )
 
 
@@ -63,21 +66,6 @@ class ModelResult(BaseModel):
     attempts: int
 
 
-class Verdict(BaseModel):
-    """The analyst's verdict on the true class (retroalimentacion)."""
-
-    true_class: TrafficClass
-    origin: str  # "alerta" | "historial"
-    username: str
-    recorded_at: datetime
-
-
-class AlertRef(BaseModel):
-    id: int
-    state: str
-    severity: str
-
-
 class ClassificationOut(BaseModel):
     request_id: int
     task: Task
@@ -89,5 +77,3 @@ class ClassificationOut(BaseModel):
     results: list[ModelResult]
     disagreement: bool  # completed models predicted different classes
     features: dict[str, Any] | None = None
-    verdict: Verdict | None = None
-    alert: AlertRef | None = None

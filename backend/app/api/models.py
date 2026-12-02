@@ -40,6 +40,8 @@ class ScanOut(BaseModel):
     rejected: list[dict[str, str]]
     already_registered: int
     activated: list[str]
+    results_only: list[str]  # registered from results/referencia/ without their artifact
+    verified: list[str]  # results-only models whose artifact was verified by this scan
 
 
 def get_model(db, version: str) -> Model:
@@ -82,7 +84,9 @@ def model_detail(version: str, ctx: CanView, db: DB) -> ModelDetail:
 
 @router.post("/scan", response_model=ScanOut)
 def scan_models(request: Request, ctx: CanConfigure, db: DB, store: Store) -> ScanOut:
-    """Registra los artefactos nuevos de /artifacts (verifica SHA-256; rechaza y audita)."""
+    """Registra los artefactos nuevos de /artifacts (verifica SHA-256; rechaza y audita) y los
+    modelos del experimento de referencia que solo tienen sus resultados (results/referencia/);
+    verifica el artefacto de los que antes estaban solo con resultados."""
     settings = get_settings()
     report = registry_scan.scan(
         db,
@@ -91,6 +95,6 @@ def scan_models(request: Request, ctx: CanConfigure, db: DB, store: Store) -> Sc
         actor=ctx.user.id,
         request=request,
     )
-    if report.activated:
+    if report.activated or report.verified:
         model_service.load_active(db, store)
     return ScanOut(**report.__dict__)

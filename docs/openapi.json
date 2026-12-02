@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "RisQit API",
-    "description": "Detección de intrusiones híbrida clásico-cuántica sobre CIC-IDS2017.",
-    "version": "2.6.1"
+    "description": "Plataforma de experimentación para comparar clasificadores clásicos y cuánticos simulados en la detección de intrusiones de red (CIC-IDS2017).",
+    "version": "3.0.0"
   },
   "paths": {
     "/api/health": {
@@ -1364,7 +1364,7 @@
           "models"
         ],
         "summary": "Scan Models",
-        "description": "Registra los artefactos nuevos de /artifacts (verifica SHA-256; rechaza y audita).",
+        "description": "Registra los artefactos nuevos de /artifacts (verifica SHA-256; rechaza y audita) y los\nmodelos del experimento de referencia que solo tienen sus resultados (results/referencia/);\nverifica el artefacto de los que antes estaban solo con resultados.",
         "operationId": "scan_models_api_models_scan_post",
         "responses": {
           "200": {
@@ -3092,7 +3092,7 @@
           "history"
         ],
         "summary": "History",
-        "description": "Historial de solicitudes, de la más reciente a la más vieja.\n\n`model` y `label` filtran por resultado: solicitudes en las que ese modelo (o cualquiera,\nsi no se indica) predijo esa clase. `disagreement=true` deja solo los desacuerdos entre\nmodelos (los que ya respondieron predijeron clases distintas); `false`, solo los acuerdos.",
+        "description": "Historial de solicitudes, de la más reciente a la más vieja: las propias, o las de todos\nlos usuarios con \"ver todos los experimentos\".\n\n`model` y `label` filtran por resultado: solicitudes en las que ese modelo (o cualquiera,\nsi no se indica) predijo esa clase. `disagreement=true` deja solo los desacuerdos entre\nmodelos (los que ya respondieron predijeron clases distintas); `false`, solo los acuerdos.",
         "operationId": "history_api_history_get",
         "parameters": [
           {
@@ -3267,7 +3267,7 @@
           "history"
         ],
         "summary": "History Summary",
-        "description": "Conteos exactos para los mismos filtros del historial: total, con etiqueta real conocida\n(flujos de prueba o simulación, o con veredicto), desacuerdos y QSVC pendientes.",
+        "description": "Conteos exactos para los mismos filtros del historial: total, con etiqueta real conocida\n(flujos del conjunto de prueba), desacuerdos y QSVC pendientes.",
         "operationId": "history_summary_api_history_summary_get",
         "parameters": [
           {
@@ -3681,1142 +3681,6 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sin sesión, o la sesión venció o fue revocada.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/history/{request_id}/verdict": {
-      "put": {
-        "tags": [
-          "history"
-        ],
-        "summary": "Set Verdict",
-        "description": "Marca la clasificación como correcta o incorrecta indicando la clase real.",
-        "operationId": "set_verdict_api_history__request_id__verdict_put",
-        "parameters": [
-          {
-            "name": "request_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Request Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VerdictIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ClassificationOut"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sin sesión, o la sesión venció o fue revocada.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "El recurso no existe.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/feedback/export.csv": {
-      "get": {
-        "tags": [
-          "history"
-        ],
-        "summary": "Export Feedback",
-        "description": "Retroalimentación como CSV etiquetado para reentrenar, con los atributos de cada flujo:\nlos de los registros manuales y de lote, y los de los flujos de prueba y simulados (leídos\ndel conjunto de prueba verificado). Las columnas de identificación son texto, así que al\nvolver a subir el archivo como conjunto de datos quedan excluidas automáticamente.",
-        "operationId": "export_feedback_api_feedback_export_csv_get",
-        "responses": {
-          "200": {
-            "description": "Archivo CSV para Excel en español (UTF-8 con BOM, separador «;», coma decimal).",
-            "content": {
-              "text/csv": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sin sesión, o la sesión venció o fue revocada.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/feedback/export.pdf": {
-      "get": {
-        "tags": [
-          "history"
-        ],
-        "summary": "Export Feedback Pdf",
-        "description": "Retroalimentación en PDF (sin los atributos, que están en el CSV).",
-        "operationId": "export_feedback_pdf_api_feedback_export_pdf_get",
-        "responses": {
-          "200": {
-            "description": "Reporte PDF (logo, filtros, autor y fecha, «Página X de Y»).",
-            "content": {
-              "application/pdf": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sin sesión, o la sesión venció o fue revocada.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/alerts": {
-      "get": {
-        "tags": [
-          "alerts"
-        ],
-        "summary": "List Alerts",
-        "description": "Alertas, de la más nueva a la más vieja, con su severidad calculada.",
-        "operationId": "list_alerts_api_alerts_get",
-        "parameters": [
-          {
-            "name": "state",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/AlertState"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "State"
-            }
-          },
-          {
-            "name": "severity",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/Severity"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Severity"
-            }
-          },
-          {
-            "name": "assignee_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Assignee Id"
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "From"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "To"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 1,
-              "title": "Page"
-            }
-          },
-          {
-            "name": "page_size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 100,
-              "minimum": 1,
-              "default": 20,
-              "title": "Page Size"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AlertPage"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sin sesión, o la sesión venció o fue revocada.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/alerts/assignees": {
-      "get": {
-        "tags": [
-          "alerts"
-        ],
-        "summary": "Assignees",
-        "description": "Usuarios activos a los que se les puede asignar una alerta (con \"gestionar alertas\").",
-        "operationId": "assignees_api_alerts_assignees_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/UserRef"
-                  },
-                  "type": "array",
-                  "title": "Response Assignees Api Alerts Assignees Get"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sin sesión, o la sesión venció o fue revocada.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/alerts/export.csv": {
-      "get": {
-        "tags": [
-          "alerts"
-        ],
-        "summary": "Export Alerts",
-        "description": "Alertas filtradas en CSV para Excel.",
-        "operationId": "export_alerts_api_alerts_export_csv_get",
-        "parameters": [
-          {
-            "name": "state",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/AlertState"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "State"
-            }
-          },
-          {
-            "name": "severity",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/Severity"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Severity"
-            }
-          },
-          {
-            "name": "assignee_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Assignee Id"
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "From"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "To"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Archivo CSV para Excel en español (UTF-8 con BOM, separador «;», coma decimal).",
-            "content": {
-              "text/csv": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sin sesión, o la sesión venció o fue revocada.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/alerts/export.pdf": {
-      "get": {
-        "tags": [
-          "alerts"
-        ],
-        "summary": "Export Alerts Pdf",
-        "description": "Alertas filtradas en PDF.",
-        "operationId": "export_alerts_pdf_api_alerts_export_pdf_get",
-        "parameters": [
-          {
-            "name": "state",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/AlertState"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "State"
-            }
-          },
-          {
-            "name": "severity",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/Severity"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Severity"
-            }
-          },
-          {
-            "name": "assignee_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Assignee Id"
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "From"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "To"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Reporte PDF (logo, filtros, autor y fecha, «Página X de Y»).",
-            "content": {
-              "application/pdf": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sin sesión, o la sesión venció o fue revocada.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/alerts/{alert_id}": {
-      "get": {
-        "tags": [
-          "alerts"
-        ],
-        "summary": "Alert Detail",
-        "description": "Una alerta con la solicitud, los resultados de los modelos y los comentarios.",
-        "operationId": "alert_detail_api_alerts__alert_id__get",
-        "parameters": [
-          {
-            "name": "alert_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Alert Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AlertDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sin sesión, o la sesión venció o fue revocada.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "El recurso no existe.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "tags": [
-          "alerts"
-        ],
-        "summary": "Update Alert",
-        "description": "Asigna, cambia el estado y, al cerrar, registra el veredicto (retroalimentación).",
-        "operationId": "update_alert_api_alerts__alert_id__patch",
-        "parameters": [
-          {
-            "name": "alert_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Alert Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AlertUpdate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AlertDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sin sesión, o la sesión venció o fue revocada.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "El recurso no existe.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/alerts/{alert_id}/comments": {
-      "post": {
-        "tags": [
-          "alerts"
-        ],
-        "summary": "Add Comment",
-        "description": "Agrega un comentario (no se editan ni se borran).",
-        "operationId": "add_comment_api_alerts__alert_id__comments_post",
-        "parameters": [
-          {
-            "name": "alert_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Alert Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CommentCreate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AlertDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sin sesión, o la sesión venció o fue revocada.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "El recurso no existe.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/simulation": {
-      "get": {
-        "tags": [
-          "monitoring"
-        ],
-        "summary": "Simulation Status",
-        "description": "Estado de la simulación en vivo.",
-        "operationId": "simulation_status_api_simulation_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SimulationStatus"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sin sesión, o la sesión venció o fue revocada.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/simulation/start": {
-      "post": {
-        "tags": [
-          "monitoring"
-        ],
-        "summary": "Start Simulation",
-        "description": "Reproduce el conjunto de prueba como tráfico entrante a la tasa elegida (genera alertas).\nUna sola simulación a la vez.",
-        "operationId": "start_simulation_api_simulation_start_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SimulationStart"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SimulationStatus"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sin sesión, o la sesión venció o fue revocada.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflicto con el estado actual (nombre repetido o último gestor de perfiles).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Los modelos necesarios no están disponibles (no cargados o fallaron la verificación).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/simulation/stop": {
-      "post": {
-        "tags": [
-          "monitoring"
-        ],
-        "summary": "Stop Simulation",
-        "description": "Detiene la simulación en curso.",
-        "operationId": "stop_simulation_api_simulation_stop_post",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SimulationStatus"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sin sesión, o la sesión venció o fue revocada.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflicto con el estado actual (nombre repetido o último gestor de perfiles).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/simulation/feed": {
-      "get": {
-        "tags": [
-          "monitoring"
-        ],
-        "summary": "Simulation Feed",
-        "description": "Flujos simulados posteriores a `after_id` (consulta periódica desde la interfaz).",
-        "operationId": "simulation_feed_api_simulation_feed_get",
-        "parameters": [
-          {
-            "name": "after_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "title": "After Id"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 200,
-              "minimum": 1,
-              "default": 50,
-              "title": "Limit"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FeedPage"
                 }
               }
             }
@@ -5467,7 +4331,7 @@
           "lab"
         ],
         "summary": "List Trainings",
-        "description": "Entrenamientos con su estado (de los conjuntos visibles).",
+        "description": "Entrenamientos visibles con su estado y su dueño: los propios (o de los conjuntos\nvisibles), o los de todos los usuarios con \"ver todos los experimentos\".",
         "operationId": "list_trainings_api_trainings_get",
         "responses": {
           "200": {
@@ -5511,7 +4375,7 @@
           "lab"
         ],
         "summary": "Create Training",
-        "description": "Encola un entrenamiento de los 4 modelos con el pipeline y la búsqueda del experimento.",
+        "description": "Encola un entrenamiento de los 4 modelos con el pipeline y la búsqueda del experimento.\nResponde 409 si el usuario ya tiene el máximo de entrenamientos en cola o en curso\n(`entrenamientos_maximos_usuario`); el rechazo queda en la auditoría.",
         "operationId": "create_training_api_trainings_post",
         "requestBody": {
           "content": {
@@ -5613,6 +4477,79 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TrainingDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trainings/{training_id}/results": {
+      "get": {
+        "tags": [
+          "lab"
+        ],
+        "summary": "Training Results",
+        "description": "Resultados de un entrenamiento para el Panel: métricas de la validación cruzada (media y\ndesvío entre pliegues), tiempos e hiperparámetros elegidos de cada modelo y, si se clasificó\nun conjunto etiquetado con él, las métricas sobre ese conjunto (la clasificación terminada\nmás reciente) con su matriz de confusión. Nunca incluye datos de los conjuntos.",
+        "operationId": "training_results_api_trainings__training_id__results_get",
+        "parameters": [
+          {
+            "name": "training_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Training Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingResults"
                 }
               }
             }
@@ -5813,7 +4750,7 @@
           "lab"
         ],
         "summary": "List Dataset Classifications",
-        "description": "Clasificaciones de conjuntos con su estado (de los conjuntos visibles).",
+        "description": "Clasificaciones de conjuntos con su estado: las de los conjuntos visibles, o las de todos\nlos usuarios con \"ver todos los experimentos\" (solo resultados).",
         "operationId": "list_dataset_classifications_api_dataset_classifications_get",
         "responses": {
           "200": {
@@ -5939,7 +4876,7 @@
           "lab"
         ],
         "summary": "Dataset Classification Detail",
-        "description": "Comparación en pantalla partida: conteos por clase, tiempo por flujo y, si el conjunto\ntiene etiqueta, F1, precisión, recall y matriz de confusión por modelo (calculados al leer\nel resultado).",
+        "description": "Comparación en pantalla partida: conteos por clase, tiempo por flujo y, si el conjunto\ntiene etiqueta, F1, precisión, recall y matriz de confusión por modelo (calculados al leer\nel resultado). Con \"ver todos los experimentos\" se ven los de todos los usuarios.",
         "operationId": "dataset_classification_detail_api_dataset_classifications__job_id__get",
         "parameters": [
           {
@@ -6441,237 +5378,6 @@
         ],
         "title": "ActiveModelOut"
       },
-      "AlertDetail": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "state": {
-            "$ref": "#/components/schemas/AlertState"
-          },
-          "severity": {
-            "$ref": "#/components/schemas/Severity"
-          },
-          "assignee": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/UserRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "closed_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Closed At"
-          },
-          "comments": {
-            "type": "integer",
-            "title": "Comments"
-          },
-          "request": {
-            "$ref": "#/components/schemas/ClassificationOut"
-          },
-          "comment_history": {
-            "items": {
-              "$ref": "#/components/schemas/CommentOut"
-            },
-            "type": "array",
-            "title": "Comment History"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "state",
-          "severity",
-          "assignee",
-          "created_at",
-          "closed_at",
-          "comments",
-          "request",
-          "comment_history"
-        ],
-        "title": "AlertDetail"
-      },
-      "AlertOut": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "state": {
-            "$ref": "#/components/schemas/AlertState"
-          },
-          "severity": {
-            "$ref": "#/components/schemas/Severity"
-          },
-          "assignee": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/UserRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "closed_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Closed At"
-          },
-          "comments": {
-            "type": "integer",
-            "title": "Comments"
-          },
-          "request": {
-            "$ref": "#/components/schemas/ClassificationOut"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "state",
-          "severity",
-          "assignee",
-          "created_at",
-          "closed_at",
-          "comments",
-          "request"
-        ],
-        "title": "AlertOut"
-      },
-      "AlertPage": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/AlertOut"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "page": {
-            "type": "integer",
-            "title": "Page"
-          },
-          "page_size": {
-            "type": "integer",
-            "title": "Page Size"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "total",
-          "page",
-          "page_size"
-        ],
-        "title": "AlertPage"
-      },
-      "AlertRef": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "state": {
-            "type": "string",
-            "title": "State"
-          },
-          "severity": {
-            "type": "string",
-            "title": "Severity"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "state",
-          "severity"
-        ],
-        "title": "AlertRef"
-      },
-      "AlertState": {
-        "type": "string",
-        "enum": [
-          "nueva",
-          "en_revision",
-          "confirmada",
-          "falso_positivo"
-        ],
-        "title": "AlertState"
-      },
-      "AlertUpdate": {
-        "properties": {
-          "state": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AlertState"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "assignee_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Assignee Id",
-            "description": "0 para quitar la asignación"
-          },
-          "verdict_class": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TrafficClass"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Clase real al confirmar (obligatoria) o falso positivo (Benigno, implícita)"
-          }
-        },
-        "type": "object",
-        "title": "AlertUpdate"
-      },
       "AttributeList": {
         "properties": {
           "task": {
@@ -7042,26 +5748,6 @@
               }
             ],
             "title": "Features"
-          },
-          "verdict": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Verdict"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "alert": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AlertRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "type": "object",
@@ -7159,50 +5845,6 @@
           "role"
         ],
         "title": "ColumnInfo"
-      },
-      "CommentCreate": {
-        "properties": {
-          "text": {
-            "type": "string",
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Text"
-          }
-        },
-        "type": "object",
-        "required": [
-          "text"
-        ],
-        "title": "CommentCreate"
-      },
-      "CommentOut": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "username": {
-            "type": "string",
-            "title": "Username"
-          },
-          "text": {
-            "type": "string",
-            "title": "Text"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "username",
-          "text",
-          "created_at"
-        ],
-        "title": "CommentOut"
       },
       "Condition": {
         "properties": {
@@ -8114,37 +6756,10 @@
           "envio_correo",
           "fallo_envio_correo",
           "cambio_contrasena_obligatorio",
-          "desbloqueo_usuario"
+          "desbloqueo_usuario",
+          "rechazo_entrenamiento"
         ],
         "title": "EventType"
-      },
-      "FeedPage": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ClassificationOut"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "last_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Id"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "last_id"
-        ],
-        "title": "FeedPage"
       },
       "FlowOrigin": {
         "type": "string",
@@ -8893,6 +7508,24 @@
         "type": "object",
         "title": "MeUpdate"
       },
+      "MeanStd": {
+        "properties": {
+          "mean": {
+            "type": "number",
+            "title": "Mean"
+          },
+          "std": {
+            "type": "number",
+            "title": "Std"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mean",
+          "std"
+        ],
+        "title": "MeanStd"
+      },
       "MetricDetail": {
         "properties": {
           "model": {
@@ -8988,6 +7621,138 @@
         ],
         "title": "MetricValue"
       },
+      "ModelCvResult": {
+        "properties": {
+          "model_type": {
+            "type": "string",
+            "title": "Model Type"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "hyperparameters": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Hyperparameters"
+          },
+          "cv_folds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cv Folds"
+          },
+          "cv": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MeanStd"
+            },
+            "type": "object",
+            "title": "Cv"
+          },
+          "cv_per_class": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/MeanStd"
+              },
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Cv Per Class"
+          },
+          "cv_search_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cv Search S"
+          },
+          "cv_kernel_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cv Kernel S"
+          },
+          "train_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Train S"
+          },
+          "total_train_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Train S"
+          },
+          "qubits": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qubits"
+          },
+          "flags": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Flags"
+          },
+          "deleted": {
+            "type": "boolean",
+            "title": "Deleted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model_type",
+          "display_name",
+          "role",
+          "hyperparameters",
+          "cv_folds",
+          "cv",
+          "cv_per_class",
+          "cv_search_s",
+          "cv_kernel_s",
+          "train_s",
+          "total_train_s",
+          "qubits",
+          "flags",
+          "deleted"
+        ],
+        "title": "ModelCvResult",
+        "description": "One model of a lab training, read from its manifest (nothing is recomputed)."
+      },
       "ModelDetail": {
         "properties": {
           "version": {
@@ -9036,6 +7801,10 @@
             "type": "string",
             "format": "date-time",
             "title": "Registered At"
+          },
+          "artifact_verified": {
+            "type": "boolean",
+            "title": "Artifact Verified"
           },
           "hyperparameters": {
             "additionalProperties": true,
@@ -9136,6 +7905,7 @@
           "active",
           "sha256",
           "registered_at",
+          "artifact_verified",
           "hyperparameters",
           "convergence",
           "flags",
@@ -9196,6 +7966,10 @@
             "type": "string",
             "format": "date-time",
             "title": "Registered At"
+          },
+          "artifact_verified": {
+            "type": "boolean",
+            "title": "Artifact Verified"
           }
         },
         "type": "object",
@@ -9211,7 +7985,8 @@
           "condition",
           "active",
           "sha256",
-          "registered_at"
+          "registered_at",
+          "artifact_verified"
         ],
         "title": "ModelOut"
       },
@@ -9585,18 +8360,15 @@
           "gestionar_perfiles",
           "ver_auditoria",
           "modificar_configuracion",
-          "ver_alertas",
-          "gestionar_alertas",
-          "registrar_retroalimentacion",
-          "ejecutar_simulacion",
           "ver_laboratorio",
           "gestionar_conjuntos_datos",
           "entrenar_modelos",
           "ver_estado_sistema",
-          "ver_todos_los_conjuntos"
+          "ver_todos_los_conjuntos",
+          "ver_todos_los_experimentos"
         ],
         "title": "Permission",
-        "description": "Stable permission codes (table `permiso`, seeded by migrations 0001, 0002 and 0003)."
+        "description": "Stable permission codes (table `permiso`, seeded by migrations 0001, 0002, 0003 and 0008;\n0008 removed the alert, verdict and simulation permissions)."
       },
       "PermissionOut": {
         "properties": {
@@ -9964,6 +8736,20 @@
             },
             "type": "array",
             "title": "Activated"
+          },
+          "results_only": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Results Only"
+          },
+          "verified": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Verified"
           }
         },
         "type": "object",
@@ -9971,7 +8757,9 @@
           "registered",
           "rejected",
           "already_registered",
-          "activated"
+          "activated",
+          "results_only",
+          "verified"
         ],
         "title": "ScanOut"
       },
@@ -10051,7 +8839,7 @@
           "conjunto_filas_maximas_clasificacion",
           "conjunto_retencion_dias",
           "entrenamiento_tiempo_maximo_min",
-          "simulacion_tasa_maxima"
+          "entrenamientos_maximos_usuario"
         ],
         "title": "SettingKey"
       },
@@ -10075,167 +8863,6 @@
           "description"
         ],
         "title": "SettingOut"
-      },
-      "Severity": {
-        "type": "string",
-        "enum": [
-          "alta",
-          "media",
-          "baja"
-        ],
-        "title": "Severity",
-        "description": "API only: computed from the completed classifications, never stored."
-      },
-      "SimulationStart": {
-        "properties": {
-          "task": {
-            "$ref": "#/components/schemas/Task"
-          },
-          "rate": {
-            "type": "number",
-            "minimum": 1.0,
-            "title": "Rate",
-            "description": "Flujos por segundo: de 1 al máximo configurado (`simulacion_tasa_maxima`, SimulationStatus.max_rate: 20 por defecto, un administrador lo puede llevar hasta 50). Por encima responde 422."
-          }
-        },
-        "type": "object",
-        "required": [
-          "task",
-          "rate"
-        ],
-        "title": "SimulationStart"
-      },
-      "SimulationStatus": {
-        "properties": {
-          "running": {
-            "type": "boolean",
-            "title": "Running"
-          },
-          "task": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Task"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "rate": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rate"
-          },
-          "username": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Username"
-          },
-          "started_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Started At"
-          },
-          "stopped_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Stopped At"
-          },
-          "flows": {
-            "type": "integer",
-            "title": "Flows"
-          },
-          "first_request_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "First Request Id"
-          },
-          "last_request_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Request Id"
-          },
-          "stop_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Stop Reason"
-          },
-          "error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
-          "max_rate": {
-            "type": "integer",
-            "title": "Max Rate"
-          }
-        },
-        "type": "object",
-        "required": [
-          "running",
-          "task",
-          "rate",
-          "username",
-          "started_at",
-          "stopped_at",
-          "flows",
-          "first_request_id",
-          "last_request_id",
-          "stop_reason",
-          "error",
-          "max_rate"
-        ],
-        "title": "SimulationStatus"
       },
       "Subsample": {
         "properties": {
@@ -10373,10 +9000,6 @@
             },
             "type": "array",
             "title": "Times Last 24H"
-          },
-          "simulation_running": {
-            "type": "boolean",
-            "title": "Simulation Running"
           }
         },
         "type": "object",
@@ -10385,8 +9008,7 @@
           "queues",
           "workers",
           "models",
-          "times_last_24h",
-          "simulation_running"
+          "times_last_24h"
         ],
         "title": "SystemStatus"
       },
@@ -10808,6 +9430,124 @@
         ],
         "title": "TrainingOut"
       },
+      "TrainingResults": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "dataset_id": {
+            "type": "integer",
+            "title": "Dataset Id"
+          },
+          "dataset_name": {
+            "type": "string",
+            "title": "Dataset Name"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "state": {
+            "$ref": "#/components/schemas/JobState"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "user": {
+            "type": "string",
+            "title": "User"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelCvResult"
+            },
+            "type": "array",
+            "title": "Models"
+          },
+          "test": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatasetClassificationDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "labeled_classifications": {
+            "type": "integer",
+            "title": "Labeled Classifications"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "dataset_id",
+          "dataset_name",
+          "task",
+          "state",
+          "attempts",
+          "error",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "user",
+          "models",
+          "test",
+          "labeled_classifications"
+        ],
+        "title": "TrainingResults",
+        "description": "Dashboard view of a lab training (contract 3.0.0)."
+      },
       "UserCreate": {
         "properties": {
           "username": {
@@ -10966,24 +9706,6 @@
         ],
         "title": "UserProfile"
       },
-      "UserRef": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "username": {
-            "type": "string",
-            "title": "Username"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "username"
-        ],
-        "title": "UserRef"
-      },
       "UserUpdate": {
         "properties": {
           "active": {
@@ -11111,47 +9833,6 @@
           "errors"
         ],
         "title": "ValidationFailure"
-      },
-      "Verdict": {
-        "properties": {
-          "true_class": {
-            "$ref": "#/components/schemas/TrafficClass"
-          },
-          "origin": {
-            "type": "string",
-            "title": "Origin"
-          },
-          "username": {
-            "type": "string",
-            "title": "Username"
-          },
-          "recorded_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Recorded At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "true_class",
-          "origin",
-          "username",
-          "recorded_at"
-        ],
-        "title": "Verdict",
-        "description": "The analyst's verdict on the true class (retroalimentacion)."
-      },
-      "VerdictIn": {
-        "properties": {
-          "true_class": {
-            "$ref": "#/components/schemas/TrafficClass"
-          }
-        },
-        "type": "object",
-        "required": [
-          "true_class"
-        ],
-        "title": "VerdictIn"
       },
       "WorkerStatus": {
         "properties": {

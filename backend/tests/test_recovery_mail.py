@@ -43,7 +43,7 @@ def inbox(address: str, expected: int = 1, timeout: float = 15.0) -> list[dict]:
         time.sleep(0.2)
 
 
-def user_with_email(db, username: str, profile: str = "Analista") -> tuple[User, str]:
+def user_with_email(db, username: str, profile: str = "Investigador") -> tuple[User, str]:
     user = make_user(db, username, profile)
     address = synthetic_address()
     user.email = address
@@ -132,7 +132,7 @@ def test_administrator_changes_the_email_but_cannot_clear_it(db):
     assert db.get(User, user.id).full_name is None
 
     # A user without an email keeps working: other edits (sending the empty field again) succeed.
-    legacy = make_user(db, "synthetic-sin-correo", "Analista")
+    legacy = make_user(db, "synthetic-sin-correo", "Investigador")
     assert legacy.email is None
     r = admin.patch(f"/api/users/{legacy.id}", json={"full_name": "Usuario Viejo", "email": None})
     assert r.status_code == 200 and r.json()["email"] is None
@@ -148,7 +148,7 @@ def test_administrator_changes_the_email_but_cannot_clear_it(db):
 
 
 def test_own_email_in_my_account(db):
-    me = logged_in(db, "synthetic-me", "Analista")
+    me = logged_in(db, "synthetic-me", "Investigador")
     taken, taken_address = user_with_email(db, "synthetic-taken")
     address = synthetic_address()
     r = me.patch("/api/auth/me", json={"email": address})
@@ -168,7 +168,7 @@ def test_own_email_in_my_account(db):
 
 def test_own_email_can_be_changed_but_not_cleared_in_my_account(db):
     """Decided 25/11: the same rule as for administrators, for the user's own email."""
-    me = logged_in(db, "synthetic-me", "Analista")
+    me = logged_in(db, "synthetic-me", "Investigador")
     address = synthetic_address()
     assert me.patch("/api/auth/me", json={"email": address}).status_code == 200
     for cleared in (None, "", "   "):
@@ -182,7 +182,7 @@ def test_own_email_can_be_changed_but_not_cleared_in_my_account(db):
     other = synthetic_address()
     assert me.patch("/api/auth/me", json={"email": other}).json()["email"] == other
     # A user that never had an email can still edit the rest (sending the empty field again).
-    legacy = logged_in(db, "synthetic-sin-correo", "Analista")
+    legacy = logged_in(db, "synthetic-sin-correo", "Investigador")
     r = legacy.patch("/api/auth/me", json={"full_name": "Usuario Viejo", "email": None})
     assert r.status_code == 200 and r.json()["email"] is None
 
@@ -359,7 +359,7 @@ def test_administrator_sends_the_recovery_email(db):
     nomail = make_user(db, "synthetic-sin-correo")
     assert admin.post(f"/api/users/{nomail.id}/recovery").status_code == 422
     assert admin.post("/api/users/999999/recovery").status_code == 404
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    analyst = logged_in(db, "synthetic-analyst", "Investigador")
     assert analyst.post(f"/api/users/{user.id}/recovery").status_code == 403
     issued = [e for e in events(db, EventType.RECOVERY_REQUESTED) if e.detail.get("emitida")]
     assert issued[0].detail["enviadoPor"] is not None
@@ -387,7 +387,7 @@ def test_test_email_button(db):
     job = admin.post("/api/config/mail/test").json()
     assert _wait_job(admin, job["id"])["state"] == "enviado"
     assert inbox(address)[0]["Subject"] == "RisQit: correo de prueba"
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    analyst = logged_in(db, "synthetic-analyst", "Investigador")
     assert analyst.post("/api/config/mail/test").status_code == 403
 
 

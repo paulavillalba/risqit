@@ -65,10 +65,10 @@ def test_create_edit_and_deactivate_a_profile_with_audit(db_url, db):
 
 def test_profile_names_are_unique_case_insensitively(db_url, db):
     admin = logged_in(db, "synthetic-admin")
-    assert admin.post("/api/profiles", json={"name": "analista"}).status_code == 409
+    assert admin.post("/api/profiles", json={"name": "investigador"}).status_code == 409
     assert (
         admin.patch(
-            f"/api/profiles/{profile_id(db, 'Auditor')}", json={"name": "ANALISTA"}
+            f"/api/profiles/{profile_id(db, 'Lector')}", json={"name": "INVESTIGADOR"}
         ).status_code
         == 409
     )
@@ -83,7 +83,7 @@ def test_unknown_permission_code_is_rejected(db_url, db):
 def test_permission_catalog_is_listed(db_url, db):
     admin = logged_in(db, "synthetic-admin")
     codes = [p["code"] for p in admin.get("/api/permissions").json()]
-    assert len(codes) == len(Permission) == 16 and "gestionar_perfiles" in codes
+    assert len(codes) == len(Permission) == 13 and "gestionar_perfiles" in codes
 
 
 # --- users ----------------------------------------------------------------------------------
@@ -92,7 +92,7 @@ def test_permission_catalog_is_listed(db_url, db):
 def test_full_name_is_optional_editable_and_audited(db_url, db):
     """Contract 2.3.0: optional full name, set by an admin or by the user; changes audited."""
     admin = logged_in(db, "synthetic-admin")
-    analyst_profile = profile_id(db, "Analista")
+    analyst_profile = profile_id(db, "Investigador")
     created = admin.post(
         "/api/users",
         json={
@@ -156,7 +156,7 @@ def test_full_name_is_optional_editable_and_audited(db_url, db):
 
 def test_create_user_validates_and_audits(db_url, db):
     admin = logged_in(db, "synthetic-admin")
-    analyst = profile_id(db, "Analista")
+    analyst = profile_id(db, "Investigador")
     ok = admin.post(
         "/api/users",
         json={
@@ -217,7 +217,7 @@ def test_create_user_validates_and_audits(db_url, db):
 
 def test_admin_password_reset_unlocks_and_revokes(db_url, db):
     admin = logged_in(db, "synthetic-admin")
-    target = make_user(db, "synthetic-target", "Analista")
+    target = make_user(db, "synthetic-target", "Investigador")
     victim = new_client()
     login(victim, "synthetic-target")
     r = admin.patch(f"/api/users/{target.id}", json={"password": "frase nueva sintetica"})
@@ -236,7 +236,7 @@ def test_user_manager_cannot_escalate_privileges(db_url, db):
     make_user(db, "synthetic-helpdesk", "Mesa de ayuda")
     login(helpdesk, "synthetic-helpdesk")
     me_id = helpdesk.get("/api/auth/me").json()["id"]
-    analyst = make_user(db, "synthetic-analyst", "Analista")
+    analyst = make_user(db, "synthetic-analyst", "Investigador")
     root_id = db.execute(select(User.id).where(User.username == "synthetic-root")).scalar_one()
 
     # Cannot hand out (or take) profiles with permissions they do not hold.
@@ -287,7 +287,7 @@ def test_guard_blocks_deactivating_the_last_manager(db_url, db):
 def test_guard_blocks_moving_the_last_manager_to_another_profile(db_url, db):
     admin = logged_in(db, "synthetic-admin")
     me = admin.get("/api/auth/me").json()["id"]
-    r = admin.patch(f"/api/users/{me}", json={"profile_id": profile_id(db, "Analista")})
+    r = admin.patch(f"/api/users/{me}", json={"profile_id": profile_id(db, "Investigador")})
     _assert_blocked(
         r, db, lambda: db.get(User, me).profile.name == "Administrador" or pytest.fail("moved")
     )
@@ -364,6 +364,6 @@ def test_database_backstop_under_concurrency(db_url, db):
 
 def test_empty_system_is_not_blocked(db):
     """Before create-admin there are no managers; unrelated changes must still work."""
-    user = make_user(db, "synthetic-plain", "Analista")
+    user = make_user(db, "synthetic-plain", "Investigador")
     user.active = False
     db.commit()

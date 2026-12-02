@@ -32,7 +32,7 @@ def main() -> int:
     command.upgrade(Config("alembic.ini"), "head")
     engine = get_engine()
     with Session(engine) as db:
-        pid = db.execute(select(Profile.id).where(Profile.name == "Analista")).scalar_one()
+        pid = db.execute(select(Profile.id).where(Profile.name == "Investigador")).scalar_one()
         db.add(
             User(
                 username="smoke-analyst",
@@ -141,7 +141,7 @@ def main() -> int:
             f"/{len(ids)} idénticos (clase y puntaje exactos)"
         )
         assert not mismatches, mismatches[:3]
-        lab_and_simulation(c, factory)
+        lab_experiment(c, factory)
     print("OK")
 
 
@@ -162,7 +162,7 @@ def synthetic_lab_csv(n: int, seed: int) -> bytes:
     return ("\n".join(lines) + "\n").encode()
 
 
-def lab_and_simulation(c, factory) -> None:
+def lab_experiment(c, factory) -> None:
     import hashlib
 
     from app.trainer import __main__ as trainer
@@ -237,16 +237,12 @@ def lab_and_simulation(c, factory) -> None:
         + f"; desacuerdos {comp['disagreements']}"
     )
 
-    assert c.post("/api/simulation/start", json={"task": "binaria", "rate": 5}).status_code == 200
-    time.sleep(3)
-    stopped = c.post("/api/simulation/stop").json()
-    alerts = c.get("/api/alerts", params={"page_size": 100}).json()
-    sim_alerts = [a for a in alerts["items"] if a["request"]["origin"] == "simulacion"]
+    results = c.get(f"/api/trainings/{training['id']}/results").json()
+    assert results["test"] is not None and results["test"]["id"] == job["id"], results
     print(
-        f"simulación: {stopped['flows']} flujos en ~3 s a 5/s; {len(sim_alerts)} alertas "
-        f"(severidades: {sorted({a['severity'] for a in sim_alerts})})"
+        f"panel del entrenamiento #{training['id']}: {len(results['models'])} modelos, "
+        f"prueba sobre la clasificación #{results['test']['id']}"
     )
-    assert 13 <= stopped["flows"] <= 17
     return 0
 
 

@@ -37,7 +37,7 @@ SETTING_BOUNDS = {
     SettingKey.DATASET_MAX_CLASSIFY_ROWS: (1, 50_000),
     SettingKey.DATASET_RETENTION_DAYS: (1, 365),
     SettingKey.TRAINING_MAX_MINUTES: (5, 480),
-    SettingKey.SIMULATION_MAX_RATE: (1, 50),
+    SettingKey.TRAINING_MAX_PER_USER: (1, 20),
 }
 
 
@@ -126,6 +126,10 @@ def put_active(
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    except model_service.ModelUnavailableError as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, f"{exc} No se cambió el modelo activo."
+        ) from exc
     except ArtifactMissingError as exc:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,

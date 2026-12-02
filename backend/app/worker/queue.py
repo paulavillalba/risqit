@@ -14,7 +14,6 @@ from sqlalchemy.orm import Session
 
 from app.db.enums import JobState, TrafficClass
 from app.db.models import Classification, ClassificationRequest, Model
-from app.services import alerts
 
 MAX_ATTEMPTS = 3
 TIMEOUT_S = 60.0
@@ -88,10 +87,6 @@ def complete(db: Session, job_id: int, predicted: str, score: float, time_ms: fl
             finished_at=_now(),
         )
     )
-    request_id = db.execute(
-        select(Classification.request_id).where(Classification.id == job_id)
-    ).scalar_one()
-    alerts.ensure_alert(db, request_id)  # the QSVC may be the first model to predict an attack
     db.commit()
 
 

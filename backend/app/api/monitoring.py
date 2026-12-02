@@ -1,70 +1,28 @@
-"""Simulación en vivo and Estado del sistema."""
+"""Estado del sistema."""
 
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 from sqlalchemy import func, select
 
-from app.api.config import setting_value
 from app.api.deps import DB, require_permission
-from app.api.errors import errors
-from app.api.schemas import ClassificationOut
-from app.db.enums import FlowOrigin, JobState, ModelType, Permission, SettingKey, Task
+from app.db.enums import JobState, ModelType, Permission, Task
 from app.db.models import (
     Classification,
-    ClassificationRequest,
     DatasetClassification,
     Model,
     Training,
     Worker,
 )
 from app.registry.store import ActiveModels, get_store
-from app.services import classification as classify_svc
-from app.services.audit import client_ip
 from app.services.auth import AuthContext
-from app.services.results import load_requests, to_out
-from app.services.simulation import SimulationError, Simulator, get_simulator
 
 router = APIRouter(tags=["monitoring"])
-CanSimulate = Annotated[AuthContext, Depends(require_permission(Permission.RUN_SIMULATION))]
 CanViewStatus = Annotated[AuthContext, Depends(require_permission(Permission.VIEW_SYSTEM_STATUS))]
 Store = Annotated[ActiveModels, Depends(get_store)]
-Sim = Annotated[Simulator, Depends(get_simulator)]
 WORKER_ALIVE = timedelta(seconds=30)
-
-
-class SimulationStart(BaseModel):
-    task: Task
-    rate: float = Field(
-        ge=1,
-        description=(
-            "Flujos por segundo: de 1 al máximo configurado (`simulacion_tasa_maxima`, "
-            "SimulationStatus.max_rate: 20 por defecto, un administrador lo puede llevar hasta "
-            "50). Por encima responde 422."
-        ),
-    )
-
-
-class SimulationStatus(BaseModel):
-    running: bool
-    task: Task | None
-    rate: float | None
-    username: str | None
-    started_at: datetime | None
-    stopped_at: datetime | None
-    flows: int
-    first_request_id: int | None
-    last_request_id: int | None
-    stop_reason: str | None
-    error: str | None
-    max_rate: int
-
-
-class FeedPage(BaseModel):
-    items: list[ClassificationOut]
-    last_id: int | None
 
 
 class QueueStatus(BaseModel):
@@ -102,89 +60,6 @@ class SystemStatus(BaseModel):
     workers: list[WorkerStatus]
     models: list[LoadedModelStatus]
     times_last_24h: list[ModelTime]
-    simulation_running: bool
-
-
-def _status(db, sim: Simulator) -> SimulationStatus:
-    s = sim.state
-    username = None
-    if s.user_id is not None:
-        from app.db.models import User
-
-        username = db.get(User, s.user_id).username
-    return SimulationStatus(
-        running=s.running,
-        task=s.task,
-        rate=s.rate,
-        username=username,
-        started_at=s.started_at,
-        stopped_at=s.stopped_at,
-        flows=s.flows,
-        first_request_id=s.first_request_id,
-        last_request_id=s.last_request_id,
-        stop_reason=s.stop_reason,
-        error=s.error,
-        max_rate=setting_value(db, SettingKey.SIMULATION_MAX_RATE),
-    )
-
-
-@router.get("/simulation", response_model=SimulationStatus)
-def simulation_status(ctx: CanSimulate, db: DB, sim: Sim) -> SimulationStatus:
-    """Estado de la simulación en vivo."""
-    return _status(db, sim)
-
-
-@router.post("/simulation/start", response_model=SimulationStatus, responses=errors(409, 503))
-def start_simulation(
-    body: SimulationStart, request: Request, ctx: CanSimulate, db: DB, store: Store, sim: Sim
-) -> SimulationStatus:
-    """Reproduce el conjunto de prueba como tráfico entrante a la tasa elegida (genera alertas).
-    Una sola simulación a la vez."""
-    max_rate = setting_value(db, SettingKey.SIMULATION_MAX_RATE)
-    if body.rate > max_rate:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            f"La tasa máxima es {max_rate} flujos por segundo.",
-        )
-    try:
-        sim.start(store, body.task, body.rate, ctx.user.id, client_ip(request))
-    except SimulationError as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
-    except classify_svc.ModelsUnavailableError as exc:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
-    return _status(db, sim)
-
-
-@router.post("/simulation/stop", response_model=SimulationStatus, responses=errors(409))
-def stop_simulation(ctx: CanSimulate, db: DB, sim: Sim) -> SimulationStatus:
-    """Detiene la simulación en curso."""
-    try:
-        sim.stop()
-    except SimulationError as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
-    return _status(db, sim)
-
-
-@router.get("/simulation/feed", response_model=FeedPage)
-def simulation_feed(
-    ctx: CanSimulate,
-    db: DB,
-    after_id: Annotated[int, Query(ge=0)] = 0,
-    limit: Annotated[int, Query(ge=1, le=200)] = 50,
-) -> FeedPage:
-    """Flujos simulados posteriores a `after_id` (consulta periódica desde la interfaz)."""
-    R = ClassificationRequest
-    ids = (
-        db.execute(
-            select(R.id)
-            .where(R.origin == FlowOrigin.SIMULATION, R.id > after_id)
-            .order_by(R.id)
-            .limit(limit)
-        )
-        .scalars()
-        .all()
-    )
-    return FeedPage(items=to_out(db, load_requests(db, ids)), last_id=ids[-1] if ids else None)
 
 
 def _queue(db, cls, state_col, attempts_col) -> QueueStatus:
@@ -199,7 +74,7 @@ def _queue(db, cls, state_col, attempts_col) -> QueueStatus:
 
 
 @router.get("/system/status", response_model=SystemStatus)
-def system_status(ctx: CanViewStatus, db: DB, store: Store, sim: Sim) -> SystemStatus:
+def system_status(ctx: CanViewStatus, db: DB, store: Store) -> SystemStatus:
     """Colas, fallidos y reintentos, latido de los trabajadores, modelos cargados y tiempos
     medios por modelo en las últimas 24 h."""
     now = datetime.now(UTC)
@@ -262,5 +137,4 @@ def system_status(ctx: CanViewStatus, db: DB, store: Store, sim: Sim) -> SystemS
             )
             for t in (ModelType.RF, ModelType.XGB, ModelType.QSVC)
         ],
-        simulation_running=sim.state.running,
     )

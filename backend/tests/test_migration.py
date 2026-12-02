@@ -32,11 +32,8 @@ TABLES = {
     "entrenamiento",
     "modeloEntrenado",
     "clasificacionConjunto",
-    "alerta",
-    "comentarioAlerta",
-    "retroalimentacion",
     "trabajador",
-}
+}  # 0008 dropped alerta, comentarioAlerta and retroalimentacion
 
 
 @pytest.fixture
@@ -129,29 +126,18 @@ def test_seeds_match_p29(db):
         by_profile.setdefault(profile, set()).add(code)
     assert by_profile == {
         "Administrador": {p.value for p in Permission},
-        # P29 + increment 6B (docs/db-schema.md, section 13) + 0003 (ver_todos_los_conjuntos)
-        "Analista": {
+        # Replanteo 01/12 (migration 0008, docs/db-schema.md, section 22)
+        "Investigador": {
             "ver_panel",
             "clasificar_flujos",
             "ver_historial",
-            "ver_alertas",
-            "gestionar_alertas",
-            "registrar_retroalimentacion",
-            "ejecutar_simulacion",
             "ver_laboratorio",
             "gestionar_conjuntos_datos",
             "entrenar_modelos",
         },
-        "Auditor": {
-            "ver_panel",
-            "ver_historial",
-            "ver_auditoria",
-            "ver_alertas",
-            "ver_laboratorio",
-            "ver_estado_sistema",
-            "ver_todos_los_conjuntos",
-        },
+        "Lector": {"ver_panel", "ver_laboratorio", "ver_todos_los_experimentos"},
     }
+    assert len(by_profile["Administrador"]) == 13
     settings = dict(
         db.execute(
             text('SELECT "claveConfiguracion"::text, "valorConfiguracion" FROM configuracion')
@@ -168,7 +154,7 @@ def test_seeds_match_p29(db):
         SettingKey.DATASET_MAX_CLASSIFY_ROWS.value: 10000,
         SettingKey.DATASET_RETENTION_DAYS.value: 30,
         SettingKey.TRAINING_MAX_MINUTES.value: 120,
-        SettingKey.SIMULATION_MAX_RATE.value: 20,
+        SettingKey.TRAINING_MAX_PER_USER.value: 2,
     }
 
 
@@ -374,4 +360,76 @@ def test_0007_flags_admin_created_users_that_never_logged_in(empty_db):
             text('SELECT "debeCambiarContrasenaUsuario" FROM usuario WHERE "idUsuario" = :i'),
             {"i": never},
         ).scalar_one()
+    engine.dispose()
+
+
+def test_0008_renames_profiles_drops_alerts_and_audits_an_existing_deployment(empty_db):
+    """Replanteo 01/12: 0008 drops the alert and verdict tables, renames Analista/Auditor, sets
+    their new grants and, with users present, audits each profile change. Its downgrade restores
+    the 0007 names, grants and (empty) tables. Synthetic users and rows."""
+    cfg = alembic_config(empty_db)
+    command.upgrade(cfg, "0007")
+    engine = create_engine(empty_db)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                'INSERT INTO usuario ("idPerfil", "nombreUsuario", "hashContrasenaUsuario") '
+                'VALUES ((SELECT "idPerfil" FROM perfil WHERE "nombrePerfil" = \'Analista\'), '
+                "'synthetic-analyst', 'synthetic-hash')"
+            )
+        )
+    command.upgrade(cfg, "0008")
+    grants = text(
+        'SELECT pm."codigoPermiso" FROM perfil pe JOIN "perfilPermiso" pp USING ("idPerfil") '
+        'JOIN permiso pm USING ("idPermiso") WHERE pe."nombrePerfil" = :n ORDER BY 1'
+    )
+    with engine.connect() as conn:
+        tables = set(inspect(conn).get_table_names())
+        assert not {"alerta", "comentarioAlerta", "retroalimentacion"} & tables
+        names = conn.execute(text('SELECT "nombrePerfil" FROM perfil ORDER BY 1')).scalars()
+        assert list(names) == ["Administrador", "Investigador", "Lector"]
+        # the existing user keeps their (renamed) profile
+        assert (
+            conn.execute(
+                text(
+                    'SELECT pe."nombrePerfil" FROM usuario u JOIN perfil pe USING ("idPerfil") '
+                    "WHERE u.\"nombreUsuario\" = 'synthetic-analyst'"
+                )
+            ).scalar_one()
+            == "Investigador"
+        )
+        assert conn.execute(grants, {"n": "Lector"}).scalars().all() == [
+            "ver_laboratorio",
+            "ver_panel",
+            "ver_todos_los_experimentos",
+        ]
+        audited = conn.execute(
+            text(
+                'SELECT "tipoRegistroEvento"::text, "detalleRegistroEvento" FROM "registroEvento" '
+                "WHERE \"detalleRegistroEvento\"->>'origen' = 'migracion 0008'"
+            )
+        ).all()
+        kinds = {k for k, _ in audited}
+        assert kinds == {"modificacion_perfil", "cambio_permisos_perfil"}
+        renamed = [d for k, d in audited if k == "modificacion_perfil" and "nombre" in d["cambios"]]
+        assert {d["cambios"]["nombre"]["despues"] for d in renamed} == {"Investigador", "Lector"}
+        types = set(conn.execute(text("SELECT typname FROM pg_type WHERE typtype = 'e'")).scalars())
+        assert not {"enumEstadoAlerta", "enumOrigenRetroalimentacion"} & types
+    command.downgrade(cfg, "0007")
+    with engine.connect() as conn:
+        assert {"alerta", "comentarioAlerta", "retroalimentacion"} <= set(
+            inspect(conn).get_table_names()
+        )
+        names = conn.execute(text('SELECT "nombrePerfil" FROM perfil ORDER BY 1')).scalars()
+        assert list(names) == ["Administrador", "Analista", "Auditor"]
+        assert "ejecutar_simulacion" in conn.execute(grants, {"n": "Analista"}).scalars().all()
+        assert (
+            conn.execute(
+                text(
+                    "SELECT count(*) FROM permiso "
+                    "WHERE \"codigoPermiso\" = 'ver_todos_los_experimentos'"
+                )
+            ).scalar_one()
+            == 0
+        )
     engine.dispose()

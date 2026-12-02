@@ -18,7 +18,7 @@ def _events(db, kind: EventType) -> list[AuditEvent]:
     return list(db.execute(select(AuditEvent).where(AuditEvent.event_type == kind)).scalars().all())
 
 
-def _created_by_admin(db, admin, username: str, profile: str = "Analista") -> int:
+def _created_by_admin(db, admin, username: str, profile: str = "Investigador") -> int:
     pid = db.execute(select(Profile.id).where(Profile.name == profile)).scalar_one()
     r = admin.post(
         "/api/users",
@@ -79,7 +79,7 @@ def test_created_user_must_change_and_the_change_clears_the_flag(db):
 
 def test_admin_reset_sets_the_flag_again_and_my_account_change_does_not(db):
     admin = logged_in(db, "synthetic-admin")
-    user = make_user(db, "synthetic-analista", "Analista")
+    user = make_user(db, "synthetic-analista", "Investigador")
     c = new_client()
     login(c, "synthetic-analista")
     # Change from "Mi cuenta": no flag, ordinary audit event.

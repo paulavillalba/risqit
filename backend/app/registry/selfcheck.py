@@ -4,6 +4,10 @@ The API writes what it loaded at startup to a small JSON file inside its contain
 `python -m app.cli selfcheck` (run by `make up`, `make e2e` and `make smoke-real` right after the
 stack comes up) reads it and fails, with the reason of each model, unless every active model of
 both tasks is loaded and the mounts are in place.
+
+Results-only mode (replanteo 01/12): on a fresh clone without ./artifacts, the reference
+experiment is registered only from its committed results and no model can classify. That is an
+expected state, not a failure: the self-check passes and says so (`results_only`).
 """
 
 import json
@@ -25,7 +29,9 @@ def clear_status() -> None:
     status_path().unlink(missing_ok=True)
 
 
-def write_status(store: ActiveModels, mount_problems: list[str]) -> None:
+def write_status(
+    store: ActiveModels, mount_problems: list[str], *, results_only: bool = False
+) -> None:
     models = []
     for task in Task:
         for model_type in CLASSIFYING_TYPES:
@@ -43,6 +49,7 @@ def write_status(store: ActiveModels, mount_problems: list[str]) -> None:
         "written_at": datetime.now(UTC).isoformat(),
         "pid": os.getpid(),
         "mount_problems": mount_problems,
+        "results_only": results_only,
         "startup_error": store.startup_error,
         "models": models,
     }
@@ -60,6 +67,8 @@ def evaluate(payload: dict) -> list[str]:
     found = list(payload.get("mount_problems") or [])
     if payload.get("startup_error"):
         found.append(payload["startup_error"])
+    if payload.get("results_only"):
+        return found  # no artifact at all: the models cannot load, and that is expected
     for m in payload.get("models", []):
         if not m["loaded"]:
             reason = m["reason"] or "no hay modelo activo en la base."

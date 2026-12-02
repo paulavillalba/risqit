@@ -24,17 +24,17 @@ def _sample(task="binary", i=0):
 
 
 def test_test_flow_listing(registry, db):
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    analyst = logged_in(db, "synthetic-analyst", "Investigador")
     page = analyst.get("/api/test-flows", params={"task": "binaria", "page_size": 10}).json()
     assert page["total"] == 40 and len(page["items"]) == 10
     attacks = analyst.get("/api/test-flows", params={"task": "binaria", "label": "Ataque"}).json()
     assert attacks["total"] > 0 and all(i["true_label"] == "Ataque" for i in attacks["items"])
-    auditor = logged_in(db, "synthetic-auditor", "Auditor")
+    auditor = logged_in(db, "synthetic-auditor", "Lector")
     assert auditor.get("/api/test-flows", params={"task": "binaria"}).status_code == 403
 
 
 def test_classify_test_flow_returns_stored_predictions_and_true_label(registry, db):
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    analyst = logged_in(db, "synthetic-analyst", "Investigador")
     r = analyst.post("/api/classify/test-flow", json={"flow_id": 3, "task": "multiclase"})
     assert r.status_code == 201
     body = r.json()
@@ -59,13 +59,13 @@ def test_classify_test_flow_returns_stored_predictions_and_true_label(registry, 
 
 
 def test_classification_needs_loaded_models(db_url, db):
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    analyst = logged_in(db, "synthetic-analyst", "Investigador")
     r = analyst.post("/api/classify/test-flow", json={"flow_id": 1, "task": "binaria"})
     assert r.status_code == 503 and "rf" in r.json()["detail"]
 
 
 def test_manual_row_classic_now_qsvc_pending(registry, db):
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    analyst = logged_in(db, "synthetic-analyst", "Investigador")
     x = _sample()
     t0 = time.perf_counter()
     r = analyst.post("/api/classify/manual", json={"task": "binaria", "csv_row": _row(x)})
@@ -88,7 +88,7 @@ def test_manual_row_classic_now_qsvc_pending(registry, db):
 
 
 def test_manual_row_with_header_in_any_order(registry, db):
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    analyst = logged_in(db, "synthetic-analyst", "Investigador")
     x = _sample(i=1)
     order = list(reversed(range(len(FEATURES))))
     text = _row([FEATURES[i] for i in order]) + "\n" + _row([x[i] for i in order])
@@ -98,7 +98,7 @@ def test_manual_row_with_header_in_any_order(registry, db):
 
 
 def test_manual_row_validation_names_each_attribute(registry, db):
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    analyst = logged_in(db, "synthetic-analyst", "Investigador")
     x = [str(v) for v in _sample()]
 
     def errors(text):
@@ -183,11 +183,16 @@ def test_batch_limits_and_header(registry, db):
 
 
 def test_history_filters_pagination_and_disagreement(registry, db):
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    analyst = logged_in(db, "synthetic-analyst", "Investigador")
     for flow in (1, 2, 3):
         analyst.post("/api/classify/test-flow", json={"flow_id": flow, "task": "binaria"})
     analyst.post("/api/classify/manual", json={"task": "binaria", "csv_row": _row(_sample())})
-    auditor = logged_in(db, "synthetic-auditor", "Auditor")
+    # Replanteo 01/12: each user sees their own requests; "ver todos los experimentos" sees all.
+    other = logged_in(db, "synthetic-other", "Investigador")
+    assert other.get("/api/history").json()["total"] == 0
+    assert other.get("/api/history/summary").json()["total"] == 0
+    assert analyst.get("/api/history").json()["total"] == 4
+    auditor = logged_in(db, "synthetic-admin")
     page = auditor.get("/api/history", params={"page_size": 2}).json()
     assert page["total"] == 4 and len(page["items"]) == 2
     assert page["items"][0]["origin"] == "manual"  # newest first
@@ -215,21 +220,21 @@ def test_history_filters_pagination_and_disagreement(registry, db):
 def test_history_disagreement_filter_and_exact_summary(registry, db):
     """`disagreement` filters server-side and /history/summary counts exactly, for the same
     filters, what the listing shows (synthetic artifacts and rows)."""
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    analyst = logged_in(db, "synthetic-analyst", "Investigador")
     for flow in range(1, 13):
         analyst.post("/api/classify/test-flow", json={"flow_id": flow, "task": "binaria"})
     manual = analyst.post(
         "/api/classify/manual", json={"task": "binaria", "csv_row": _row(_sample())}
     ).json()  # the QSVC stays pending: no worker runs in this test
-    analyst.put(f"/api/history/{manual['request_id']}/verdict", json={"true_class": "Benigno"})
-    auditor = logged_in(db, "synthetic-auditor", "Auditor")
+    assert manual["request_id"]
+    auditor = logged_in(db, "synthetic-admin")
     everything = auditor.get("/api/history", params={"page_size": 100}).json()["items"]
     assert len(everything) == 13
 
     def expected(items):
         return {
             "total": len(items),
-            "known_label": sum(bool(i["true_label"] or i["verdict"]) for i in items),
+            "known_label": sum(bool(i["true_label"]) for i in items),
             "disagreements": sum(i["disagreement"] for i in items),
             "pending_qsvc": sum(
                 any(
@@ -241,7 +246,8 @@ def test_history_disagreement_filter_and_exact_summary(registry, db):
         }
 
     assert auditor.get("/api/history/summary").json() == expected(everything)
-    assert expected(everything)["known_label"] == 13 and expected(everything)["pending_qsvc"] == 1
+    # 12 test flows (no verdicts since 0008: the manual row has no known label)
+    assert expected(everything)["known_label"] == 12 and expected(everything)["pending_qsvc"] == 1
 
     only = auditor.get("/api/history", params={"disagreement": "true", "page_size": 100}).json()
     assert [i["request_id"] for i in only["items"]] == [

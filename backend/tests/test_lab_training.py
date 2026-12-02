@@ -108,7 +108,7 @@ def test_training_equals_calling_the_experiment_directly():
 
 
 def test_train_classify_compare_and_delete(db_url, db):
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    analyst = logged_in(db, "synthetic-analyst", "Investigador")
     train_set = upload(analyst, make_csv(*synthetic(n_per_class=20)), "entrenamiento")
     r = analyst.post("/api/trainings", json={"dataset_id": train_set["id"]})
     assert r.status_code == 201 and r.json()["state"] == "pendiente"
@@ -172,6 +172,25 @@ def test_train_classify_compare_and_delete(db_url, db):
     page = analyst.get(f"/api/dataset-classifications/{job_id}/disagreements").json()
     assert page["total"] == comp["disagreements"]
 
+    # Dashboard view (contract 3.0.0): CV from the manifests, test = the labeled classification.
+    res = analyst.get(f"/api/trainings/{t_id}/results").json()
+    assert [m["model_type"] for m in res["models"]] == ["rf", "xgb", "qsvc", "svm"]
+    assert res["labeled_classifications"] == 1 and res["test"]["id"] == job_id
+    assert res["test"]["classical"] == comp["classical"]
+    for m in res["models"]:
+        summary = next(x for x in models if x.model_type.value == m["model_type"]).manifest["cv"][
+            "summary"
+        ]
+        assert m["cv"]["f1_macro"]["mean"] == pytest.approx(summary["f1_macro"]["mean"])
+        assert m["cv"]["f1_macro"]["std"] == pytest.approx(summary["f1_macro"]["std"])
+        assert set(m["cv_per_class"]) == {"anomalo", "normal"}
+        assert m["total_train_s"] == pytest.approx(m["cv_search_s"] + m["train_s"])
+    other = logged_in(db, "synthetic-other", "Investigador")
+    assert other.get(f"/api/trainings/{t_id}/results").status_code == 404
+    reader = logged_in(db, "synthetic-reader", "Lector")
+    seen = reader.get(f"/api/trainings/{t_id}/results").json()
+    assert seen["user"] == "synthetic-analyst" and seen["test"]["id"] == job_id
+
     csv_text = analyst.get(f"/api/dataset-classifications/{job_id}/export.csv").text
     exported = pd.read_csv(io.StringIO(csv_text.lstrip("﻿")), sep=";")
     assert '\'=HYPERLINK("http://evil")' in exported["Etiqueta real"].tolist()
@@ -197,7 +216,7 @@ def test_train_classify_compare_and_delete(db_url, db):
 
 
 def test_classification_needs_the_training_attributes(db_url, db):
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    analyst = logged_in(db, "synthetic-analyst", "Investigador")
     ds = upload(analyst, make_csv(*synthetic(n_per_class=20)), "entrenamiento")
     t = analyst.post("/api/trainings", json={"dataset_id": ds["id"]}).json()
     db.execute(
@@ -242,7 +261,7 @@ def slow_training(conn, *args):
 
 
 def test_training_failure_retries_then_fails_without_side_effects(db_url, db):
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    analyst = logged_in(db, "synthetic-analyst", "Investigador")
     ds = upload(analyst, make_csv(*synthetic(n_per_class=20)), "entrenamiento")
     t_id = analyst.post("/api/trainings", json={"dataset_id": ds["id"]}).json()["id"]
     f = factory(db_url)
@@ -259,7 +278,7 @@ def test_training_failure_retries_then_fails_without_side_effects(db_url, db):
 
 
 def test_training_time_limit(db_url, db):
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    analyst = logged_in(db, "synthetic-analyst", "Investigador")
     ds = upload(analyst, make_csv(*synthetic(n_per_class=20)), "entrenamiento")
     t_id = analyst.post("/api/trainings", json={"dataset_id": ds["id"]}).json()["id"]
     t0 = time.perf_counter()
@@ -270,7 +289,7 @@ def test_training_time_limit(db_url, db):
 
 
 def test_one_job_at_a_time_and_recovery(db_url, db):
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    analyst = logged_in(db, "synthetic-analyst", "Investigador")
     ds = upload(analyst, make_csv(*synthetic(n_per_class=20)), "entrenamiento")
     first = analyst.post("/api/trainings", json={"dataset_id": ds["id"]}).json()["id"]
     second = analyst.post("/api/trainings", json={"dataset_id": ds["id"]}).json()["id"]

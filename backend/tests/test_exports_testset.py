@@ -19,18 +19,14 @@ from app.services import pdf
 from app.services.export import Report, fmt_number
 from tests.artifacts import FEATURES, synthetic_test_set
 from tests.conftest import logged_in, point_registry
-from tests.test_alerts_feedback import QSVC, RF, XGB, A, make_request
+from tests.helpers import QSVC, RF, XGB, A, make_request
 
 PDF_EXPORTS = [
     "/api/history/export.pdf",
-    "/api/alerts/export.pdf",
-    "/api/feedback/export.pdf",
     "/api/metrics/summary/export.pdf?task=binaria&size=4000&prop=0.2",
 ]
 CSV_EXPORTS = [
     "/api/history/export.csv",
-    "/api/alerts/export.csv",
-    "/api/feedback/export.csv",
     "/api/metrics/summary/export.csv?task=binaria&size=4000&prop=0.2",
 ]
 
@@ -58,17 +54,15 @@ def test_every_export_in_both_formats_is_audited(registry, db):
         assert r.headers["content-type"] == "application/pdf" and r.content.startswith(b"%PDF")
         assert ".pdf" in r.headers["content-disposition"]
     events = _exports(db)
-    assert [e.detail["formato"] for e in events] == ["csv"] * 4 + ["pdf"] * 4
+    assert [e.detail["formato"] for e in events] == ["csv"] * 2 + ["pdf"] * 2
     assert {e.detail["reporte"] for e in events} == {
         "historial",
-        "alertas",
-        "retroalimentacion",
         "panel-binary_n4000_p20",
     }
 
 
 def test_dashboard_summary_csv_is_readable(registry, db):
-    viewer = logged_in(db, "synthetic-analyst", "Analista")
+    viewer = logged_in(db, "synthetic-analyst", "Investigador")
     r = viewer.get("/api/metrics/summary/export.csv?task=binaria&size=4000&prop=0.2")
     frame = pd.read_csv(io.StringIO(r.text.lstrip("﻿")), sep=";", decimal=",")
     assert list(frame["Modelo"]) == [
@@ -158,7 +152,7 @@ def test_fingerprint_is_the_experiments():
 
 
 def test_flow_detail_shows_the_verified_attributes(registry, db):
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    analyst = logged_in(db, "synthetic-analyst", "Investigador")
     r = analyst.get("/api/test-flows/3", params={"task": "binaria"})
     assert r.status_code == 200
     body = r.json()
@@ -171,7 +165,7 @@ def test_flow_detail_shows_the_verified_attributes(registry, db):
     assert analyst.get("/api/test-flows/99999", params={"task": "binaria"}).status_code == 404
     attrs = analyst.get("/api/classify/attributes", params={"task": "multiclase"}).json()
     assert attrs["features"] == FEATURES
-    auditor = logged_in(db, "synthetic-auditor", "Auditor")
+    auditor = logged_in(db, "synthetic-auditor", "Lector")
     assert auditor.get("/api/test-flows/3", params={"task": "binaria"}).status_code == 403
 
 
@@ -197,7 +191,7 @@ def test_a_test_set_that_does_not_match_the_manifests_is_not_shown(
     start_registry()
     with pytest.raises(TestSetUnavailableError):
         TESTSET.get(STORE)
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    analyst = logged_in(db, "synthetic-analyst", "Investigador")
     body = analyst.get("/api/test-flows/1", params={"task": "binaria"}).json()
     assert body["attributes"] is None and body["attributes_unavailable"]
     # Classification itself is never blocked by the attributes.

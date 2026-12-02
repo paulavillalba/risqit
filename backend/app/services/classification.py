@@ -18,7 +18,6 @@ from app.db.models import Classification, ClassificationRequest
 from app.registry.inference import predict
 from app.registry.loader import LoadedModel
 from app.registry.store import CLASSIFYING_TYPES, ActiveModels
-from app.services import alerts
 
 
 class ModelsUnavailableError(RuntimeError):
@@ -107,8 +106,6 @@ def classify_test_flow(
             _done(model, str(row["y_pred"]), float(row["score"]), model.inference_ms or 0.0)
         )
     db.add(request)
-    db.flush()
-    alerts.ensure_alert(db, request.id)
     db.commit()
     return request
 
@@ -158,8 +155,6 @@ def classify_rows(
         db.add(request)
         requests.append(request)
     db.flush()
-    for request in requests:
-        alerts.ensure_alert(db, request.id)
     db.commit()
     return requests, batch_id
 

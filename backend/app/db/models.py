@@ -38,11 +38,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 from app.db.enums import (
     PG_ENUM_NAMES,
-    AlertState,
     DatasetPurpose,
     DeletionReason,
     EventType,
-    FeedbackOrigin,
     FlowOrigin,
     JobState,
     MetricName,
@@ -278,6 +276,12 @@ class Model(Base):
     manifest: Mapped[dict[str, Any]] = mapped_column("manifiestoModelo", JSONB, nullable=False)
     active: Mapped[bool] = mapped_column(
         "activoModelo", Boolean, nullable=False, server_default=text("false")
+    )
+    # Migration 0008: true when model.joblib and test_predictions.parquet were verified against
+    # the manifest on registration; false for a model registered only from the reference
+    # experiment's committed results (results/referencia/), without its artifact (fresh clone).
+    artifact_verified: Mapped[bool] = mapped_column(
+        "artefactoVerificadoModelo", Boolean, nullable=False, server_default=text("true")
     )
     registered_at: Mapped[datetime] = mapped_column(
         "fechaRegistroModelo", TS, nullable=False, server_default=func.now()
@@ -735,81 +739,6 @@ class DatasetClassification(Base):
     training: Mapped[Training] = relationship(lazy="joined", innerjoin=True)
     dataset: Mapped[Dataset] = relationship(lazy="joined", innerjoin=True)
     user: Mapped[User] = relationship(lazy="joined", innerjoin=True)
-
-
-class Alert(Base):
-    __tablename__ = "alerta"
-    __table_args__ = (
-        CheckConstraint(
-            """("fechaCierreAlerta" IS NOT NULL)
-            = ("estadoAlerta" IN ('confirmada', 'falso_positivo'))""",
-            name="cierre",
-        ),
-        Index("ix_alerta_estado_fecha", "estadoAlerta", text('"fechaCreacionAlerta" DESC')),
-        Index("ix_alerta_idUsuario", "idUsuario", postgresql_where=text('"idUsuario" IS NOT NULL')),
-    )
-
-    id: Mapped[int] = pk("idAlerta")
-    request_id: Mapped[int] = mapped_column(
-        "idSolicitud",
-        ForeignKey("solicitud.idSolicitud", ondelete="RESTRICT"),
-        nullable=False,
-        unique=True,
-    )
-    assignee_id: Mapped[int | None] = mapped_column(
-        "idUsuario", ForeignKey("usuario.idUsuario", ondelete="RESTRICT")
-    )
-    state: Mapped[AlertState] = mapped_column(
-        "estadoAlerta", pg_enum(AlertState), nullable=False, server_default=text("'nueva'")
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        "fechaCreacionAlerta", TS, nullable=False, server_default=func.now()
-    )
-    closed_at: Mapped[datetime | None] = mapped_column("fechaCierreAlerta", TS)
-
-
-class AlertComment(Base):
-    __tablename__ = "comentarioAlerta"
-    __table_args__ = (
-        CheckConstraint('char_length("textoComentarioAlerta") BETWEEN 1 AND 2000', name="texto"),
-        Index("ix_comentarioAlerta_idAlerta_fecha", "idAlerta", "fechaComentarioAlerta"),
-    )
-
-    id: Mapped[int] = pk("idComentarioAlerta")
-    alert_id: Mapped[int] = mapped_column(
-        "idAlerta", ForeignKey("alerta.idAlerta", ondelete="RESTRICT"), nullable=False
-    )
-    user_id: Mapped[int] = mapped_column(
-        "idUsuario", ForeignKey("usuario.idUsuario", ondelete="RESTRICT"), nullable=False
-    )
-    text: Mapped[str] = mapped_column("textoComentarioAlerta", Text, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        "fechaComentarioAlerta", TS, nullable=False, server_default=func.now()
-    )
-
-
-class Feedback(Base):
-    __tablename__ = "retroalimentacion"
-
-    id: Mapped[int] = pk("idRetroalimentacion")
-    request_id: Mapped[int] = mapped_column(
-        "idSolicitud",
-        ForeignKey("solicitud.idSolicitud", ondelete="RESTRICT"),
-        nullable=False,
-        unique=True,
-    )
-    user_id: Mapped[int] = mapped_column(
-        "idUsuario", ForeignKey("usuario.idUsuario", ondelete="RESTRICT"), nullable=False
-    )
-    true_class: Mapped[TrafficClass] = mapped_column(
-        "claseRetroalimentacion", pg_enum(TrafficClass), nullable=False
-    )
-    origin: Mapped[FeedbackOrigin] = mapped_column(
-        "origenRetroalimentacion", pg_enum(FeedbackOrigin), nullable=False
-    )
-    recorded_at: Mapped[datetime] = mapped_column(
-        "fechaRetroalimentacion", TS, nullable=False, server_default=func.now()
-    )
 
 
 class Worker(Base):

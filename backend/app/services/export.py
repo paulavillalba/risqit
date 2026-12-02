@@ -192,7 +192,7 @@ ORIGIN = {
     "prueba": "Flujo de prueba",
     "manual": "Registro manual",
     "lote": "Lote CSV",
-    "simulacion": "Simulación en vivo",
+    "simulacion": "Simulación en vivo (retirada)",
 }
 TASK = {"binaria": "Binaria", "multiclase": "Multiclase"}
 JOB_STATE = {
@@ -201,14 +201,6 @@ JOB_STATE = {
     "completado": "Completado",
     "fallido": "Fallido",
 }
-ALERT_STATE = {
-    "nueva": "Nueva",
-    "en_revision": "En revisión",
-    "confirmada": "Confirmada",
-    "falso_positivo": "Falso positivo",
-}
-SEVERITY = {"alta": "Alta", "media": "Media", "baja": "Baja"}
-FEEDBACK_ORIGIN = {"alerta": "Cierre de alerta", "historial": "Historial"}
 MODEL = {
     "rf": "Random Forest",
     "xgb": "XGBoost",

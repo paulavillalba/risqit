@@ -1,4 +1,5 @@
-"""FastAPI application. Serves pre-trained models; it never trains."""
+"""FastAPI application. Serves the reference experiment's pre-trained models; it never trains
+(the lab's user trainings run in the `trainer` service)."""
 
 import logging
 import os
@@ -13,7 +14,6 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api import (
-    alerts,
     audit,
     auth,
     classify,
@@ -37,7 +37,6 @@ from app.registry.store import STORE
 from app.registry.testset import TESTSET, TestSetUnavailableError
 from app.security import origin
 from app.services import models as model_service
-from app.services.simulation import SIMULATOR
 
 log = logging.getLogger("risqit.api")
 
@@ -61,9 +60,16 @@ def start_registry() -> list[str]:
     settings = get_settings()
     artifacts_dir, results_dir = Path(settings.artifacts_dir), Path(settings.results_dir)
     found: list[str] = []
+    results_only = False
     try:
         with Session(get_engine(), expire_on_commit=False) as db:
-            registered = db.execute(select(func.count()).select_from(Model)).scalar_one() > 0
+            # Models registered with their artifact (not the results-only ones of a fresh clone).
+            registered = (
+                db.execute(
+                    select(func.count()).select_from(Model).where(Model.artifact_verified)
+                ).scalar_one()
+                > 0
+            )
             found = mounts.problems(
                 artifacts_dir, models_registered=registered, results_dir=results_dir
             )
@@ -77,13 +83,25 @@ def start_registry() -> list[str]:
             else:
                 report = scan.scan(db, artifacts_dir, results_dir)
                 log.info(
-                    "Registro: %d nuevos, %d rechazados, %d ya registrados, %d activados.",
+                    "Registro: %d nuevos, %d solo resultados, %d verificados, %d rechazados, "
+                    "%d ya registrados, %d activados.",
                     len(report.registered),
+                    len(report.results_only),
+                    len(report.verified),
                     len(report.rejected),
                     report.already_registered,
                     len(report.activated),
                 )
                 model_service.load_active(db, STORE)
+                results_only = not db.execute(
+                    select(func.count()).select_from(Model).where(Model.artifact_verified)
+                ).scalar_one()
+                if results_only:
+                    log.warning(
+                        "Modo solo resultados: no hay artefactos en ./artifacts. El Panel muestra "
+                        "el experimento de referencia; para clasificar hay que obtener los modelos "
+                        "(README)."
+                    )
         if not (registered and mounts.is_empty(artifacts_dir)):
             try:  # verify the common test set now, so the first flow detail is fast
                 TESTSET.get(STORE)
@@ -93,7 +111,7 @@ def start_registry() -> list[str]:
         log.exception("No se pudo escanear o cargar los modelos al iniciar.")
         STORE.startup_error = f"No se pudo escanear o cargar los modelos al iniciar: {exc}"
     model_service.log_startup_report(STORE)
-    selfcheck.write_status(STORE, found)
+    selfcheck.write_status(STORE, found, results_only=results_only)
     return found
 
 
@@ -120,14 +138,15 @@ async def lifespan(_: FastAPI):
         if start_registry() and settings.mount_restart_seconds > 0:
             _restart_for_mounts(settings.mount_restart_seconds)
     yield
-    if SIMULATOR.state.running:  # a simulation never outlives the API process
-        SIMULATOR.stop()
 
 
 app = FastAPI(
     title="RisQit API",
-    version="2.6.1",  # frozen contract (docs/openapi.json)
-    description="Detección de intrusiones híbrida clásico-cuántica sobre CIC-IDS2017.",
+    version="3.0.0",  # frozen contract (docs/openapi.json)
+    description=(
+        "Plataforma de experimentación para comparar clasificadores clásicos y cuánticos "
+        "simulados en la detección de intrusiones de red (CIC-IDS2017)."
+    ),
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
     redoc_url=None,
@@ -140,8 +159,6 @@ ROUTERS = (
         m.router
         for m in (health, auth, users, profiles, audit, models, config, metrics, classify, history)
     ),
-    history.feedback_router,
-    alerts.router,
     monitoring.router,
     lab.router,
 )

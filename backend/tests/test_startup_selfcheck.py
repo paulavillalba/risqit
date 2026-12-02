@@ -145,3 +145,80 @@ def test_worker_detects_the_empty_mount(db_url, db, artifact_dirs, monkeypatch):
     empty_dir(artifacts)
     assert "montaje de ./artifacts" in mounts_ready(factory, str(artifacts))[0]
     assert db.execute(select(Model).where(Model.active)).scalars().first() is not None
+
+
+# --- reference results without the artifacts (replanteo 01/12) ------------------------------
+
+
+def _reference_only(artifact_dirs):
+    """A fresh clone: results/referencia/ committed, ./artifacts empty."""
+    from app.registry import reference
+
+    artifacts, results = artifact_dirs
+    reference.build(artifacts, results)
+    keep = artifacts.parent / "kept-artifacts"
+    shutil.copytree(artifacts, keep)
+    empty_dir(artifacts)
+    return artifacts, results, keep
+
+
+def test_fresh_clone_shows_the_reference_experiment_without_artifacts(
+    db_url, db, artifact_dirs, monkeypatch, capsys
+):
+    artifacts, results, keep = _reference_only(artifact_dirs)
+    point_registry(monkeypatch, artifacts, results)
+    assert start_registry() == []  # an empty ./artifacts is expected here, not a broken mount
+    db.expire_all()
+    rows = db.execute(select(Model)).scalars().all()
+    assert len(rows) == 16 and not any(m.artifact_verified for m in rows)
+    assert all(STORE.get(t, task) is None for t, task in PAIRS)
+    assert all("solo con sus resultados" in STORE.unavailable[p] for p in PAIRS)
+    assert rejections(db) == []
+    # the dashboard works from the registered manifests and metrics
+    viewer = logged_in(db, "synthetic-reader", "Lector")
+    cond = viewer.get("/api/metrics/conditions").json()[0]
+    summary = viewer.get(
+        "/api/metrics/summary",
+        params={"task": cond["task"], "size": cond["size"], "prop": cond["attack_proportion"]},
+    ).json()
+    assert summary["rows"] and summary["rows"][0]["test"]["f1"]["value"] is not None
+    assert all(r["model"]["artifact_verified"] is False for r in summary["rows"])
+    # classification is unavailable, with the reason; the self-check passes in results-only mode
+    payload, found = selfcheck.wait_and_check(timeout_s=1)
+    assert payload["results_only"] is True and found == []
+    assert cli(["selfcheck", "--wait", "1"]) == 0
+    assert "modo solo resultados" in capsys.readouterr().out
+    admin = logged_in(db, "synthetic-admin")
+    rf = next(m for m in rows if m.model_type == ModelType.RF)
+    r = admin.put(
+        "/api/config/active",
+        json={"model_type": "rf", "task": rf.task.value, "version": rf.version},
+    )
+    assert r.status_code == 503 and "solo con sus resultados" in r.json()["detail"]
+
+    # The artifacts arrive (e.g. downloaded): the next start verifies them and loads the models.
+    shutil.rmtree(artifacts)
+    shutil.copytree(keep, artifacts)
+    STORE.clear()
+    assert start_registry() == []
+    db.expire_all()
+    assert all(m.artifact_verified for m in db.execute(select(Model)).scalars())
+    assert all(STORE.get(t, task) is not None for t, task in PAIRS)
+
+
+def test_a_tampered_artifact_never_upgrades_a_results_only_model(
+    db_url, db, artifact_dirs, monkeypatch
+):
+    artifacts, results, keep = _reference_only(artifact_dirs)
+    point_registry(monkeypatch, artifacts, results)
+    start_registry()
+    folder = sorted(keep.iterdir())[0]
+    shutil.copytree(folder, artifacts / folder.name)
+    with (artifacts / folder.name / "model.joblib").open("ab") as fh:
+        fh.write(b"tampered")
+    STORE.clear()
+    start_registry()
+    db.expire_all()
+    row = db.execute(select(Model).where(Model.version == folder.name)).scalar_one()
+    assert row.artifact_verified is False
+    assert [e.detail["carpeta"] for e in rejections(db)] == [folder.name]

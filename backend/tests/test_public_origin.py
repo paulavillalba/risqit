@@ -142,7 +142,7 @@ def test_a_stale_beat_with_a_job_in_progress_is_busy_not_dead(registry, db):
     queues.heartbeat(db, "cuantico", WorkerType.QUANTUM, datetime.now(UTC))
     _age_beat(db, WorkerType.QUANTUM, 600)
     analyst = new_client()
-    make_user(db, "synthetic-busy", "Analista")
+    make_user(db, "synthetic-busy", "Investigador")
     assert login(analyst, "synthetic-busy").status_code == 200
     body, _ = _manual(analyst)
     qsvc = _results(db, body["request_id"])[ModelType.QSVC]

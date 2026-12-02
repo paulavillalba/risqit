@@ -23,6 +23,13 @@ from app.services import audit
 log = logging.getLogger("risqit.models")
 
 
+RESULTS_ONLY = (
+    "Modelo del experimento de referencia registrado solo con sus resultados (sin el artefacto): "
+    "el Panel lo muestra, pero para clasificar hay que obtener los modelos (README, «Obtener los "
+    "modelos del experimento de referencia») y volver a escanear."
+)
+
+
 class ModelUnavailableError(RuntimeError):
     pass
 
@@ -72,6 +79,9 @@ def load_active(db: Session, store: ActiveModels) -> None:
     rows = db.execute(select(Model).where(Model.active)).scalars().all()
     for row in rows:
         if row.model_type not in CLASSIFYING_TYPES:
+            continue
+        if not row.artifact_verified:
+            store.mark_unavailable(row.model_type, row.task, RESULTS_ONLY)
             continue
         try:
             store.swap(load_verified(db, row))
@@ -133,6 +143,8 @@ def set_active(
         raise LookupError("La versión no existe o no corresponde a ese algoritmo y tarea.")
     if model_type not in CLASSIFYING_TYPES:
         raise ValueError("El SVM clásico (control) no clasifica: no tiene modelo activo.")
+    if not new.artifact_verified:
+        raise ModelUnavailableError(RESULTS_ONLY)
     loaded = load_verified(db, new, actor=actor, request=request)  # (1) may raise; nothing changed
     old = db.execute(
         select(Model).where(Model.model_type == model_type, Model.task == task, Model.active)

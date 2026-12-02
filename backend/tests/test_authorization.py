@@ -47,10 +47,9 @@ def test_every_route_declares_a_guard_unless_public():
 def test_permission_routes_map_to_the_approved_codes():
     panel, classify, hist = {"ver_panel"}, {"clasificar_flujos"}, {"ver_historial"}
     configure = {"modificar_configuracion"}
-    alerts_view, alerts_manage = {"ver_alertas"}, {"gestionar_alertas"}
-    simulate = {"ejecutar_simulacion"}
     datasets, train = {"gestionar_conjuntos_datos"}, {"entrenar_modelos"}
     lab_view = {"ver_laboratorio", "gestionar_conjuntos_datos", "entrenar_modelos"}
+    results_view = lab_view | panel  # the dashboard's experiment selector (3.0.0)
     expected = {
         ("GET", "/api/users"): {"gestionar_usuarios"},
         ("POST", "/api/users"): {"gestionar_usuarios"},
@@ -91,20 +90,6 @@ def test_permission_routes_map_to_the_approved_codes():
         ("GET", "/api/history/summary"): hist,
         ("GET", "/api/history/export.csv"): hist,
         ("GET", "/api/history/export.pdf"): hist,
-        ("PUT", "/api/history/{request_id}/verdict"): {"registrar_retroalimentacion"},
-        ("GET", "/api/feedback/export.csv"): {"registrar_retroalimentacion"},
-        ("GET", "/api/feedback/export.pdf"): {"registrar_retroalimentacion"},
-        ("GET", "/api/alerts"): alerts_view,
-        ("GET", "/api/alerts/export.csv"): alerts_view,
-        ("GET", "/api/alerts/export.pdf"): alerts_view,
-        ("GET", "/api/alerts/{alert_id}"): alerts_view,
-        ("GET", "/api/alerts/assignees"): alerts_manage,
-        ("PATCH", "/api/alerts/{alert_id}"): alerts_manage,
-        ("POST", "/api/alerts/{alert_id}/comments"): alerts_manage,
-        ("GET", "/api/simulation"): simulate,
-        ("POST", "/api/simulation/start"): simulate,
-        ("POST", "/api/simulation/stop"): simulate,
-        ("GET", "/api/simulation/feed"): simulate,
         ("GET", "/api/system/status"): {"ver_estado_sistema"},
         ("GET", "/api/datasets/limits"): lab_view,
         ("POST", "/api/datasets/analyze"): datasets,
@@ -113,16 +98,17 @@ def test_permission_routes_map_to_the_approved_codes():
         ("GET", "/api/datasets/{dataset_id}"): lab_view,
         ("DELETE", "/api/datasets/{dataset_id}"): datasets,
         ("POST", "/api/trainings"): train,
-        ("GET", "/api/trainings"): lab_view,
-        ("GET", "/api/trainings/{training_id}"): lab_view,
+        ("GET", "/api/trainings"): results_view,
+        ("GET", "/api/trainings/{training_id}"): results_view,
+        ("GET", "/api/trainings/{training_id}/results"): results_view,
         ("GET", "/api/trainings/{training_id}/export.csv"): lab_view,
         ("GET", "/api/trainings/{training_id}/export.pdf"): lab_view,
         ("POST", "/api/dataset-classifications"): train,
         ("GET", "/api/dataset-classifications"): lab_view,
-        ("GET", "/api/dataset-classifications/{job_id}"): lab_view,
+        ("GET", "/api/dataset-classifications/{job_id}"): results_view,
         ("GET", "/api/dataset-classifications/{job_id}/disagreements"): lab_view,
         ("GET", "/api/dataset-classifications/{job_id}/export.csv"): lab_view,
-        ("GET", "/api/dataset-classifications/{job_id}/export.pdf"): lab_view,
+        ("GET", "/api/dataset-classifications/{job_id}/export.pdf"): results_view,
     }
     found = {}
     for method, path, route in _api_routes():
@@ -153,13 +139,13 @@ def test_foreign_or_missing_origin_is_rejected_and_audited(client, db):
 
 
 def test_safe_methods_do_not_need_origin(db_url, db):
-    c = logged_in(db, "synthetic-reader", "Auditor")
+    c = logged_in(db, "synthetic-reader", "Lector")
     c.headers.pop("Origin")
     assert c.get("/api/auth/me").status_code == 200
 
 
 def test_missing_permission_is_403_and_audited(db_url, db):
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    analyst = logged_in(db, "synthetic-analyst", "Investigador")
     for method, path in (
         ("GET", "/api/users"),
         ("GET", "/api/audit"),
@@ -178,9 +164,20 @@ def test_missing_permission_is_403_and_audited(db_url, db):
     assert {e.detail["ruta"] for e in denied} == {"/api/users", "/api/audit", "/api/profiles"}
 
 
-def test_auditor_is_read_only(db_url, db):
-    auditor = logged_in(db, "synthetic-auditor", "Auditor")
-    assert auditor.get("/api/audit").status_code == 200
+def test_reader_is_read_only(db_url, db):
+    """Lector (replanteo 01/12): panel and every user's experiment results, nothing else."""
+    auditor = logged_in(db, "synthetic-auditor", "Lector")
+    assert auditor.get("/api/trainings").status_code == 200
+    assert auditor.get("/api/metrics/conditions").status_code == 200
+    for method, path in (
+        ("GET", "/api/audit"),
+        ("GET", "/api/history"),
+        ("POST", "/api/classify/manual"),
+        ("POST", "/api/trainings"),
+        ("POST", "/api/datasets/analyze?purpose=entrenamiento"),
+        ("GET", "/api/system/status"),
+    ):
+        assert auditor.request(method, path, json={}).status_code == 403, path
     assert (
         auditor.post(
             "/api/users",
@@ -198,13 +195,13 @@ def test_auditor_is_read_only(db_url, db):
 
 def test_deactivated_profile_grants_nothing_but_session_works(db_url, db):
     make_user(db, "synthetic-root")  # keeps a profile manager around
-    auditor = logged_in(db, "synthetic-aud2", "Auditor")
-    db.execute(update(Profile).where(Profile.name == "Auditor").values(active=False))
+    auditor = logged_in(db, "synthetic-aud2", "Lector")
+    db.execute(update(Profile).where(Profile.name == "Lector").values(active=False))
     db.commit()
     me = auditor.get("/api/auth/me")
     assert me.status_code == 200 and me.json()["permissions"] == []
     assert me.json()["profile"]["active"] is False
-    assert auditor.get("/api/audit").status_code == 403
+    assert auditor.get("/api/trainings").status_code == 403
 
 
 def test_unauthenticated_requests_get_401_not_403(client):
@@ -243,6 +240,6 @@ def test_pending_password_change_blocks_every_route_but_three(db_url, db):
         assert r.status_code == 403, (method, path, r.status_code)
         assert r.json()["code"] == PASSWORD_CHANGE_REQUIRED, (method, path)
         checked += 1
-    assert checked > 60
+    assert checked > 50  # 66 operations in contract 3.0.0
     assert c.get("/api/auth/me").status_code == 200
     assert c.post("/api/auth/logout").status_code == 204

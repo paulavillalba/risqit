@@ -5,7 +5,7 @@ COMPOSE := docker compose
 
 .DEFAULT_GOAL := help
 .PHONY: help up check down logs certs testset test test-exp test-backend test-frontend e2e preview prepare splits clipping pilot grid-smoke \
-        create-admin openapi smoke-real grid grid-detached grid-status grid-summary archive-original-kernel kernel-stages kernel-step \
+        create-admin reference-snapshot openapi smoke-real grid grid-detached grid-status grid-summary archive-original-kernel kernel-stages kernel-step \
         kernel-check imbalance-status reference stats report fmt lint lock env-check
 
 help: ## Muestra esta ayuda
@@ -47,6 +47,10 @@ logs: ## Sigue los logs de todos los servicios
 
 create-admin: ## Crea el primer usuario con el perfil Administrador (pide la contraseña)
 	$(COMPOSE) exec api python -m app.cli create-admin
+
+reference-snapshot: ## Regenera results/referencia/manifiestos.json.gz desde ./artifacts (resultados del experimento de referencia)
+	cd backend && uv run python -m app.registry.reference build ../artifacts ../results
+	sha256sum results/referencia/manifiestos.json.gz
 
 openapi: ## Exporta el contrato congelado a docs/openapi.json (solo con un cambio aprobado)
 	cd backend && uv run python scripts/export_openapi.py

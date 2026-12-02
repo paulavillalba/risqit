@@ -34,6 +34,8 @@ class FlowOrigin(StrEnum):
     TEST = "prueba"
     MANUAL = "manual"
     BATCH = "lote"
+    # Legacy (live simulation removed by migration 0008, 01/12): kept so the requests it created
+    # stay readable in the history; the application never creates new ones.
     SIMULATION = "simulacion"
 
 
@@ -96,6 +98,8 @@ class EventType(StrEnum):
     TRAINING_CREATED = "alta_entrenamiento"
     TRAINING_FINISHED = "fin_entrenamiento"
     DATASET_CLASSIFICATION_CREATED = "alta_clasificacion_conjunto"
+    # Legacy (alerts, verdicts and live simulation removed by migration 0008, 01/12): the audit
+    # log is append-only, so these values stay readable; the application never writes them.
     ALERT_STATE_CHANGED = "cambio_estado_alerta"
     ALERT_ASSIGNED = "asignacion_alerta"
     ALERT_COMMENTED = "comentario_alerta"
@@ -112,6 +116,8 @@ class EventType(StrEnum):
     FORCED_PASSWORD_CHANGE = "cambio_contrasena_obligatorio"
     # Contract 2.6.0 (migration 0007): an administrator unlocks a locked account.
     USER_UNLOCKED = "desbloqueo_usuario"
+    # Contract 3.0.0 (migration 0008): a training rejected by the per-user quota.
+    TRAINING_REJECTED = "rechazo_entrenamiento"
 
 
 class SettingKey(StrEnum):
@@ -125,11 +131,13 @@ class SettingKey(StrEnum):
     DATASET_MAX_CLASSIFY_ROWS = "conjunto_filas_maximas_clasificacion"
     DATASET_RETENTION_DAYS = "conjunto_retencion_dias"
     TRAINING_MAX_MINUTES = "entrenamiento_tiempo_maximo_min"
-    SIMULATION_MAX_RATE = "simulacion_tasa_maxima"
+    # Contract 3.0.0 (migration 0008): queued + running trainings allowed per user.
+    TRAINING_MAX_PER_USER = "entrenamientos_maximos_usuario"
 
 
 class Permission(StrEnum):
-    """Stable permission codes (table `permiso`, seeded by migrations 0001, 0002 and 0003)."""
+    """Stable permission codes (table `permiso`, seeded by migrations 0001, 0002, 0003 and 0008;
+    0008 removed the alert, verdict and simulation permissions)."""
 
     VIEW_DASHBOARD = "ver_panel"
     CLASSIFY = "clasificar_flujos"
@@ -138,15 +146,12 @@ class Permission(StrEnum):
     MANAGE_PROFILES = "gestionar_perfiles"
     VIEW_AUDIT = "ver_auditoria"
     EDIT_SETTINGS = "modificar_configuracion"
-    VIEW_ALERTS = "ver_alertas"
-    MANAGE_ALERTS = "gestionar_alertas"
-    RECORD_FEEDBACK = "registrar_retroalimentacion"
-    RUN_SIMULATION = "ejecutar_simulacion"
     VIEW_LAB = "ver_laboratorio"
     MANAGE_DATASETS = "gestionar_conjuntos_datos"
     TRAIN_MODELS = "entrenar_modelos"
     VIEW_SYSTEM_STATUS = "ver_estado_sistema"
     VIEW_ALL_DATASETS = "ver_todos_los_conjuntos"
+    VIEW_ALL_EXPERIMENTS = "ver_todos_los_experimentos"
 
 
 class DatasetPurpose(StrEnum):
@@ -159,32 +164,9 @@ class DeletionReason(StrEnum):
     REQUEST = "pedido"
 
 
-class AlertState(StrEnum):
-    NEW = "nueva"
-    IN_REVIEW = "en_revision"
-    CONFIRMED = "confirmada"
-    FALSE_POSITIVE = "falso_positivo"
-
-
-CLOSED_ALERT_STATES = (AlertState.CONFIRMED, AlertState.FALSE_POSITIVE)
-
-
-class FeedbackOrigin(StrEnum):
-    ALERT = "alerta"
-    HISTORY = "historial"
-
-
 class WorkerType(StrEnum):
     QUANTUM = "cuantico"
     TRAINING = "entrenamiento"
-
-
-class Severity(StrEnum):
-    """API only: computed from the completed classifications, never stored."""
-
-    HIGH = "alta"
-    MEDIUM = "media"
-    LOW = "baja"
 
 
 # PostgreSQL ENUM type name for each Python enum.
@@ -200,7 +182,5 @@ PG_ENUM_NAMES: dict[type[StrEnum], str] = {
     SettingKey: "enumClaveConfiguracion",
     DatasetPurpose: "enumPropositoConjunto",
     DeletionReason: "enumMotivoEliminacion",
-    AlertState: "enumEstadoAlerta",
-    FeedbackOrigin: "enumOrigenRetroalimentacion",
     WorkerType: "enumTipoTrabajador",
 }

@@ -35,7 +35,7 @@ def test_create_admin_rejects_weak_password_and_duplicates(db_url, db, monkeypat
 
 
 def test_audit_listing_filters_and_paginates(db_url, db):
-    auditor = logged_in(db, "synthetic-auditor", "Auditor")
+    auditor = logged_in(db, "synthetic-auditor")  # Administrador: the only seeded audit reader
     for _ in range(3):
         login(new_client(), "synthetic-nobody", "wrong-password-123")
     page = auditor.get("/api/audit", params={"type": "inicio_sesion_fallido", "page_size": 2})

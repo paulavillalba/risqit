@@ -5,6 +5,12 @@ insert the `modelo` row plus its `metricaModelo` rows (CV and test of r = 0 from
 mean ± SD over the 5 repetitions from results/). A folder that fails any check is not
 registered and the rejection is audited. Afterwards, the initial active models recorded in
 docs/db-schema.md (section 7, decision 5) are activated where a (type, task) has none.
+
+Reference results (replanteo 01/12): the manifests committed in results/referencia/ register the
+reference experiment's models that have no artifact folder, with `artifact_verified = false`
+(results only: the dashboard shows them, classification needs the artifact). When the artifact
+appears later, its SHA-256 are verified against the registered manifest and the row is marked
+verified.
 """
 
 import csv
@@ -25,6 +31,7 @@ from app.db.enums import (
     TrafficClass,
 )
 from app.db.models import Model, ModelMetric
+from app.registry import reference
 from app.registry.manifest import (
     MODEL,
     PREDICTIONS,
@@ -32,6 +39,7 @@ from app.registry.manifest import (
     ManifestInfo,
     condition_id,
     file_sha256,
+    parse_manifest,
     read_manifest,
 )
 from app.registry.store import CLASSIFYING_TYPES
@@ -83,6 +91,8 @@ class ScanReport:
     rejected: list[dict[str, str]] = field(default_factory=list)
     already_registered: int = 0
     activated: list[str] = field(default_factory=list)
+    results_only: list[str] = field(default_factory=list)  # registered from results/referencia
+    verified: list[str] = field(default_factory=list)  # results-only rows whose artifact arrived
 
 
 def _metric(scope, name, value, std=None, count=None, cls=None) -> ModelMetric | None:
@@ -166,6 +176,14 @@ def _reject(db: Session, report: ScanReport, folder: str, reason: str, request, 
     )
 
 
+def _artifact_mismatch(folder: Path, info: ManifestInfo) -> str | None:
+    for file, expected in ((MODEL, info.model_sha256), (PREDICTIONS, info.predictions_sha256)):
+        path = folder / file
+        if not path.is_file() or file_sha256(path) != expected:
+            return f"SHA-256 de {file} no coincide con el manifiesto"
+    return None
+
+
 def _register(
     db: Session, folder: Path, results_dir: Path, report: ScanReport, request, actor
 ) -> None:
@@ -174,28 +192,33 @@ def _register(
     except ManifestError as exc:
         _reject(db, report, folder.name, str(exc), request, actor)
         return
-    for file, expected in ((MODEL, info.model_sha256), (PREDICTIONS, info.predictions_sha256)):
-        path = folder / file
-        if not path.is_file() or file_sha256(path) != expected:
-            _reject(
-                db,
-                report,
-                folder.name,
-                f"SHA-256 de {file} no coincide con el manifiesto",
-                request,
-                actor,
-            )
-            return
+    if reason := _artifact_mismatch(folder, info):
+        _reject(db, report, folder.name, reason, request, actor)
+        return
+    _insert(db, info, results_dir, report, request, actor, verified=True)
+
+
+def _insert(
+    db: Session,
+    info: ManifestInfo,
+    results_dir: Path,
+    report: ScanReport,
+    request,
+    actor,
+    *,
+    verified: bool,
+) -> None:
     model = Model(
         version=info.version,
         model_type=info.model_type,
         task=info.task,
         size=info.size,
         attack_proportion=info.attack_proportion,
-        path=folder.name,
+        path=info.version,
         sha256=info.model_sha256,
         predictions_sha256=info.predictions_sha256,
         manifest=info.raw,
+        artifact_verified=verified,
     )
     try:
         with db.begin_nested():
@@ -209,20 +232,63 @@ def _register(
         _reject(
             db,
             report,
-            folder.name,
+            info.version,
             f"no se pudo registrar: {exc.__class__.__name__}",
             request,
             actor,
         )
         return
-    report.registered.append(info.version)
+    (report.registered if verified else report.results_only).append(info.version)
+    detail = {"version": info.version, "hashModelo": info.model_sha256}
+    if not verified:
+        detail["origen"] = "resultados_referencia"  # without the artifact
+    audit.record(db, EventType.MODEL_REGISTERED, user_id=actor, request=request, detail=detail)
+
+
+def _verify_results_only(db: Session, row: Model, folder: Path, report, request, actor) -> None:
+    """A model registered from the reference results whose artifact is now on disk: verify it
+    against the registered manifest (never the folder's own manifest, which could differ)."""
+    try:
+        info = parse_manifest(row.manifest, row.version)
+    except ManifestError as exc:  # pragma: no cover - the row was validated on registration
+        _reject(db, report, folder.name, str(exc), request, actor)
+        return
+    if reason := _artifact_mismatch(folder, info):
+        _reject(db, report, folder.name, reason, request, actor)
+        return
+    row.artifact_verified = True
+    report.verified.append(row.version)
     audit.record(
         db,
         EventType.MODEL_REGISTERED,
         user_id=actor,
         request=request,
-        detail={"version": info.version, "hashModelo": info.model_sha256},
+        detail={
+            "version": row.version,
+            "hashModelo": row.sha256,
+            "origen": "artefacto_verificado",
+        },
     )
+
+
+def _register_reference(
+    db: Session, results_dir: Path, known: set[str], report: ScanReport, request, actor
+) -> None:
+    try:
+        manifests = reference.load(results_dir)
+    except reference.SnapshotError as exc:
+        _reject(db, report, reference.SNAPSHOT, str(exc), request, actor)
+        return
+    for version, raw in sorted(manifests.items()):
+        if version in known:
+            continue
+        try:
+            info = parse_manifest(raw, version)
+        except ManifestError as exc:
+            _reject(db, report, version, str(exc), request, actor)
+            continue
+        _insert(db, info, results_dir, report, request, actor, verified=False)
+        known.add(version)
 
 
 def activate_initial(db: Session, report: ScanReport, request, actor) -> None:
@@ -279,15 +345,22 @@ def scan(
     """Register new artifacts and commit. Serialized across processes by an advisory lock."""
     db.execute(select(func.pg_advisory_xact_lock(SCAN_LOCK_KEY)))
     report = ScanReport()
-    known = set(db.execute(select(Model.version)).scalars())
+    rows = {m.version: m for m in db.execute(select(Model)).scalars()}
+    known = set(rows)
     folders = (
         sorted(p for p in artifacts_dir.iterdir() if p.is_dir()) if artifacts_dir.is_dir() else []
     )
     for folder in folders:
         if folder.name in known:
-            report.already_registered += 1
+            row = rows[folder.name]
+            if not row.artifact_verified and (folder / MODEL).is_file():
+                _verify_results_only(db, row, folder, report, request, actor)
+            else:
+                report.already_registered += 1
         elif (folder / "manifest.json").is_file():
             _register(db, folder, results_dir, report, request, actor)
+            known.add(folder.name)
+    _register_reference(db, results_dir, known, report, request, actor)
     activate_initial(db, report, request, actor)
     db.commit()
     return report

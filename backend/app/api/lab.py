@@ -1,8 +1,15 @@
-"""Laboratorio: conjuntos de datos, entrenamientos, clasificación de conjuntos y comparación.
+"""Experimentos (laboratorio): conjuntos de datos, entrenamientos, clasificación de conjuntos y
+comparación.
 
-Visibility (least privilege, Ley 25.326; approved with contract 2.1.0): a user sees only the
+Visibility (least privilege, Ley 25.326; contract 2.1.0, extended by 3.0.0): a user sees only the
 datasets they uploaded, with their trainings and classifications, unless their profile grants
-`ver_todos_los_conjuntos`. Anything outside that answers 404, as if it did not exist.
+`ver_todos_los_conjuntos`. `ver_todos_los_experimentos` (Lector) adds the *results* of every
+user's trainings and dataset classifications (metrics, times, hyperparameters, owner), never the
+datasets themselves nor row-level results. Anything outside that answers 404, as if it did not
+exist.
+
+Per-user quota (3.0.0): at most `entrenamientos_maximos_usuario` trainings queued or running per
+user; a new one beyond it answers 409 and is audited (`rechazo_entrenamiento`).
 
 Uploads are the raw request body (Content-Type text/csv), read in memory with a hard size limit:
 multipart would spool large files to a temporary file on disk, and the raw upload must never be
@@ -17,12 +24,19 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import Response
 from pydantic import BaseModel
 from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.api.deps import DB, require_permission
 from app.api.errors import errors
-from app.db.enums import DatasetPurpose, DeletionReason, EventType, JobState, Permission
-from app.db.models import Dataset, DatasetClassification, TrainedModel, Training
+from app.db.enums import (
+    DatasetPurpose,
+    DeletionReason,
+    EventType,
+    JobState,
+    Permission,
+    SettingKey,
+)
+from app.db.models import Dataset, DatasetClassification, Setting, TrainedModel, Training
 from app.lab import storage
 from app.lab.analysis import LABEL, PSEUDO, ROW
 from app.lab.report import DatasetReport
@@ -50,6 +64,19 @@ CanView = Annotated[
     ),
 ]
 CanTrain = Annotated[AuthContext, Depends(require_permission(Permission.TRAIN_MODELS))]
+# The dashboard's experiment selector (ver_panel) also lists the visible trainings.
+CanViewResults = Annotated[
+    AuthContext,
+    Depends(
+        require_permission(
+            Permission.VIEW_LAB,
+            Permission.MANAGE_DATASETS,
+            Permission.TRAIN_MODELS,
+            Permission.VIEW_DASHBOARD,
+        )
+    ),
+]
+QUOTA_LOCK_KEY = 7_420_290_008_000_000  # + user id: one lock per user
 CHUNK = 64 * 1024
 CSV_BODY = {
     "requestBody": {
@@ -192,6 +219,30 @@ class TrainingDetail(TrainingOut):
     quantum: list[ModelSummary]  # QSVC (simulado)
 
 
+class MeanStd(BaseModel):
+    mean: float
+    std: float
+
+
+class ModelCvResult(BaseModel):
+    """One model of a lab training, read from its manifest (nothing is recomputed)."""
+
+    model_type: str
+    display_name: str
+    role: str
+    hyperparameters: dict[str, Any]
+    cv_folds: int | None
+    cv: dict[str, MeanStd]  # accuracy, precision/recall/F1 macro and micro: mean ± SD of folds
+    cv_per_class: dict[str, dict[str, MeanStd]]
+    cv_search_s: float | None
+    cv_kernel_s: float | None
+    train_s: float | None  # final fit, including the QSVC's final kernel matrix
+    total_train_s: float | None  # CV search + final fit
+    qubits: int | None
+    flags: dict[str, Any]
+    deleted: bool
+
+
 class DatasetClassificationCreate(BaseModel):
     training_id: int
     dataset_id: int
@@ -231,6 +282,14 @@ class DatasetClassificationDetail(DatasetClassificationOut):
     disagreements: int
     classical: list[ModelResultSummary]
     quantum: list[ModelResultSummary]
+
+
+class TrainingResults(TrainingOut):
+    """Dashboard view of a lab training (contract 3.0.0)."""
+
+    models: list[ModelCvResult]  # RF, XGBoost, QSVC, SVM clásico (control)
+    test: DatasetClassificationDetail | None  # latest labeled classification, if any
+    labeled_classifications: int
 
 
 class DisagreementRow(BaseModel):
@@ -287,7 +346,21 @@ def _can_see(ctx: AuthContext, d: Dataset) -> bool:
 
 
 def _can_see_job(ctx: AuthContext, j: DatasetClassification) -> bool:
+    """Row-level access (disagreements, per-row export): both datasets must be visible."""
     return _can_see(ctx, j.dataset) and _can_see(ctx, j.training.dataset)
+
+
+def _sees_all_experiments(ctx: AuthContext) -> bool:
+    return _sees_all(ctx) or Permission.VIEW_ALL_EXPERIMENTS.value in ctx.permissions
+
+
+def _can_see_training(ctx: AuthContext, t: Training) -> bool:
+    return _sees_all_experiments(ctx) or _can_see(ctx, t.dataset) or t.user_id == ctx.user.id
+
+
+def _can_see_job_results(ctx: AuthContext, j: DatasetClassification) -> bool:
+    """Aggregate results (metrics, counts): row-level access, or every user's experiments."""
+    return _sees_all_experiments(ctx) or _can_see_job(ctx, j)
 
 
 def _get_dataset(db, ctx: AuthContext, dataset_id: int) -> Dataset:
@@ -546,9 +619,49 @@ def _model_summary(m: TrainedModel) -> ModelSummary:
 
 def _get_training(db, ctx: AuthContext, training_id: int) -> Training:
     t = db.get(Training, training_id)
-    if t is None or not _can_see(ctx, t.dataset):
+    if t is None or not _can_see_training(ctx, t):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "El entrenamiento no existe.")
     return t
+
+
+def _check_quota(db, ctx: AuthContext, d: Dataset, request: Request) -> None:
+    """Per-user quota of queued + running trainings. Serialized per user (advisory lock held
+    until the commit), so two simultaneous requests cannot both take the last slot."""
+    db.execute(select(func.pg_advisory_xact_lock(QUOTA_LOCK_KEY + ctx.user.id)))
+    limit = int(
+        db.execute(
+            select(Setting.value).where(Setting.key == SettingKey.TRAINING_MAX_PER_USER)
+        ).scalar_one()
+    )
+    running = db.execute(
+        select(func.count())
+        .select_from(Training)
+        .where(
+            Training.user_id == ctx.user.id,
+            Training.state.in_([JobState.PENDING, JobState.RUNNING]),
+        )
+    ).scalar_one()
+    if running < limit:
+        return
+    audit.record(
+        db,
+        EventType.TRAINING_REJECTED,
+        user_id=ctx.user.id,
+        request=request,
+        detail={
+            "idConjuntoDatos": d.id,
+            "motivo": "cupo_por_usuario",
+            "limite": limit,
+            "enCurso": running,
+        },
+    )
+    db.commit()
+    plural = "entrenamiento" if limit == 1 else "entrenamientos"
+    raise HTTPException(
+        status.HTTP_409_CONFLICT,
+        f"Ya tenés {running} en cola o en curso y el máximo por usuario es {limit} {plural}. "
+        "Esperá a que termine alguno para lanzar otro.",
+    )
 
 
 @router.post(
@@ -558,7 +671,9 @@ def _get_training(db, ctx: AuthContext, training_id: int) -> Training:
     responses=errors(404, 409),
 )
 def create_training(body: TrainingCreate, request: Request, ctx: CanTrain, db: DB) -> TrainingOut:
-    """Encola un entrenamiento de los 4 modelos con el pipeline y la búsqueda del experimento."""
+    """Encola un entrenamiento de los 4 modelos con el pipeline y la búsqueda del experimento.
+    Responde 409 si el usuario ya tiene el máximo de entrenamientos en cola o en curso
+    (`entrenamientos_maximos_usuario`); el rechazo queda en la auditoría."""
     d = _get_dataset(db, ctx, body.dataset_id)
     if d.purpose != DatasetPurpose.TRAINING:
         raise HTTPException(
@@ -566,6 +681,7 @@ def create_training(body: TrainingCreate, request: Request, ctx: CanTrain, db: D
         )
     if d.deleted_at is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "El conjunto fue eliminado.")
+    _check_quota(db, ctx, d, request)
     t = Training(dataset_id=d.id, user_id=ctx.user.id)
     db.add(t)
     db.flush()
@@ -582,14 +698,15 @@ def create_training(body: TrainingCreate, request: Request, ctx: CanTrain, db: D
 
 
 @router.get("/trainings", response_model=list[TrainingOut])
-def list_trainings(ctx: CanView, db: DB) -> list[TrainingOut]:
-    """Entrenamientos con su estado (de los conjuntos visibles)."""
+def list_trainings(ctx: CanViewResults, db: DB) -> list[TrainingOut]:
+    """Entrenamientos visibles con su estado y su dueño: los propios (o de los conjuntos
+    visibles), o los de todos los usuarios con "ver todos los experimentos"."""
     rows = db.execute(select(Training).order_by(Training.id.desc())).scalars().all()
-    return [TrainingOut(**_training_out(t)) for t in rows if _can_see(ctx, t.dataset)]
+    return [TrainingOut(**_training_out(t)) for t in rows if _can_see_training(ctx, t)]
 
 
 @router.get("/trainings/{training_id}", response_model=TrainingDetail, responses=errors(404))
-def training_detail(training_id: int, ctx: CanView, db: DB) -> TrainingDetail:
+def training_detail(training_id: int, ctx: CanViewResults, db: DB) -> TrainingDetail:
     """Comparación del entrenamiento en pantalla partida: clásicos (RF, XGBoost y el SVM de
     control) frente al cuántico (QSVC): F1 de CV, tiempos e hiperparámetros elegidos."""
     t = _get_training(db, ctx, training_id)
@@ -598,6 +715,82 @@ def training_detail(training_id: int, ctx: CanView, db: DB) -> TrainingDetail:
         **_training_out(t),
         classical=[models[k] for k in CLASSICAL if k in models],
         quantum=[models[k] for k in ("qsvc",) if k in models],
+    )
+
+
+@router.get(
+    "/trainings/{training_id}/results",
+    response_model=TrainingResults,
+    responses=errors(404),
+)
+def training_results(training_id: int, ctx: CanViewResults, db: DB) -> TrainingResults:
+    """Resultados de un entrenamiento para el Panel: métricas de la validación cruzada (media y
+    desvío entre pliegues), tiempos e hiperparámetros elegidos de cada modelo y, si se clasificó
+    un conjunto etiquetado con él, las métricas sobre ese conjunto (la clasificación terminada
+    más reciente) con su matriz de confusión. Nunca incluye datos de los conjuntos."""
+    t = _get_training(db, ctx, training_id)
+    by_type = {m.model_type.value: m for m in t.models}
+    models = [_model_cv_result(by_type[k]) for k in MODEL_ORDER if k in by_type]
+    jobs = (
+        db.execute(
+            select(DatasetClassification)
+            .where(
+                DatasetClassification.training_id == t.id,
+                DatasetClassification.state == JobState.DONE,
+                DatasetClassification.deleted_at.is_(None),
+            )
+            .order_by(DatasetClassification.id.desc())
+        )
+        .scalars()
+        .all()
+    )
+    test = None
+    labeled_count = 0
+    for j in jobs:
+        if not _can_see_job_results(ctx, j):
+            continue
+        try:
+            detail = _classification_detail(db, j)
+        except HTTPException:
+            continue  # result file missing or altered: shown in its own screen
+        if detail.labeled:
+            labeled_count += 1
+            test = test or detail
+    return TrainingResults(
+        **_training_out(t),
+        models=models,
+        test=test,
+        labeled_classifications=labeled_count,
+    )
+
+
+def _mean_std(values: dict) -> dict[str, MeanStd]:
+    return {
+        k: MeanStd(mean=v["mean"], std=v["std"])
+        for k, v in values.items()
+        if isinstance(v, dict) and "mean" in v and "std" in v
+    }
+
+
+def _model_cv_result(m: TrainedModel) -> ModelCvResult:
+    man = m.manifest
+    summary = man["cv"].get("summary", {})
+    s = _model_summary(m)
+    return ModelCvResult(
+        model_type=s.model_type,
+        display_name=s.display_name,
+        role=s.role,
+        hyperparameters=s.hyperparameters,
+        cv_folds=s.cv_folds,
+        cv=_mean_std({k: v for k, v in summary.items() if k != "per_class"}),
+        cv_per_class={c: _mean_std(v) for c, v in summary.get("per_class", {}).items()},
+        cv_search_s=s.cv_search_s,
+        cv_kernel_s=man["timing"].get("cv_kernel_s"),
+        train_s=s.train_s,
+        total_train_s=_total_train_s(s),
+        qubits=s.qubits,
+        flags=s.flags,
+        deleted=s.deleted,
     )
 
 
@@ -619,7 +812,7 @@ def _training_report(t: Training) -> Report:
     ]
     return Report(
         name=f"entrenamiento-{t.id}",
-        title=f"Laboratorio: entrenamiento #{t.id} ({t.dataset.name})",
+        title=f"Experimentos: entrenamiento #{t.id} ({t.dataset.name})",
         columns=[
             "Modelo",
             "Rol",
@@ -691,6 +884,13 @@ def _get_job(db, ctx: AuthContext, job_id: int) -> DatasetClassification:
     return j
 
 
+def _get_job_results(db, ctx: AuthContext, job_id: int) -> DatasetClassification:
+    j = db.get(DatasetClassification, job_id)
+    if j is None or not _can_see_job_results(ctx, j):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "La clasificación no existe.")
+    return j
+
+
 @router.post(
     "/dataset-classifications",
     response_model=DatasetClassificationOut,
@@ -738,13 +938,14 @@ def create_dataset_classification(
 
 @router.get("/dataset-classifications", response_model=list[DatasetClassificationOut])
 def list_dataset_classifications(ctx: CanView, db: DB) -> list[DatasetClassificationOut]:
-    """Clasificaciones de conjuntos con su estado (de los conjuntos visibles)."""
+    """Clasificaciones de conjuntos con su estado: las de los conjuntos visibles, o las de todos
+    los usuarios con "ver todos los experimentos" (solo resultados)."""
     rows = (
         db.execute(select(DatasetClassification).order_by(DatasetClassification.id.desc()))
         .scalars()
         .all()
     )
-    return [DatasetClassificationOut(**_job_out(j)) for j in rows if _can_see_job(ctx, j)]
+    return [DatasetClassificationOut(**_job_out(j)) for j in rows if _can_see_job_results(ctx, j)]
 
 
 def _result_frame(db, j: DatasetClassification):
@@ -770,11 +971,16 @@ def _disagree_mask(frame) -> np.ndarray:
     response_model=DatasetClassificationDetail,
     responses=errors(404, 409, 503),
 )
-def dataset_classification_detail(job_id: int, ctx: CanView, db: DB) -> DatasetClassificationDetail:
+def dataset_classification_detail(
+    job_id: int, ctx: CanViewResults, db: DB
+) -> DatasetClassificationDetail:
     """Comparación en pantalla partida: conteos por clase, tiempo por flujo y, si el conjunto
     tiene etiqueta, F1, precisión, recall y matriz de confusión por modelo (calculados al leer
-    el resultado)."""
-    j = _get_job(db, ctx, job_id)
+    el resultado). Con "ver todos los experimentos" se ven los de todos los usuarios."""
+    return _classification_detail(db, _get_job_results(db, ctx, job_id))
+
+
+def _classification_detail(db, j: DatasetClassification) -> DatasetClassificationDetail:
     frame = _result_frame(db, j)
     models = {m.model_type.value: m for m in j.training.models}
     classes = models["rf"].manifest["classes"]
@@ -878,7 +1084,7 @@ def export_dataset_classification(job_id: int, request: Request, ctx: CanView, d
         rows.append(row)
     report = Report(
         name=f"clasificacion-conjunto-{j.id}",
-        title=f"Laboratorio: clasificación #{j.id} ({j.dataset.name})",
+        title=f"Experimentos: clasificación #{j.id} ({j.dataset.name})",
         columns=header,
         rows=rows,
         audit_filters={"idClasificacionConjunto": j.id},
@@ -891,7 +1097,7 @@ def export_dataset_classification(job_id: int, request: Request, ctx: CanView, d
     response_class=Response,
     responses={**PDF_RESPONSE, **errors(404, 409, 503)},
 )
-def export_dataset_classification_pdf(job_id: int, request: Request, ctx: CanView, db: DB):
+def export_dataset_classification_pdf(job_id: int, request: Request, ctx: CanViewResults, db: DB):
     """Comparación clásicos vs. cuántico en PDF: por modelo, F1, precisión y recall (si el
     conjunto tiene etiqueta), tiempo por flujo y cantidad por clase predicha."""
     d = dataset_classification_detail(job_id, ctx, db)
@@ -916,7 +1122,7 @@ def export_dataset_classification_pdf(job_id: int, request: Request, ctx: CanVie
         notes.append("El conjunto no tiene etiqueta: no hay F1, precisión ni recall.")
     report = Report(
         name=f"comparacion-{d.id}",
-        title=f"Laboratorio: comparación clásicos vs. cuántico (#{d.id})",
+        title=f"Experimentos: comparación clásicos vs. cuántico (#{d.id})",
         columns=[
             "Modelo",
             "Tipo",

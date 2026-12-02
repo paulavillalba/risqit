@@ -1,11 +1,10 @@
-"""Testing round of 25/11 (contract 2.6.0): unlock from Usuarios, and the simulation rate limit
-(label, input and backend all use the configurable maximum, 20 by default). Synthetic users."""
+"""Testing round of 25/11 (contract 2.6.0): unlock from Usuarios (the simulation rate limit of
+that round went with the live simulation, 01/12). Synthetic users."""
 
 from sqlalchemy import select
 
 from app.db.enums import EventType
 from app.db.models import AuditEvent, User
-from app.services.simulation import SIMULATOR
 from tests.conftest import PASSWORD, logged_in, login, make_user, new_client
 
 
@@ -22,7 +21,7 @@ def lock(username: str) -> None:
 
 def test_administrator_unlocks_a_locked_account_and_it_is_audited(db):
     admin = logged_in(db, "synthetic-admin")
-    target = make_user(db, "synthetic-locked", "Analista")
+    target = make_user(db, "synthetic-locked", "Investigador")
     assert admin.post(f"/api/users/{target.id}/unlock").status_code == 409  # not locked
     lock("synthetic-locked")
     assert login(new_client(), "synthetic-locked").status_code == 401  # even with the password
@@ -47,7 +46,7 @@ def test_administrator_unlocks_a_locked_account_and_it_is_audited(db):
 
 def test_the_counter_restarts_after_an_unlock(db):
     admin = logged_in(db, "synthetic-admin")
-    target = make_user(db, "synthetic-again", "Analista")
+    target = make_user(db, "synthetic-again", "Investigador")
     lock("synthetic-again")
     admin.post(f"/api/users/{target.id}/unlock")
     c = new_client()
@@ -57,38 +56,9 @@ def test_the_counter_restarts_after_an_unlock(db):
 
 
 def test_only_user_managers_can_unlock(db):
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
-    target = make_user(db, "synthetic-other", "Analista")
+    analyst = logged_in(db, "synthetic-analyst", "Investigador")
+    target = make_user(db, "synthetic-other", "Investigador")
     lock("synthetic-other")
     assert analyst.post(f"/api/users/{target.id}/unlock").status_code == 403
     db.expire_all()
     assert db.get(User, target.id).locked_until is not None
-
-
-def test_simulation_rate_follows_the_configured_maximum(registry, db):
-    admin = logged_in(db, "synthetic-admin")
-    analyst = logged_in(db, "synthetic-analyst", "Analista")
-    status = analyst.get("/api/simulation").json()
-    assert status["max_rate"] == 20  # the default the label shows ("1 a 20")
-    assert (
-        analyst.post("/api/simulation/start", json={"task": "binaria", "rate": 21}).status_code
-        == 422
-    )
-    assert (
-        analyst.post("/api/simulation/start", json={"task": "binaria", "rate": 0}).status_code
-        == 422
-    )
-    # An administrator can raise it (1 to 50); the label and the backend follow.
-    bad = admin.put("/api/config/settings", json={"key": "simulacion_tasa_maxima", "value": 51})
-    assert bad.status_code == 422
-    ok = admin.put("/api/config/settings", json={"key": "simulacion_tasa_maxima", "value": 30})
-    assert ok.status_code == 200
-    assert analyst.get("/api/simulation").json()["max_rate"] == 30
-    r = analyst.post("/api/simulation/start", json={"task": "binaria", "rate": 30})
-    assert r.status_code == 200
-    analyst.post("/api/simulation/stop")
-    assert not SIMULATOR.state.running
-    assert (
-        analyst.post("/api/simulation/start", json={"task": "binaria", "rate": 31}).status_code
-        == 422
-    )

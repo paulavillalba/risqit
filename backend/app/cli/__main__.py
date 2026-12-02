@@ -84,7 +84,15 @@ def run_selfcheck(wait_s: float) -> int:
         for problem in found:
             print(f"  - {problem}", file=sys.stderr)
         return 1
-    print("Autocomprobación correcta: los 6 modelos activos están cargados.")
+    if (payload or {}).get("results_only"):
+        print(
+            "Autocomprobación correcta en modo solo resultados: no hay artefactos en ./artifacts, "
+            "así que el Panel muestra el experimento de referencia pero no se puede clasificar. "
+            "Para clasificar, obtené los modelos (README, «Obtener los modelos del experimento de "
+            "referencia») y reiniciá la API."
+        )
+    else:
+        print("Autocomprobación correcta: los 6 modelos activos están cargados.")
     print("Orígenes permitidos (PUBLIC_ORIGIN): " + ", ".join(get_settings().allowed_origins))
     return 0
 

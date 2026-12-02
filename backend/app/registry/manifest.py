@@ -66,12 +66,18 @@ def read_manifest(artifact_dir: Path) -> ManifestInfo:
         raw = json.loads((artifact_dir / MANIFEST).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ManifestError(f"manifiesto ilegible: {exc}") from exc
+    return parse_manifest(raw, artifact_dir.name)
+
+
+def parse_manifest(raw: Any, folder_name: str) -> ManifestInfo:
+    """Validate a manifest already read (from an artifact folder or from the reference results
+    snapshot, results/referencia/); `folder_name` must match its version_id."""
     if not isinstance(raw, dict):
         raise ManifestError("el manifiesto no es un objeto JSON")
     missing = [k for k in REQUIRED_KEYS if k not in raw]
     if missing:
         raise ManifestError(f"faltan claves en el manifiesto: {missing}")
-    if raw["version_id"] != artifact_dir.name:
+    if raw["version_id"] != folder_name:
         raise ManifestError("version_id no coincide con el nombre de la carpeta")
     try:
         cond = raw["condition"]
