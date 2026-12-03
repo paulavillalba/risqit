@@ -9,6 +9,7 @@ import { useAuth } from "../lib/auth";
 import { dateTime } from "../lib/format";
 import { formatInstant, parseUtc } from "../lib/dates";
 import { NewPasswordFields, useNewPassword } from "../components/password";
+import { UsernameField, useUsernameSuggestion } from "../components/UsernameField";
 
 type User = Schemas["UserOut"];
 type Action =
@@ -229,9 +230,9 @@ function RequestsTable({
             <table className="table">
               <thead>
                 <tr>
-                  <th>Usuario</th>
-                  <th>Correo</th>
                   <th>Nombre</th>
+                  <th>Correo</th>
+                  <th>Usuario propuesto</th>
                   <th>Para qué la va a usar</th>
                   <th>Fecha</th>
                   <th>
@@ -242,9 +243,9 @@ function RequestsTable({
               <tbody>
                 {rows.map((u) => (
                   <tr key={u.id}>
-                    <td className="mono">{u.username}</td>
-                    <td>{u.email}</td>
                     <td>{u.full_name ?? <span className="muted">—</span>}</td>
+                    <td>{u.email}</td>
+                    <td className="mono">{u.username}</td>
                     <td className="reason-cell">{u.registration_reason}</td>
                     <td className="nowrap">{dateTime(u.created_at)}</td>
                     <td className="row-actions nowrap">
@@ -281,31 +282,40 @@ function Approve({
   const active = profiles.filter((p) => p.active);
   const fallback = active.find((p) => p.name === DEFAULT_APPROVAL_PROFILE) ?? active[0];
   const [profileId, setProfileId] = useState(fallback ? String(fallback.id) : "");
+  // The rule's proposal for this person (its own reserved name does not count as taken);
+  // the administrator may edit it before approving (contract 4.0.0).
+  const suggestion = useUsernameSuggestion(user.given_names ?? "", user.surnames ?? "", user.id);
+  const [username, setUsername] = useState<string | null>(null);
+  const [usernameOk, setUsernameOk] = useState(false);
+  const proposed = suggestion.data?.username ?? (user.given_names && user.surnames ? null : user.username);
+  const value = username ?? proposed ?? "";
   const approve = useMutation({
     mutationFn: () =>
       call(
         api.POST("/api/users/{user_id}/approve", {
           params: { path: { user_id: user.id } },
-          body: { profile_id: profileId ? Number(profileId) : null },
+          body: { profile_id: profileId ? Number(profileId) : null, username: value.trim() },
         }),
       ),
     onSuccess: (u) => {
       qc.invalidateQueries({ queryKey: ["users"] });
-      onDone(`${u.username} quedó aprobado con el perfil ${u.profile.name}; le avisamos por correo.`);
+      onDone(
+        `${u.full_name ?? u.username} quedó aprobado con el usuario ${u.username} y el perfil ${u.profile.name}; le avisamos por correo.`,
+      );
     },
   });
   return (
     <SidePanel
       open
-      title={`Aprobar a ${user.username}`}
-      subtitle="La cuenta queda activa y se le avisa por correo. Queda en el registro de eventos."
+      title={`Aprobar a ${user.full_name ?? user.username}`}
+      subtitle="La cuenta queda activa y se le avisa por correo con su usuario. Queda en el registro de eventos."
       onClose={onClose}
       footer={
         <>
           <button type="button" className="secondary" onClick={onClose}>
             Cancelar
           </button>
-          <button type="submit" form="approve-form" disabled={approve.isPending}>
+          <button type="submit" form="approve-form" disabled={approve.isPending || !usernameOk}>
             {approve.isPending ? "Aprobando…" : "Aprobar"}
           </button>
         </>
@@ -315,17 +325,26 @@ function Approve({
         id="approve-form"
         onSubmit={(e) => {
           e.preventDefault();
-          approve.mutate();
+          if (usernameOk) approve.mutate();
         }}
       >
         <dl className="facts">
+          <dt>Nombre(s)</dt>
+          <dd>{user.given_names ?? "—"}</dd>
+          <dt>Apellido(s)</dt>
+          <dd>{user.surnames ?? "—"}</dd>
           <dt>Correo</dt>
           <dd>{user.email}</dd>
-          <dt>Nombre</dt>
-          <dd>{user.full_name ?? "—"}</dd>
           <dt>Para qué la va a usar</dt>
           <dd className="reason-cell">{user.registration_reason ?? "—"}</dd>
         </dl>
+        <UsernameField
+          value={value}
+          onChange={setUsername}
+          excludeId={user.id}
+          onValidity={setUsernameOk}
+          hint="Propuesto por la regla (apellido + inicial del nombre). Podés cambiarlo; se le envía por correo al aprobar."
+        />
         <Field label="Perfil" hint="Investigador por defecto. Solo podés asignar perfiles con permisos que tenés.">
           <select value={profileId} onChange={(e) => setProfileId(e.target.value)} required>
             {active.map((p) => (
@@ -391,24 +410,40 @@ function UserForm({
   onDone: (message: string) => void;
 }) {
   const qc = useQueryClient();
-  const [username, setUsername] = useState(user?.username ?? "");
-  const [fullName, setFullName] = useState(user?.full_name ?? "");
+  const [given, setGiven] = useState(user?.given_names ?? "");
+  const [surnames, setSurnames] = useState(user?.surnames ?? "");
+  // New users: the rule proposes the username from the names until the administrator edits it.
+  const [typedUsername, setTypedUsername] = useState<string | null>(null);
+  const [usernameOk, setUsernameOk] = useState(false);
+  const suggestion = useUsernameSuggestion(user ? "" : given, user ? "" : surnames);
+  const username = user ? user.username : (typedUsername ?? suggestion.data?.username ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
   const [profileId, setProfileId] = useState(user ? String(user.profile.id) : "");
-  const pw = useNewPassword(username);
+  const pw = useNewPassword(username || null);
   const password = pw.password;
+  const namesReady = !!given.trim() && !!surnames.trim();
   const save = useMutation({
     mutationFn: () => {
-      const common = { full_name: fullName.trim() || null };
       if (user) {
-        const body: Schemas["UserUpdate"] = { ...common };
+        const body: Schemas["UserUpdate"] = {};
+        if (given.trim() !== (user.given_names ?? "")) body.given_names = given.trim();
+        if (surnames.trim() !== (user.surnames ?? "")) body.surnames = surnames.trim();
         // The email can be changed but not cleared (decided 25/11); sent only when it changed.
         if (email.trim().toLowerCase() !== (user.email ?? "")) body.email = email.trim() || null;
         if (Number(profileId) !== user.profile.id) body.profile_id = Number(profileId);
         return call(api.PATCH("/api/users/{user_id}", { params: { path: { user_id: user.id } }, body }));
       }
       return call(
-        api.POST("/api/users", { body: { ...common, email: email.trim(), username, password, profile_id: Number(profileId) } }),
+        api.POST("/api/users", {
+          body: {
+            given_names: given.trim(),
+            surnames: surnames.trim(),
+            email: email.trim(),
+            username,
+            password,
+            profile_id: Number(profileId),
+          },
+        }),
       );
     },
     onSuccess: (u) => {
@@ -422,7 +457,7 @@ function UserForm({
   const emailRequired = !user || user.email != null;
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (user || pw.ready) save.mutate();
+    if (user ? namesReady || !user.given_names : pw.ready && usernameOk && namesReady) save.mutate();
   }
   return (
     <SidePanel
@@ -435,27 +470,47 @@ function UserForm({
           <button type="button" className="secondary" onClick={onClose}>
             Cancelar
           </button>
-          <button type="submit" form={id} disabled={save.isPending || (emailRequired && !email.trim()) || (!user && !pw.ready)}>
+          <button
+            type="submit"
+            form={id}
+            disabled={
+              save.isPending ||
+              (emailRequired && !email.trim()) ||
+              (!user && (!pw.ready || !usernameOk || !namesReady)) ||
+              (!!user && !!user.given_names && !namesReady)
+            }
+          >
             {save.isPending ? "Guardando…" : user ? "Guardar cambios" : "Crear usuario"}
           </button>
         </>
       }
     >
       <form id={id} onSubmit={submit}>
-        {!user && (
-          <Field label="Usuario" hint="3 a 50 caracteres: minúsculas, números, punto, guion y guion bajo.">
+        <div className="name-fields">
+          <Field label="Nombre(s)">
+            <input maxLength={100} value={given} onChange={(e) => setGiven(e.target.value)} required={!user || !!user.given_names} />
+          </Field>
+          <Field label="Apellido(s)">
             <input
-              value={username}
-              pattern="[a-z0-9._\-]{3,50}"
-              autoComplete="off"
-              onChange={(e) => setUsername(e.target.value.toLowerCase())}
-              required
+              maxLength={100}
+              value={surnames}
+              onChange={(e) => setSurnames(e.target.value)}
+              required={!user || !!user.surnames}
             />
           </Field>
+        </div>
+        {!user && (
+          <UsernameField
+            value={username}
+            onChange={setTypedUsername}
+            onValidity={setUsernameOk}
+            hint={
+              typedUsername === null
+                ? "Se arma con el apellido y la inicial del nombre. Podés cambiarlo."
+                : "3 a 50 caracteres: minúsculas, números, punto, guion y guion bajo."
+            }
+          />
         )}
-        <Field label="Nombre completo (opcional)">
-          <input maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} />
-        </Field>
         <Field
           label={emailRequired ? "Correo (obligatorio)" : "Correo"}
           hint={

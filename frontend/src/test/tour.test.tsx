@@ -216,11 +216,17 @@ describe("Continuar con Google", () => {
     expect(await screen.findByText(/Tu cuenta está pendiente de aprobación/)).toBeTruthy();
   });
 
-  test("cuenta nueva con Google: solo pide para qué va a usar la plataforma", async () => {
+  test("cuenta nueva con Google: el nombre viene de Google (editable) y pide para qué la va a usar", async () => {
     const calls = mockApi({
       ...anonymous,
       "GET /api/auth/registration": { mode: "con_aprobacion", google: true },
-      "GET /api/auth/google/pending": { purpose: "registro", email: "beto@ejemplo.test", full_name: "Beto Sintético" },
+      "GET /api/auth/google/pending": {
+        purpose: "registro",
+        email: "beto@ejemplo.test",
+        full_name: "Beto Sintético",
+        given_names: "Beto",
+        surnames: "Sintético",
+      },
       "POST /api/auth/google/register": reply(201, { state: "pendiente", message: "Recibimos tu solicitud." }),
     });
     const user = userEvent.setup();
@@ -229,9 +235,18 @@ describe("Continuar con Google", () => {
     expect(screen.queryByLabelText("Contraseña")).toBeNull();
     const submit = screen.getByRole("button", { name: "Enviar solicitud" });
     expect((submit as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByLabelText("Nombre(s)") as HTMLInputElement).value).toBe("Beto");
+    const surnames = screen.getByLabelText("Apellido(s)") as HTMLInputElement;
+    expect(surnames.value).toBe("Sintético");
+    await user.clear(surnames);
+    await user.type(surnames, "Sintético Ejemplo");
     await user.type(screen.getByLabelText("¿Para qué vas a usar la plataforma?"), "Un trabajo práctico (sintético).");
     await user.click(submit);
     expect(await screen.findByRole("heading", { name: "Solicitud enviada" })).toBeTruthy();
-    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ reason: "Un trabajo práctico (sintético)." });
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+      reason: "Un trabajo práctico (sintético).",
+      given_names: "Beto",
+      surnames: "Sintético Ejemplo",
+    });
   });
 });

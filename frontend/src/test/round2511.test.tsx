@@ -22,7 +22,7 @@ const FAIL = reply(401, { detail: "Usuario o contraseña incorrectos." });
 test("inicio de sesión: el aviso de bloqueo aparece tras un intento fallido y queda; editar oculta el error", async () => {
   const calls = mockApi({ "GET /api/auth/me": reply(401, { detail: "Tenés que iniciar sesión." }), "POST /api/auth/login": FAIL });
   const { unmount } = renderWith(<LoginPage />, { path: "/login" });
-  const user = await screen.findByLabelText("Usuario");
+  const user = await screen.findByLabelText("Usuario o correo");
   expect(screen.queryByText(LOCKOUT_HINT)).toBeNull(); // nothing failed yet in this browser
   await userEvent.type(user, "synthetic-nadie");
   await userEvent.type(screen.getByLabelText("Contraseña"), "una-contrasena-mala");
@@ -158,7 +158,7 @@ test("mi cuenta: el correo propio se puede cambiar pero no borrar; sin correo, e
   expect(screen.getByRole("button", { name: "Guardar datos" }).hasAttribute("disabled")).toBe(true);
   await userEvent.type(email, "otro@ejemplo.test");
   await userEvent.click(screen.getByRole("button", { name: "Guardar datos" }));
-  await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ full_name: null, email: "otro@ejemplo.test" }));
+  await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ email: "otro@ejemplo.test" }));
   unmount();
 
   const noEmail = { ...synthMe("Investigador"), email: null };
@@ -168,7 +168,8 @@ test("mi cuenta: el correo propio se puede cambiar pero no borrar; sin correo, e
   });
   renderWith(<AccountPage />);
   expect(((await screen.findByLabelText("Correo")) as HTMLInputElement).required).toBe(false);
-  await userEvent.type(screen.getByLabelText("Nombre completo"), "Usuario Viejo");
+  await userEvent.type(screen.getByLabelText("Nombre(s)"), "Usuario");
+  await userEvent.type(screen.getByLabelText("Apellido(s)"), "Viejo");
   await userEvent.click(screen.getByRole("button", { name: "Guardar datos" }));
-  await waitFor(() => expect(later.find((c) => c.method === "PATCH")?.body).toEqual({ full_name: "Usuario Viejo" }));
+  await waitFor(() => expect(later.find((c) => c.method === "PATCH")?.body).toEqual({ given_names: "Usuario", surnames: "Viejo" }));
 });

@@ -9,14 +9,16 @@ import { NewPasswordFields, PasswordInput, useNewPassword } from "../components/
 export function AccountPage() {
   const { me } = useAuth();
   const qc = useQueryClient();
-  const [fullName, setFullName] = useState(me?.full_name ?? "");
+  const [given, setGiven] = useState(me?.given_names ?? "");
+  const [surnames, setSurnames] = useState(me?.surnames ?? "");
   const [email, setEmail] = useState(me?.email ?? "");
   const saveData = useMutation({
     mutationFn: () =>
       call(
         api.PATCH("/api/auth/me", {
           body: {
-            full_name: fullName.trim() || null,
+            ...(given.trim() !== (me?.given_names ?? "") ? { given_names: given.trim() } : {}),
+            ...(surnames.trim() !== (me?.surnames ?? "") ? { surnames: surnames.trim() } : {}),
             // The email can be changed but not cleared (25/11); sent only when it changed.
             ...(email.trim().toLowerCase() !== (me?.email ?? "") ? { email: email.trim() || null } : {}),
           },
@@ -24,12 +26,18 @@ export function AccountPage() {
       ),
     onSuccess: (data) => {
       qc.setQueryData(["me"], data);
-      setFullName(data.full_name ?? "");
+      setGiven(data.given_names ?? "");
+      setSurnames(data.surnames ?? "");
       setEmail(data.email ?? "");
     },
   });
   const emailRequired = me?.email != null; // users without one (created before 2.5.0) may stay so
-  const dataChanged = fullName.trim() !== (me?.full_name ?? "") || email.trim().toLowerCase() !== (me?.email ?? "");
+  const dataChanged =
+    given.trim() !== (me?.given_names ?? "") ||
+    surnames.trim() !== (me?.surnames ?? "") ||
+    email.trim().toLowerCase() !== (me?.email ?? "");
+  // A name can be corrected but not cleared; accounts still without one may save other data.
+  const namesReady = !(me?.given_names && !given.trim()) && !(me?.surnames && !surnames.trim());
   const [current, setCurrent] = useState("");
   const pw = useNewPassword(me?.username ?? null, current);
   const change = useMutation({
@@ -71,8 +79,8 @@ export function AccountPage() {
       <section className="card">
         <h2>Datos personales</h2>
         <p className="muted small">
-          El nombre es opcional y se muestra en el menú de usuario. El correo sirve para recuperar la contraseña si la
-          olvidás: se puede cambiar, pero no borrar.
+          El nombre y el apellido se muestran en el menú de usuario: se pueden corregir, pero no borrar. El correo sirve
+          para iniciar sesión y para recuperar la contraseña si la olvidás: se puede cambiar, pero no borrar.
         </p>
         <form
           className="form-narrow"
@@ -81,9 +89,20 @@ export function AccountPage() {
             saveData.mutate();
           }}
         >
-          <Field label="Nombre completo">
-            <input maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Por ejemplo, Ana Pérez" />
-          </Field>
+          <div className="name-fields">
+            <Field label="Nombre(s)">
+              <input maxLength={100} value={given} onChange={(e) => setGiven(e.target.value)} autoComplete="given-name" required={!!me?.given_names} />
+            </Field>
+            <Field label="Apellido(s)">
+              <input
+                maxLength={100}
+                value={surnames}
+                onChange={(e) => setSurnames(e.target.value)}
+                autoComplete="family-name"
+                required={!!me?.surnames}
+              />
+            </Field>
+          </div>
           <Field
             label={emailRequired ? "Correo (obligatorio)" : "Correo"}
             hint={
@@ -103,7 +122,7 @@ export function AccountPage() {
           </Field>
           <ErrorBox error={saveData.error} />
           {saveData.isSuccess && !dataChanged && <Notice kind="ok">Datos guardados.</Notice>}
-          <button type="submit" disabled={saveData.isPending || !dataChanged || (emailRequired && !email.trim())}>
+          <button type="submit" disabled={saveData.isPending || !dataChanged || !namesReady || (emailRequired && !email.trim())}>
             {saveData.isPending ? "Guardando…" : "Guardar datos"}
           </button>
         </form>

@@ -360,9 +360,10 @@ test("mi cuenta: guardar el nombre y el correo los manda a la API y actualiza el
     "PATCH /api/auth/me": (_u: URL, init: { body: unknown }) => ({ body: { ...me, ...(init.body as object) } }),
   });
   renderWith(<AccountPage />);
-  await userEvent.type(await screen.findByLabelText("Nombre completo"), "Ana Sintética");
+  await userEvent.type(await screen.findByLabelText("Nombre(s)"), "Ana");
+  await userEvent.type(screen.getByLabelText("Apellido(s)"), "Sintética");
   await userEvent.type(screen.getByLabelText(/^Correo/), "ana@ejemplo.test");
   await userEvent.click(screen.getByRole("button", { name: "Guardar datos" }));
   expect(await screen.findByText("Datos guardados.")).toBeTruthy();
-  expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ full_name: "Ana Sintética", email: "ana@ejemplo.test" });
+  expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ given_names: "Ana", surnames: "Sintética", email: "ana@ejemplo.test" });
 });

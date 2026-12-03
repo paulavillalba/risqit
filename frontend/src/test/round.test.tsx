@@ -12,7 +12,8 @@ import { UsersPage } from "../pages/Users";
 import { mockApi, renderWith, reply, synthMe } from "./helpers";
 
 const user = (over: object) => ({
-  id: 2, username: "synthetic-ana", full_name: "Ana Sintética", email: "ana@ejemplo.test", active: true,
+  id: 2, username: "synthetic-ana", full_name: "Ana Sintética", given_names: "Ana", surnames: "Sintética",
+  email: "ana@ejemplo.test", active: true,
   profile: { id: 2, name: "Investigador", active: true }, locked_until: null, created_at: "2026-11-20T10:00:00Z",
   last_login_at: null, ...over,
 });
@@ -84,7 +85,7 @@ test("restablecer con el enlace usa el token de la dirección", async () => {
 test("usuarios: tabla de solo lectura con acciones en el menú ⋯ y edición en un panel lateral", async () => {
   const calls = mockApi({
     "GET /api/auth/me": synthMe("Administrador"),
-    "GET /api/users": [user({}), user({ id: 3, username: "synthetic-sin-correo", email: null, full_name: null })],
+    "GET /api/users": [user({}), user({ id: 3, username: "synthetic-sin-correo", email: null, full_name: null, given_names: null, surnames: null })],
     "GET /api/profiles": [{ id: 2, name: "Investigador", active: true, description: null, permissions: [], user_count: 1 }],
     "PATCH /api/users/2": (_u: URL, init: { body: unknown }) => ({ body: user(init.body as object) }),
   });
@@ -105,13 +106,14 @@ test("usuarios: tabla de solo lectura con acciones en el menú ⋯ y edición en
   await userEvent.type(email, "nueva@ejemplo.test");
   await userEvent.click(within(panel).getByRole("button", { name: "Guardar cambios" }));
   expect(await screen.findByText("Cambios guardados para synthetic-ana.")).toBeTruthy();
-  expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ full_name: "Ana Sintética", email: "nueva@ejemplo.test" });
+  // only what changed travels (the names did not)
+  expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ email: "nueva@ejemplo.test" });
 });
 
 test("usuarios: el correo se puede cambiar pero no borrar; quien no tiene sigue editable", async () => {
   const calls = mockApi({
     "GET /api/auth/me": synthMe("Administrador"),
-    "GET /api/users": [user({}), user({ id: 3, username: "synthetic-sin-correo", email: null, full_name: null })],
+    "GET /api/users": [user({}), user({ id: 3, username: "synthetic-sin-correo", email: null, full_name: null, given_names: null, surnames: null })],
     "GET /api/profiles": [{ id: 2, name: "Investigador", active: true, description: null, permissions: [], user_count: 2 }],
     "PATCH /api/users/3": (_u: URL, init: { body: unknown }) => ({ body: user({ id: 3, username: "synthetic-sin-correo", email: null, ...(init.body as object) }) }),
   });
@@ -133,10 +135,11 @@ test("usuarios: el correo se puede cambiar pero no borrar; quien no tiene sigue 
   email = within(panel).getByLabelText(/^Correo/) as HTMLInputElement;
   expect(email.required).toBe(false);
   expect(within(panel).getByText(/no tiene correo y no puede recuperar la contraseña/)).toBeTruthy();
-  await userEvent.type(within(panel).getByLabelText("Nombre completo (opcional)"), "Usuario Viejo");
+  await userEvent.type(within(panel).getByLabelText("Nombre(s)"), "Usuario");
+  await userEvent.type(within(panel).getByLabelText("Apellido(s)"), "Viejo");
   await userEvent.click(within(panel).getByRole("button", { name: "Guardar cambios" }));
   expect(await screen.findByText("Cambios guardados para synthetic-sin-correo.")).toBeTruthy();
-  expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ full_name: "Usuario Viejo" });
+  expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ given_names: "Usuario", surnames: "Viejo" });
   expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(1);
 });
 

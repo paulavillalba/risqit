@@ -1,4 +1,5 @@
-// Contract 3.1.0: "Crear cuenta", the pending login message, the Solicitudes tab, the
+// Contracts 3.1.0 and 4.0.0: "Crear cuenta" (names, no username: RisQit assigns it), the
+// pending login message, the Solicitudes tab with the proposed (editable) username, the
 // registration mode in Configuración and the trainings filters. Users and texts are synthetic.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -17,9 +18,9 @@ const REASON = "Comparar clasificadores en un trabajo práctico (sintético).";
 beforeEach(() => resetCommonPasswordsForTests());
 
 async function fillForm(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText("Usuario"), "Synthetic-Ana");
+  await user.type(screen.getByLabelText("Nombre(s)"), "Ana Prueba");
+  await user.type(screen.getByLabelText("Apellido(s)"), "Sintética Ejemplo");
   await user.type(screen.getByLabelText("Correo"), "ana@ejemplo.test");
-  await user.type(screen.getByLabelText("Nombre completo (opcional)"), "Ana Sintética");
   await user.type(screen.getByLabelText("Contraseña"), PASSWORD);
   await user.type(screen.getByLabelText("Repetí la contraseña nueva"), PASSWORD);
   await user.type(screen.getByLabelText("¿Para qué vas a usar la plataforma?"), REASON);
@@ -41,9 +42,13 @@ describe("crear cuenta", () => {
     expect(await screen.findByText(/Un administrador revisa cada solicitud/)).toBeTruthy();
     const submit = screen.getByRole("button", { name: "Enviar solicitud" });
     expect((submit as HTMLButtonElement).disabled).toBe(true);
+    // RisQit assigns the username: the form does not ask for one
+    expect(screen.queryByLabelText(/Usuario/)).toBeNull();
+    expect(screen.getByText(/Tu nombre de usuario lo asigna RisQit/)).toBeTruthy();
+    // wide card in two columns (names and email | password and checklist)
+    expect(screen.getByRole("region", { name: "Crear cuenta" }).className).toContain("wide");
+    expect(document.querySelectorAll(".register-column").length).toBe(2);
     await fillForm(user);
-    // the username is lower-cased as it is typed, like in Usuarios
-    expect((screen.getByLabelText("Usuario") as HTMLInputElement).value).toBe("synthetic-ana");
     // the same live checklist as every new password
     const checks = screen.getByRole("list", { name: "Requisitos de la contraseña" });
     await waitFor(() => expect(within(checks).queryAllByText(/no cumple/).length).toBe(0));
@@ -54,12 +59,36 @@ describe("crear cuenta", () => {
     expect(screen.getByText(/Recibimos tu solicitud/)).toBeTruthy();
     const sent = calls.find((c) => c.method === "POST" && c.path === "/api/auth/register");
     expect(sent?.body).toEqual({
-      username: "synthetic-ana",
+      given_names: "Ana Prueba",
+      surnames: "Sintética Ejemplo",
       email: "ana@ejemplo.test",
       password: PASSWORD,
-      full_name: "Ana Sintética",
       reason: REASON,
     });
+    expect(screen.queryByText(/Tu usuario es/)).toBeNull(); // assigned on approval
+  });
+
+  test("abierto: la pantalla de éxito muestra el usuario asignado", async () => {
+    mockApi({
+      "GET /common-passwords.txt": COMMON,
+      "GET /api/auth/me": reply(401, { detail: "x" }),
+      "GET /api/auth/registration": { mode: "abierto" },
+      "POST /api/auth/register": reply(201, {
+        state: "activo",
+        message: "Tu cuenta quedó activa con el usuario sinteticaa.",
+        username: "sinteticaa",
+      }),
+    });
+    const user = userEvent.setup();
+    renderWith(<RegisterPage />, { path: "/registro" });
+    const submit = await screen.findByRole("button", { name: "Crear cuenta" });
+    await fillForm(user);
+    await waitFor(() => expect((submit as HTMLButtonElement).disabled).toBe(false));
+    await user.click(submit);
+    expect(await screen.findByRole("heading", { name: "Cuenta creada" })).toBeTruthy();
+    const assigned = screen.getByText(/Tu usuario es/);
+    expect(assigned.textContent).toContain("sinteticaa");
+    expect(assigned.textContent).toContain("con ese usuario o con tu correo");
   });
 
   test("el motivo es obligatorio y tiene un máximo", async () => {
@@ -83,12 +112,12 @@ describe("crear cuenta", () => {
     expect(screen.getByText(/501 de 500 caracteres/).className).toContain("error-text");
   });
 
-  test("muestra el error del servicio (nombre en uso)", async () => {
+  test("muestra el error del servicio (correo en uso)", async () => {
     mockApi({
       "GET /common-passwords.txt": COMMON,
       "GET /api/auth/me": reply(401, { detail: "x" }),
       "GET /api/auth/registration": { mode: "con_aprobacion" },
-      "POST /api/auth/register": reply(409, { detail: "Ese nombre de usuario ya está en uso. Elegí otro." }),
+      "POST /api/auth/register": reply(409, { detail: "Ese correo ya está registrado (sintético)." }),
     });
     const user = userEvent.setup();
     renderWith(<RegisterPage />, { path: "/registro" });
@@ -97,7 +126,7 @@ describe("crear cuenta", () => {
     const submit = screen.getByRole("button", { name: "Enviar solicitud" });
     await waitFor(() => expect((submit as HTMLButtonElement).disabled).toBe(false));
     await user.click(submit);
-    expect(await screen.findByText("Ese nombre de usuario ya está en uso. Elegí otro.")).toBeTruthy();
+    expect(await screen.findByText("Ese correo ya está registrado (sintético).")).toBeTruthy();
   });
 
   test("cerrado: no hay formulario", async () => {
@@ -131,7 +160,7 @@ describe("inicio de sesión", () => {
     });
     const user = userEvent.setup();
     renderWith(<LoginPage />, { path: "/login" });
-    await user.type(await screen.findByLabelText("Usuario"), "synthetic-ana");
+    await user.type(await screen.findByLabelText("Usuario o correo"), "ana@ejemplo.test");
     await user.type(screen.getByLabelText("Contraseña"), PASSWORD);
     await user.click(screen.getByRole("button", { name: "Iniciar sesión" }));
     expect(await screen.findByText(/Tu cuenta está pendiente de aprobación\./)).toBeTruthy();
@@ -140,13 +169,15 @@ describe("inicio de sesión", () => {
 });
 
 const PENDING = {
-  id: 9, username: "synthetic-ana", full_name: "Ana Sintética", email: "ana@ejemplo.test", active: false,
+  id: 9, username: "sinteticaa", full_name: "Ana Prueba Sintética Ejemplo", given_names: "Ana Prueba",
+  surnames: "Sintética Ejemplo", email: "ana@ejemplo.test", active: false,
   profile: { id: 2, name: "Investigador", active: true }, locked_until: null, created_at: "2026-12-02T12:00:00Z",
   last_login_at: null, must_change_password: false, state: "pendiente", registration_reason: REASON,
   rejection_reason: null,
 };
 const ADMIN_ROW = {
-  ...PENDING, id: 1, username: "synthetic-admin", full_name: null, active: true, state: "activo",
+  ...PENDING, id: 1, username: "synthetic-admin", full_name: "Admin Sintético", given_names: "Admin",
+  surnames: "Sintético", active: true, state: "activo",
   registration_reason: null, profile: { id: 1, name: "Administrador", active: true },
 };
 const PROFILES = [
@@ -156,15 +187,30 @@ const PROFILES = [
 ];
 
 describe("solicitudes", () => {
-  test("pestaña con el conteo; aprobar con Investigador por defecto", async () => {
+  test("pestaña con el conteo; aprobar con Investigador y el usuario propuesto, que se puede cambiar", async () => {
     let state = "pendiente";
+    const TAKEN = new Set(["synthetic-admin", "sinteticaa"]);
     const calls = mockApi({
       "GET /api/auth/me": synthMe("Administrador"),
       "GET /api/users": () => ({ body: [ADMIN_ROW, { ...PENDING, state, active: state === "activo" }] }),
       "GET /api/profiles": PROFILES,
-      "POST /api/users/9/approve": () => {
+      // the rule's proposal for this person (their own reserved name does not count)
+      "GET /api/users/username-suggestion": (url: URL) => {
+        expect(url.searchParams.get("exclude_id")).toBe("9");
+        return { body: { username: "sinteticaa" } };
+      },
+      "GET /api/users/username-check": (url: URL) => {
+        const name = url.searchParams.get("username")!;
+        // "sinteticaa" is reserved by applicant 9 itself
+        const taken = TAKEN.has(name) && !(name === "sinteticaa" && url.searchParams.get("exclude_id") === "9");
+        return {
+          body: { username: name, ok: !taken, message: taken ? "Ese nombre de usuario ya está en uso." : null },
+        };
+      },
+      "POST /api/users/9/approve": (_url: URL, init: { body: unknown }) => {
         state = "activo";
-        return { body: { ...PENDING, state: "activo", active: true } };
+        const username = (init.body as { username: string }).username;
+        return { body: { ...PENDING, username, state: "activo", active: true } };
       },
     });
     const user = userEvent.setup();
@@ -178,9 +224,31 @@ describe("solicitudes", () => {
     await user.click(within(table).getByRole("button", { name: "Aprobar" }));
     const profile = await screen.findByLabelText("Perfil");
     expect((profile as HTMLSelectElement).selectedOptions[0].textContent).toBe("Investigador");
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Aprobar" }));
-    expect(await screen.findByText(/quedó aprobado con el perfil Investigador/)).toBeTruthy();
-    expect(calls.find((c) => c.path === "/api/users/9/approve")?.body).toEqual({ profile_id: 2 });
+    const dialog = screen.getByRole("dialog");
+    const approve = within(dialog).getByRole("button", { name: "Aprobar" }) as HTMLButtonElement;
+    const name = within(dialog).getByLabelText("Nombre de usuario") as HTMLInputElement;
+    await waitFor(() => expect(name.value).toBe("sinteticaa"));
+    await waitFor(() => expect(within(dialog).getByText("Disponible.")).toBeTruthy());
+    await waitFor(() => expect(approve.disabled).toBe(false));
+    // a taken name is refused next to the field, live
+    await user.clear(name);
+    await user.type(name, "synthetic-admin");
+    expect(await within(dialog).findByText("Ese nombre de usuario ya está en uso.")).toBeTruthy();
+    expect(approve.disabled).toBe(true);
+    // an invalid one too, without asking the server
+    await user.clear(name);
+    await user.type(name, "a!");
+    expect(within(dialog).getByText(/3 a 50 caracteres/)).toBeTruthy();
+    expect(approve.disabled).toBe(true);
+    await user.clear(name);
+    await user.type(name, "ana.sintetica");
+    await waitFor(() => expect(approve.disabled).toBe(false));
+    await user.click(approve);
+    expect(await screen.findByText(/quedó aprobado con el usuario ana.sintetica y el perfil Investigador/)).toBeTruthy();
+    expect(calls.find((c) => c.path === "/api/users/9/approve")?.body).toEqual({
+      profile_id: 2,
+      username: "ana.sintetica",
+    });
     await waitFor(() => expect(screen.getByText("No hay solicitudes pendientes.")).toBeTruthy());
   });
 

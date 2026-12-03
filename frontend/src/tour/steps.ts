@@ -136,7 +136,7 @@ export const STEPS: TourStep[] = [
     id: "requests",
     section: "administracion",
     title: "Solicitudes de cuenta",
-    body: "Las cuentas pedidas con «Crear cuenta» o con Google esperan acá. Aprobalas eligiendo el perfil (Investigador por defecto) o rechazalas con un motivo.",
+    body: "Las cuentas pedidas con «Crear cuenta» o con Google esperan acá. Al aprobar elegís el perfil (Investigador por defecto) y revisás el usuario que propone RisQit (apellido + inicial), que podés cambiar; también podés rechazarlas con un motivo.",
     path: "/admin/usuarios",
     targets: ["tab:solicitudes", ...nav("/admin/usuarios", "Administración")],
     anyOf: [P.MANAGE_USERS],

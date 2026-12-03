@@ -20,6 +20,8 @@ import { useLocation, useNavigate } from "react-router";
 import { api, call } from "../api/client";
 import { trapTab } from "../components/overlays";
 import { useAuth } from "../lib/auth";
+import { GuideBadge, SectionArt } from "./art";
+import { NameRequiredDialog } from "./NameRequired";
 import { postpone, postponedFor } from "./postpone";
 import { SECTIONS, stepsFor, type SectionId, type TourStep } from "./steps";
 
@@ -91,12 +93,21 @@ export function TourProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(() => ({ start, running: !!run }), [start, run]);
+  // Accounts without a given name or surname (migrated, decision D33) complete it first.
+  const askName = !!me && !me.must_change_password && me.name_missing === true;
   const offerWelcome =
-    !!me && me.tour_completed === false && !me.must_change_password && !run && !welcomeClosed && !postponedFor(me.id);
+    !!me &&
+    !askName &&
+    me.tour_completed === false &&
+    !me.must_change_password &&
+    !run &&
+    !welcomeClosed &&
+    !postponedFor(me.id);
 
   return (
     <TourContext.Provider value={value}>
       {children}
+      {askName && <NameRequiredDialog />}
       {offerWelcome && (
         <WelcomeDialog
           profile={me.profile.name}
@@ -125,7 +136,8 @@ function WelcomeDialog({ profile, onStart, onLater }: { profile: string; onStart
   return createPortal(
     <>
       <div className="overlay-scrim tour-scrim" aria-hidden="true" />
-      <div className="dialog welcome-dialog" role="dialog" aria-modal="true" aria-labelledby={id} aria-describedby={desc} onKeyDown={trapTab}>
+      <div className="dialog welcome-dialog guide-frame" role="dialog" aria-modal="true" aria-labelledby={id} aria-describedby={desc} onKeyDown={trapTab}>
+        <GuideBadge />
         <WelcomeArt />
         <h2 id={id}>Te damos la bienvenida a RisQit</h2>
         <div id={desc} className="dialog-body">
@@ -301,7 +313,7 @@ function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: (how: "
       <div
         key={step.id}
         ref={tipRef}
-        className="tour-tip"
+        className="tour-tip guide-frame"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -309,10 +321,14 @@ function TourOverlay({ steps, onFinish }: { steps: TourStep[]; onFinish: (how: "
         onKeyDown={trapTab}
         hidden={!ready}
       >
-        <p className="tour-count">
-          Paso {index + 1} de {steps.length}
-          {section && <span> · {section}</span>}
-        </p>
+        <div className="tour-head">
+          <GuideBadge />
+          <p className="tour-count">
+            Paso {index + 1} de {steps.length}
+            {section && <span> · {section}</span>}
+          </p>
+        </div>
+        <SectionArt id={step.section} className="tour-art" decorative />
         <h2 id={titleId}>{step.title}</h2>
         <p id={bodyId}>{step.body}</p>
         <div className="tour-progress" aria-hidden="true">

@@ -3,6 +3,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { ApiError, api, call } from "../api/client";
 import logoUrl from "../assets/brand/risqit-logo-transparente-para-fondos-oscuros.svg";
+import { AuthBackground } from "../components/AuthBackground";
 import { useDocumentTitle } from "../components/chrome";
 import { NewPasswordFields, PasswordInput, useNewPassword } from "../components/password";
 import { ErrorBox, Notice, Segmented } from "../components/ui";
@@ -19,11 +20,27 @@ export function landingPath(me: { permissions: string[]; must_change_password?: 
 export const PASSWORD_POLICY =
   "Mínimo 12 caracteres, sin reglas de composición; no puede ser una contraseña común ni igual al nombre de usuario.";
 
-/** The public screens share the same dark card (always dark, whatever the app theme). */
-function AuthCard({ label, children, lead }: { label: string; children: ReactNode; lead?: ReactNode }) {
+/** What RisQit is, in one line (login screen and welcome). */
+export const TAGLINE =
+  "Plataforma de experimentación para comparar clasificadores clásicos y cuánticos simulados en la detección de intrusiones de red.";
+
+/** The public screens share the same dark card (always dark, whatever the app theme) over the
+ * animated background; `wide` is the two-column card of "Crear cuenta". */
+function AuthCard({
+  label,
+  children,
+  lead,
+  wide = false,
+}: {
+  label: string;
+  children: ReactNode;
+  lead?: ReactNode;
+  wide?: boolean;
+}) {
   return (
     <main className="login theme-dark">
-      <div className="login-card" role="region" aria-label={label}>
+      <AuthBackground />
+      <div className={wide ? "login-card wide" : "login-card"} role="region" aria-label={label}>
         <h1 className="sr-only">RisQit — {label}</h1>
         <img src={logoUrl} alt="RisQit" className="login-logo" />
         {lead && <p className="lead">{lead}</p>}
@@ -174,7 +191,7 @@ export function LoginPage() {
   };
 
   return (
-    <AuthCard label="Inicio de sesión" lead="Detección de intrusiones híbrida clásico-cuántica sobre CIC-IDS2017.">
+    <AuthCard label="Inicio de sesión" lead={TAGLINE}>
       <form onSubmit={submit} aria-label="Inicio de sesión">
         {expired && <Notice kind="warn">Tu sesión venció. Volvé a iniciar sesión.</Notice>}
         {state?.reset && <Notice kind="ok">Contraseña restablecida. Ya podés iniciar sesión con la nueva.</Notice>}
@@ -190,8 +207,14 @@ export function LoginPage() {
           )
         )}
         <label className="field">
-          <span className="field-label">Usuario</span>
-          <input autoComplete="username" value={username} onChange={(e) => edit(setUsername)(e.target.value)} required />
+          <span className="field-label">Usuario o correo</span>
+          <input
+            autoComplete="username"
+            maxLength={320}
+            value={username}
+            onChange={(e) => edit(setUsername)(e.target.value)}
+            required
+          />
         </label>
         <PasswordInput label="Contraseña" autoComplete="current-password" value={password} onChange={edit(setPassword)} required />
         {accountStateCode(error) ? (
@@ -225,22 +248,103 @@ export function LoginPage() {
 
 export const REASON_MAX = 500;
 
-/** "Crear cuenta" (contract 3.1.0): the applicant chooses their own password (same policy and
- * live checklist). Depending on the installation's mode the account waits for an
- * administrator's approval or is active at once; when registration is closed the API says 403. */
+/** Given names + surnames, side by side (contract 4.0.0): both required. */
+function NameFields({
+  idPrefix,
+  given,
+  surnames,
+  onGiven,
+  onSurnames,
+}: {
+  idPrefix: string;
+  given: string;
+  surnames: string;
+  onGiven: (v: string) => void;
+  onSurnames: (v: string) => void;
+}) {
+  return (
+    <div className="name-fields">
+      <div className="field">
+        <label className="field-label" htmlFor={`${idPrefix}-given`}>
+          Nombre(s)
+        </label>
+        <input
+          id={`${idPrefix}-given`}
+          autoComplete="given-name"
+          maxLength={100}
+          value={given}
+          onChange={(e) => onGiven(e.target.value)}
+          required
+        />
+      </div>
+      <div className="field">
+        <label className="field-label" htmlFor={`${idPrefix}-surnames`}>
+          Apellido(s)
+        </label>
+        <input
+          id={`${idPrefix}-surnames`}
+          autoComplete="family-name"
+          maxLength={100}
+          value={surnames}
+          onChange={(e) => onSurnames(e.target.value)}
+          required
+        />
+      </div>
+    </div>
+  );
+}
+
+function ReasonField({ id, reason, onChange }: { id: string; reason: string; onChange: (v: string) => void }) {
+  const length = reason.trim().length;
+  return (
+    <div className="field">
+      <label className="field-label" htmlFor={id}>
+        ¿Para qué vas a usar la plataforma?
+      </label>
+      <textarea id={id} rows={2} value={reason} onChange={(e) => onChange(e.target.value)} aria-describedby={`${id}-hint`} required />
+      <span id={`${id}-hint`} className={length > REASON_MAX ? "hint error-text" : "hint"}>
+        Una o dos líneas; lo ve quien aprueba la cuenta. {length} de {REASON_MAX} caracteres.
+      </span>
+    </div>
+  );
+}
+
+/** Success of a registration: the assigned username when the account is active at once. */
+function Registered({ done }: { done: { state: string; message: string; username?: string | null } }) {
+  return (
+    <AuthCard label="Crear cuenta">
+      <h2>{done.state === "activo" ? "Cuenta creada" : "Solicitud enviada"}</h2>
+      <Notice kind="ok">{done.message}</Notice>
+      {done.username && (
+        <p className="assigned-username">
+          Tu usuario es <strong>{done.username}</strong>. Podés iniciar sesión con ese usuario o con tu correo.
+        </p>
+      )}
+      <p className="link-row">
+        <Link to="/login">{done.state === "activo" ? "Iniciar sesión" : "Volver a iniciar sesión"}</Link>
+      </p>
+    </AuthCard>
+  );
+}
+
+/** "Crear cuenta" (contracts 3.1.0 and 4.0.0): given names, surnames, email, password (same
+ * policy and live checklist) and the reason. RisQit assigns the username (surname + initial):
+ * on approval, or at once in "abierto" mode. Wide card in two columns on a desktop (it fits a
+ * 1080p screen without scrolling), one column on narrow screens; DOM order = tab order. */
 export function RegisterPage() {
   useDocumentTitle("Crear cuenta");
   const registration = useRegistrationMode();
-  const [username, setUsername] = useState("");
+  const [given, setGiven] = useState("");
+  const [surnames, setSurnames] = useState("");
   const [email, setEmail] = useState("");
-  const [fullName, setFullName] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ state: string; message: string } | null>(null);
-  const pw = useNewPassword(username.trim() || null);
+  const [done, setDone] = useState<{ state: string; message: string; username?: string | null } | null>(null);
+  const pw = useNewPassword(null);
   const reasonLength = reason.trim().length;
-  const ready = pw.ready && !!username.trim() && !!email.trim() && reasonLength > 0 && reasonLength <= REASON_MAX;
+  const ready =
+    pw.ready && !!given.trim() && !!surnames.trim() && !!email.trim() && reasonLength > 0 && reasonLength <= REASON_MAX;
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!ready) return;
@@ -250,10 +354,10 @@ export function RegisterPage() {
       const r = await call(
         api.POST("/api/auth/register", {
           body: {
-            username: username.trim(),
+            given_names: given.trim(),
+            surnames: surnames.trim(),
             email: email.trim(),
             password: pw.password,
-            full_name: fullName.trim() || null,
             reason: reason.trim(),
           },
         }),
@@ -265,108 +369,74 @@ export function RegisterPage() {
       setBusy(false);
     }
   }
-  if (done)
+  if (done) return <Registered done={done} />;
+  const mode = registration.data?.mode;
+  if (mode === "cerrado")
     return (
       <AuthCard label="Crear cuenta">
-        <h2>{done.state === "activo" ? "Cuenta creada" : "Solicitud enviada"}</h2>
-        <Notice kind="ok">{done.message}</Notice>
+        <h2>Crear cuenta</h2>
+        <Notice kind="warn">El registro de cuentas está cerrado en esta instalación. Pedile una cuenta a un administrador.</Notice>
         <p className="link-row">
-          <Link to="/login">{done.state === "activo" ? "Iniciar sesión" : "Volver a iniciar sesión"}</Link>
+          <Link to="/login">Volver a iniciar sesión</Link>
         </p>
       </AuthCard>
     );
-  const mode = registration.data?.mode;
   return (
-    <AuthCard label="Crear cuenta">
+    <AuthCard label="Crear cuenta" wide>
       <h2>Crear cuenta</h2>
-      {mode === "cerrado" ? (
-        <>
-          <Notice kind="warn">
-            El registro de cuentas está cerrado en esta instalación. Pedile una cuenta a un administrador.
-          </Notice>
-          <p className="link-row">
-            <Link to="/login">Volver a iniciar sesión</Link>
-          </p>
-        </>
-      ) : (
-        <form onSubmit={submit} aria-label="Crear cuenta" className="register-form">
-          <p className="muted small">
-            {mode === "abierto"
-              ? "La cuenta queda activa apenas la creás, con el perfil Investigador."
-              : "Un administrador revisa cada solicitud; te avisamos por correo cuando la apruebe."}
-          </p>
-          <div className="field">
-            <label className="field-label" htmlFor="reg-username">
-              Usuario
-            </label>
-            <input
-              id="reg-username"
-              autoComplete="username"
-              value={username}
-              pattern="[a-z0-9._\-]{3,50}"
-              maxLength={50}
-              onChange={(e) => setUsername(e.target.value.toLowerCase())}
-              aria-describedby="reg-username-hint"
-              required
-            />
-            <span id="reg-username-hint" className="hint">
-              3 a 50 caracteres: minúsculas, números, punto, guion y guion bajo.
-            </span>
+      <form onSubmit={submit} aria-label="Crear cuenta" className="register-form">
+        <p className="muted small register-intro">
+          {mode === "abierto"
+            ? "La cuenta queda activa apenas la creás, con el perfil Investigador."
+            : "Un administrador revisa cada solicitud; te avisamos por correo cuando la apruebe."}{" "}
+          Tu nombre de usuario lo asigna RisQit (apellido + inicial del nombre) y también vas a poder entrar con tu
+          correo.
+        </p>
+        <div className="register-columns">
+          <div className="register-column">
+            <NameFields idPrefix="reg" given={given} surnames={surnames} onGiven={setGiven} onSurnames={setSurnames} />
+            <div className="field">
+              <label className="field-label" htmlFor="reg-email">
+                Correo
+              </label>
+              <input
+                id="reg-email"
+                type="email"
+                autoComplete="email"
+                maxLength={254}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                aria-describedby="reg-email-hint"
+                required
+              />
+              <span id="reg-email-hint" className="hint">
+                Para avisarte cuando se apruebe la cuenta, para iniciar sesión y para recuperar la contraseña.
+              </span>
+            </div>
           </div>
-          <div className="field">
-            <label className="field-label" htmlFor="reg-email">
-              Correo
-            </label>
-            <input
-              id="reg-email"
-              type="email"
-              autoComplete="email"
-              maxLength={254}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              aria-describedby="reg-email-hint"
-              required
-            />
-            <span id="reg-email-hint" className="hint">
-              Para avisarte cuando se apruebe la cuenta y para recuperar la contraseña.
-            </span>
+          <div className="register-column">
+            <NewPasswordFields {...pw.fields} label="Contraseña" />
           </div>
-          <label className="field">
-            <span className="field-label">Nombre completo (opcional)</span>
-            <input autoComplete="name" maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} />
-          </label>
-          <NewPasswordFields {...pw.fields} label="Contraseña" />
-          <div className="field">
-            <label className="field-label" htmlFor="reg-reason">
-              ¿Para qué vas a usar la plataforma?
-            </label>
-            <textarea
-              id="reg-reason"
-              rows={3}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              aria-describedby="reg-reason-hint"
-              required
-            />
-            <span id="reg-reason-hint" className={reasonLength > REASON_MAX ? "hint error-text" : "hint"}>
-              Una o dos líneas; lo ve quien aprueba la cuenta. {reasonLength} de {REASON_MAX} caracteres.
-            </span>
-          </div>
-          <ErrorBox error={error} />
+        </div>
+        <ReasonField id="reg-reason" reason={reason} onChange={setReason} />
+        <ErrorBox error={error} />
+        <div className="register-actions">
           <button type="submit" disabled={busy || !ready}>
             {busy ? "Enviando…" : mode === "abierto" ? "Crear cuenta" : "Enviar solicitud"}
           </button>
-          <p className="link-row">
-            <Link to="/login">Ya tengo cuenta</Link>
-          </p>
-        </form>
-      )}
+          {registration.data?.google && <GoogleButton />}
+        </div>
+        <p className="link-row">
+          <Link to="/login">Ya tengo cuenta</Link>
+        </p>
+      </form>
     </AuthCard>
   );
 }
 
-/** First "Continuar con Google" of a new person (contract 3.2.0): only the reason is asked; the
- * account follows the installation's mode (pending, or active with the session already open). */
+/** First "Continuar con Google" of a new person (contracts 3.2.0 and 4.0.0): the given names and
+ * surnames come from the Google profile (editable) and only the reason is new; the account
+ * follows the installation's mode (pending, or active with the session already open). */
 export function GoogleRegisterPage() {
   useDocumentTitle("Crear cuenta con Google");
   const qc = useQueryClient();
@@ -374,18 +444,28 @@ export function GoogleRegisterPage() {
   const registration = useRegistrationMode();
   const waiting = useGoogleWaiting(true);
   const [reason, setReason] = useState("");
+  // null: not touched yet, so the value from Google is shown (and sent)
+  const [given, setGiven] = useState<string | null>(null);
+  const [surnames, setSurnames] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ state: string; message: string } | null>(null);
+  const identity = waiting.data?.purpose === "registro" ? waiting.data : null;
+  const givenValue = given ?? identity?.given_names ?? "";
+  const surnamesValue = surnames ?? identity?.surnames ?? "";
   const reasonLength = reason.trim().length;
-  const ready = reasonLength > 0 && reasonLength <= REASON_MAX;
+  const ready = reasonLength > 0 && reasonLength <= REASON_MAX && !!givenValue.trim() && !!surnamesValue.trim();
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!ready) return;
     setBusy(true);
     setError(null);
     try {
-      const r = await call(api.POST("/api/auth/google/register", { body: { reason: reason.trim() } }));
+      const r = await call(
+        api.POST("/api/auth/google/register", {
+          body: { reason: reason.trim(), given_names: givenValue.trim(), surnames: surnamesValue.trim() },
+        }),
+      );
       qc.removeQueries({ queryKey: ["google-pending"] });
       if (r.state === "activo") {
         await qc.invalidateQueries({ queryKey: ["me"] });
@@ -409,7 +489,6 @@ export function GoogleRegisterPage() {
         </p>
       </AuthCard>
     );
-  const identity = waiting.data?.purpose === "registro" ? waiting.data : null;
   return (
     <AuthCard label="Crear cuenta">
       <h2>Crear cuenta con Google</h2>
@@ -427,28 +506,20 @@ export function GoogleRegisterPage() {
       ) : (
         <form onSubmit={submit} aria-label="Crear cuenta con Google" className="register-form">
           <p className="muted small">
-            Vas a entrar con <strong>{identity.email}</strong>
-            {identity.full_name ? ` (${identity.full_name})` : ""}, sin contraseña de RisQit.{" "}
+            Vas a entrar con <strong>{identity.email}</strong>, sin contraseña de RisQit. Revisá tu nombre y tu apellido:
+            con ellos se arma tu nombre de usuario.{" "}
             {registration.data?.mode === "abierto"
               ? "La cuenta queda activa apenas la creás, con el perfil Investigador."
               : "Un administrador revisa cada solicitud; te avisamos por correo cuando la apruebe."}
           </p>
-          <div className="field">
-            <label className="field-label" htmlFor="google-reason">
-              ¿Para qué vas a usar la plataforma?
-            </label>
-            <textarea
-              id="google-reason"
-              rows={3}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              aria-describedby="google-reason-hint"
-              required
-            />
-            <span id="google-reason-hint" className={reasonLength > REASON_MAX ? "hint error-text" : "hint"}>
-              Una o dos líneas; lo ve quien aprueba la cuenta. {reasonLength} de {REASON_MAX} caracteres.
-            </span>
-          </div>
+          <NameFields
+            idPrefix="google"
+            given={givenValue}
+            surnames={surnamesValue}
+            onGiven={setGiven}
+            onSurnames={setSurnames}
+          />
+          <ReasonField id="google-reason" reason={reason} onChange={setReason} />
           <ErrorBox error={error} />
           <button type="submit" disabled={busy || !ready}>
             {busy ? "Enviando…" : registration.data?.mode === "abierto" ? "Crear cuenta" : "Enviar solicitud"}

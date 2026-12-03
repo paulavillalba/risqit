@@ -537,10 +537,36 @@ details summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; mar
 .terminal .empty-line { color: #7c86b5; }
 
 /* --- login ---------------------------------------------------------------------------------- */
-.login { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: radial-gradient(1200px 600px at 20% -10%, var(--navy-800), var(--navy-950)); }
+.login {
+  position: relative; isolation: isolate; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+  background: radial-gradient(1200px 600px at 20% -10%, var(--navy-800), var(--navy-950));
+}
+:root[data-theme="light"] .login { background: linear-gradient(#f6f4ff, #e4e0fa); }
+/* Animated background (components/AuthBackground.tsx): fixed behind the card, out of the flow. */
+.auth-background { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: -1; pointer-events: none; }
 .login-card {
-  width: 100%; max-width: 420px; background: var(--navy-900); border: 1px solid var(--navy-700); border-radius: 16px;
-  padding: 32px 36px 36px; color: #eef0fa; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  position: relative; width: 100%; max-width: 420px; background: rgba(15, 21, 48, 0.9); border: 1px solid var(--navy-700);
+  border-radius: 16px; padding: 32px 36px 36px; color: #eef0fa; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+}
+/* "Crear cuenta": wide card in two columns that fits a 1920x1080 screen without scrolling. */
+.login-card.wide { max-width: 840px; padding: 24px 36px 28px; }
+.login-card.wide .login-logo { width: 200px; margin: -14px 0 -6px -24px; }
+.login-card.wide .field { margin-bottom: 12px; }
+.register-intro { margin: 0 0 14px; }
+.register-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; align-items: start; }
+.register-column .policy { margin-top: 0; }
+.name-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.register-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: center; margin-top: 4px; }
+.login-card .register-actions button { margin-top: 0; }
+.login-card .assigned-username { margin: 12px 0 0; color: #dfe3f7; }
+.login-card .ok-text { color: #6ee7b7; }
+@media (max-width: 760px) {
+  .register-columns, .register-actions { grid-template-columns: 1fr; }
+  .login-card.wide { padding: 24px 20px; }
+}
+@media (max-width: 420px) {
+  .name-fields { grid-template-columns: 1fr; }
 }
 .login-logo { width: 240px; display: block; margin: -12px auto 0 -28px; }
 .login-card .lead { color: #9aa3c7; margin: 0 0 24px; font-size: 0.92rem; }
@@ -555,13 +581,13 @@ details summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; mar
 /* "Continuar con Google": light button with Google's mark (their sign-in branding guidelines). */
 .login-card .or-divider { display: flex; align-items: center; gap: 12px; margin: 16px 0 8px; color: #8d96bd; font-size: 0.85rem; }
 .login-card .or-divider::before, .login-card .or-divider::after { content: ""; flex: 1; border-top: 1px solid var(--navy-700); }
-.login-card a.google-button {
+.login-card a.button.google-button {
   display: flex; width: 100%; justify-content: center; align-items: center; gap: 10px; padding: 10px; margin: 0;
   background: #ffffff; color: #1f1f1f; border: 1px solid #747775; border-radius: 8px; font-weight: 500; font-size: 0.95rem;
   text-decoration: none;
 }
-.login-card a.google-button:hover { background: #f2f2f2; }
-.login-card a.google-button:focus-visible { outline: 3px solid var(--violet-300); outline-offset: 2px; }
+.login-card a.button.google-button:hover { background: #f2f2f2; }
+.login-card a.button.google-button:focus-visible { outline: 3px solid var(--violet-300); outline-offset: 2px; }
 .login-card h2 { color: #eef0fa; font-size: 1.15rem; margin: 0 0 8px; }
 .login-card .code-input { font: 600 1.4rem/1 var(--font-mono); letter-spacing: 0.3em; text-align: center; }
 .login-card .policy { font-size: 0.82rem; color: #b8bfdd; margin: -4px 0 12px; }
@@ -585,33 +611,37 @@ details summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; mar
 .help-menu .menu { min-width: 240px; }
 .help-menu .menu button[role="menuitem"] { display: flex; align-items: center; gap: 10px; width: 100%; }
 .tour-scrim { z-index: 80; animation: tour-fade 0.2s ease-out; }
-.welcome-dialog { z-index: 81; top: 14vh; width: min(520px, calc(100vw - 32px)); animation: tour-rise-centered 0.28s ease-out; }
+.welcome-dialog { z-index: 81; top: 14vh; width: min(540px, calc(100vw - 32px)); animation: tour-rise-centered 0.28s ease-out; }
 .welcome-dialog .dialog-body p { margin: 0 0 10px; }
 .welcome-art { display: block; width: 100%; height: 64px; margin-bottom: 12px; }
 .tour-layer { position: fixed; inset: 0; z-index: 80; }
-.tour-backdrop { position: fixed; inset: 0; background: rgba(7, 11, 26, 0.62); animation: tour-fade 0.2s ease-out; }
+.tour-backdrop { position: fixed; inset: 0; background: rgba(5, 8, 23, 0.74); animation: tour-fade 0.2s ease-out; }
 .tour-spotlight {
-  position: fixed; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(7, 11, 26, 0.62);
+  position: fixed; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(5, 8, 23, 0.74);
   transition: top 0.32s ease, left 0.32s ease, width 0.32s ease, height 0.32s ease; pointer-events: none;
 }
 .tour-spotlight::after {
-  content: ""; position: absolute; inset: -3px; border-radius: 12px; border: 2px solid var(--violet-400);
+  content: ""; position: absolute; inset: -3px; border-radius: 12px; border: 2px solid var(--guide-cyan);
   animation: tour-pulse 1.6s ease-out infinite;
 }
 .tour-tip {
-  position: fixed; width: min(340px, calc(100vw - 24px)); background: var(--surface); color: var(--ink);
-  border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow-pop); padding: 16px 18px 14px;
+  position: fixed; width: min(380px, calc(100vw - 24px)); color: var(--ink); border-radius: 14px; padding: 16px 20px 16px;
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.25), 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 36px rgba(124, 58, 237, 0.35);
   animation: tour-rise 0.26s ease-out;
 }
 .tour-tip[data-side="right"] { animation-name: tour-slide; }
 .tour-tip:focus { outline: none; }
 .tour-tip h2 { font-size: 1.05rem; margin: 0 0 6px; }
 .tour-tip p { margin: 0 0 10px; color: var(--ink-2); font-size: 0.92rem; }
-.tour-tip .tour-count { color: var(--muted); font-size: 0.78rem; margin-bottom: 6px; letter-spacing: 0.02em; }
+.tour-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.tour-tip .tour-count { color: var(--muted); font-size: 0.78rem; margin: 0; letter-spacing: 0.02em; }
+.tour-art { display: block; width: 100%; height: 64px; margin: 2px 0 10px; border-radius: 10px; }
 .tour-progress { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0 12px; }
 .tour-progress .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border-strong); transition: background 0.2s, transform 0.2s; }
-.tour-progress .dot.done { background: var(--violet-400); }
-.tour-progress .dot.current { background: var(--accent); transform: scale(1.4); }
+.tour-progress { gap: 5px; }
+.tour-progress .dot { width: 14px; height: 4px; border-radius: 2px; }
+.tour-progress .dot.done { background: linear-gradient(90deg, var(--guide-violet), var(--guide-cyan)); }
+.tour-progress .dot.current { background: var(--guide-cyan); width: 24px; transform: none; box-shadow: 0 0 8px rgba(34, 211, 238, 0.7); }
 .tour-actions { display: flex; align-items: center; gap: 8px; }
 .tour-actions .spacer { flex: 1; }
 @keyframes tour-fade { from { opacity: 0; } to { opacity: 1; } }
@@ -619,6 +649,37 @@ details summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; mar
 @keyframes tour-rise-centered { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translateX(-50%); } }
 @keyframes tour-slide { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
 @keyframes tour-pulse { 0% { opacity: 0.9; transform: scale(1); } 70% { opacity: 0; transform: scale(1.08); } 100% { opacity: 0; transform: scale(1.08); } }
+
+/* Visual identity of the guide (tour, welcome, Ayuda header): violet -> cyan gradient border that
+   turns slowly, the "Guía" badge and a cyan accent for the progress. */
+:root { --guide-violet: #8b5cf6; --guide-cyan: #22d3ee; }
+@property --guide-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.guide-frame {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    conic-gradient(from var(--guide-angle), var(--guide-violet), var(--guide-cyan), #6366f1, var(--guide-violet)) border-box;
+  animation: guide-spin 6s linear infinite;
+}
+.tour-tip.guide-frame { animation: tour-rise 0.26s ease-out, guide-spin 6s linear infinite; }
+.welcome-dialog.guide-frame { animation: tour-rise-centered 0.28s ease-out, guide-spin 6s linear infinite; }
+@keyframes guide-spin { to { --guide-angle: 360deg; } }
+.guide-badge {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 0.72rem;
+  font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #fff;
+  background: linear-gradient(90deg, #7c3aed, #0e7490);
+}
+.welcome-dialog .guide-badge { margin-bottom: 10px; }
+.guide-hero {
+  position: relative; margin-bottom: 16px; padding: 16px 20px 4px; border-radius: 14px;
+  background: linear-gradient(120deg, rgba(139, 92, 246, 0.14), rgba(34, 211, 238, 0.1));
+  border: 1px solid rgba(139, 92, 246, 0.35);
+}
+.guide-hero::after {
+  content: ""; position: absolute; left: 20px; right: 20px; bottom: -1px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--guide-violet), var(--guide-cyan));
+}
+.guide-hero .page-header { margin-bottom: 8px; }
 
 .help-intro p { margin: 0 0 10px; }
 .help-toc { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
