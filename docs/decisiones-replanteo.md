@@ -542,3 +542,176 @@ calor pasó de RF-TAB-03 a RF-TAB-02. RF-ALE-01, RF-ALE-02 y RF-SIM-01 siguen ta
 retirados. Las filas que no son requisitos funcionales dicen «Soporte», «Interfaz» o el RNF que
 verifican; RF-EXP-01 a RF-EXP-03 quedan como requisitos del módulo experimental, fuera de los 24.
 Solo cambió documentación y comentarios: ningún nombre de prueba incluía estos identificadores.
+
+---
+
+# Correcciones del 03/12/2026: usuario asignado, nombre y apellido, inicio con el correo, fondo y guía
+
+Contrato **4.0.0** (78 operaciones), migración `0011`; esquema en `docs/db-schema.md`, sección 25;
+trazabilidad en `docs/TRAZABILIDAD.md`, sección 3i.
+
+## Decisiones
+
+### D33. Cuentas existentes sin nombre o con el nombre en un solo campo
+
+`nombreCompletoUsuario` se reemplaza por `nombresUsuario` y `apellidosUsuario` (3FN: el nombre
+completo se deriva). La migración separa el nombre en el **primer espacio**: la primera palabra es
+el nombre y el resto, el apellido. «Ana María Pérez» queda «Ana» / «María Pérez», porque no hay
+regla segura para distinguir un segundo nombre de un primer apellido. Se corrige en «Mi cuenta» o
+en «Usuarios». Un nombre de una palabra queda sin apellido; una cuenta sin nombre, sin los dos.
+**No se inventa nada:** a esas cuentas la interfaz les pide lo que falta en el próximo ingreso,
+con un diálogo que no se cierra sin guardar. Va antes de la bienvenida del recorrido y después del
+cambio obligatorio de contraseña. Las columnas admiten NULL solo por ellas. Toda cuenta nueva
+exige las dos y el servicio no deja borrarlas (422). Los nombres de usuario existentes **no
+cambian**.
+
+### D34. Regla del nombre de usuario
+
+`apellido + inicial del primer nombre` («villalbap»). Si está en uso y hay un segundo nombre, se
+agrega su inicial («villalbapd»). Si sigue en uso, o no hay segundo nombre, se agrega 2, 3, … al
+último candidato probado («villalbapd2», o «villalbap2»). Todo en minúsculas, sin tildes ni
+espacios (`ñ` → `n`), dentro de la regla de siempre (3 a 50 caracteres: minúsculas, números,
+punto, guion y guion bajo). Casos que la consigna no fija:
+
+- **Apellido compuesto:** cuenta el primero. Las partículas que lo inician quedan con él («de la
+  Fuente Pérez» → «delafuente»). De un apellido con guion se toma la parte anterior
+  («Pérez-Reverte» → «perez»).
+- **Nombres con partícula** («María del Carmen»): las partículas no aportan inicial (m, c).
+- **Sin nada utilizable** (un apellido sin letras latinas): se usa «usuario» como base. Los
+  candidatos de menos de 3 caracteres se saltean.
+- La base se corta a 46 caracteres para dejar lugar al sufijo.
+
+Implementación: `backend/app/services/usernames.py`; pruebas con nombres sintéticos en
+`tests/test_usernames.py`.
+
+### D35. Cuándo se asigna
+
+El nombre de usuario se genera y se **reserva al registrarse**: la columna sigue NOT NULL y
+UNIQUE, y dos solicitudes simultáneas no pueden quedar con el mismo. Al aprobar, el diálogo muestra
+la propuesta de la regla en ese momento (`username-suggestion` con `exclude_id`, para que el
+reservado de la misma persona no cuente como ocupado). Quien aprueba la puede editar con control
+en vivo de formato y unicidad. El botón «Aprobar» se habilita recién cuando el servicio la
+confirma. El servicio vuelve a validar al aprobar: 409 si está en uso, 422 si no cumple el
+formato. El cambio queda en la auditoría (`nombreUsuarioAnterior`). En el modo «abierto» el
+reservado es el definitivo: lo muestran la pantalla de éxito y el correo de bienvenida.
+
+### D36. Alta por un administrador
+
+El panel «Nuevo usuario» pide nombre(s) y apellido(s) y **propone** el nombre de usuario con la
+misma regla. El administrador lo puede cambiar, con el mismo control en vivo. Se mantiene el campo
+editable para no quitarle a quien administra una facultad que ya tenía. El CLI `create-admin` suma
+`--nombres` y `--apellidos`; en modo interactivo los pregunta. Si se automatiza con `stdin` sin
+pasarlos, la cuenta queda sin nombre y se lo pide la interfaz (D33).
+
+### D37. Inicio de sesión con usuario o correo
+
+El campo se llama «Usuario o correo». Si el texto tiene «@» se busca por correo (que es único);
+si no, por nombre de usuario. En el contrato el campo sigue llamándose `username`, para no romper
+clientes; solo crece hasta 320 caracteres. Mismo mensaje genérico. Los 5 intentos y los 15
+minutos de bloqueo se cuentan **en la fila de la cuenta**, así que alternar entre usuario y correo
+no da intentos extra. Un identificador que no existe no bloquea nada, como antes. La recuperación
+ya aceptaba los dos.
+
+### D38. Correos de aprobación y de bienvenida
+
+El correo de aprobación se envía después de aprobar. Dice el usuario asignado («Tu usuario es:
+villalbap») y que se puede entrar con ese usuario o con el correo. A las cuentas solo de Google
+se les dice que usen «Continuar con Google». En el modo «abierto» se envía un correo de bienvenida
+con el mismo contenido. El aviso a quienes aprueban muestra el usuario propuesto y aclara que se
+puede cambiar al aprobar.
+
+### D39. Google
+
+El nombre y el apellido salen de `given_name` y `family_name` del token de identidad. El
+formulario del motivo los muestra precargados y editables, y el nombre de usuario se arma con la
+misma regla. Reemplaza a la regla anterior, que lo tomaba del correo («maria.lopez», D23).
+
+### D40. Formulario de registro
+
+Tarjeta de 840 px en dos columnas: nombre(s), apellido(s) y correo a la izquierda; contraseña,
+confirmación y la lista de requisitos a la derecha; el motivo a lo ancho. Entra sin desplazarse en
+1920 × 1080 (lo verifica Playwright). Por debajo de 760 px se apila en una columna. El orden del
+DOM es el de lectura, así que el orden de tabulación no cambia. Las etiquetas y los errores siguen
+junto a cada campo. El chequeo «no es igual al nombre de usuario» queda como aviso neutro («lo
+comprueba el servidor al guardar»), porque la persona no conoce todavía su usuario. El servicio
+sigue rechazando una contraseña igual al usuario asignado.
+
+### D41. Fondo animado de las pantallas públicas
+
+`components/AuthBackground.tsx` dibuja en un `<canvas>` propio, sin bibliotecas (CSP estricta):
+
+- una malla curva en perspectiva, como un espacio-tiempo deformado, con un «pozo» que deriva
+  despacio;
+- nodos luminosos que orbitan el pozo, unidos por líneas tenues cuando están cerca (un guiño a
+  los qubits entrelazados);
+- la paleta de la marca: azul marino, violeta y un toque de cian.
+
+**Reacción al mouse:** paralaje suave de toda la malla y una deformación local que la junta
+debajo del puntero.
+
+**Presupuesto:**
+
+- hasta 30 cuadros por segundo;
+- resolución de dibujo topada en 1,5× la del dispositivo;
+- nada mientras la pestaña está oculta (`visibilitychange`);
+- con `prefers-reduced-motion`, un único cuadro quieto, siempre el mismo: generador
+  pseudoaleatorio con semilla 42 e instante fijo.
+
+**Maquetación:** el canvas es `position: fixed`, `aria-hidden` y `pointer-events: none`, así que no
+desplaza nada. La tarjeta queda al 90 % de opacidad con `backdrop-filter: blur(6px)` y conserva
+el contraste AA que ya verificaba la suite. Con el tema claro, la escena usa una variante clara;
+la tarjeta sigue oscura, como antes.
+
+### D42. Identidad visual de la guía
+
+El recorrido, la bienvenida y la cabecera de Ayuda comparten un lenguaje propio:
+
+- **Borde:** degradé violeta → cian que gira despacio (`@property --guide-angle`; donde no se
+  soporta, queda quieto).
+- **Insignia:** «Guía» con brújula.
+- **Progreso:** acento cian en lugar del violeta de la aplicación.
+- **Ilustración:** una pequeña animación por paso, la de su sección, la misma que en Ayuda.
+- **Tooltip:** más grande (380 px), con halo, sobre un atenuado más oscuro (74 %).
+
+`prefers-reduced-motion` detiene todo por la regla global ya existente. Las ilustraciones del
+paso son `aria-hidden`: el texto del paso ya dice lo mismo.
+
+### D43. Lema
+
+«Plataforma de experimentación para comparar clasificadores clásicos y cuánticos simulados en la
+detección de intrusiones de red» reemplaza al subtítulo «híbrida». Se buscó «híbrid» en la
+interfaz, los correos, los PDF y el README. Quedaba en el subtítulo del inicio de sesión y en el
+pie de los correos de recuperación (corregidos). `docs/PROMPT_CLAUDE_CODE.md` lo conserva porque es
+la especificación histórica.
+
+### D44. Contrato 4.0.0
+
+Versión mayor porque el cuerpo de `POST /api/auth/register` cambia de forma incompatible: ya no
+recibe `username` y pide los nombres. Suma 2 operaciones (`username-suggestion`,
+`username-check`): 78 en total. **Pendiente de revisión por la autora**, como 3.0.0 a 3.2.0.
+
+## Verificación (03/12/2026)
+
+| Comprobación | Resultado |
+|---|---|
+| Servicio (`make test-backend`) | **347 pasaron** (eran 325): `test_usernames.py` nuevo, `test_0011_…`, aprobación con el usuario editado y contenido del correo |
+| Módulo experimental (`make test-exp`) | **150 pasaron** (sin cambios) |
+| Interfaz (Vitest) | **97 pasaron** (eran 91; `identity.test.tsx` nuevo) |
+| `make lint` | sin errores |
+| Playwright (`make e2e`, Chromium, Firefox y Edge) | **145 pasaron**, 12 omitidas (capturas, solo a pedido) |
+| `make up` | `0011` aplicada sobre la base real (`Running upgrade 0010 -> 0011`); autocomprobación correcta, los 6 modelos activos cargados |
+| Ítem 7 a: tiempos totales | El Panel y la tabla de comparación muestran el total (búsqueda en CV + ajuste final + kernel final). Binaria 4000/20 %: RF **27,8 s** (27,0 + 0,8), XGBoost 6,7 s, QSVC **47 min 43 s** (2747,2 + 0,2 + 115,3 s = 2862,7 s ≈ 47,7 min). Ya estaba bien; lo afirma `capturas.spec.ts` (`docs/capturas/panel-tiempos.png`) |
+| Ítem 7 b: campana | No aparece en el encabezado (ni en Vitest, `nav.test`, ni en la captura) |
+| Google | El registro de la API dice «Inicio de sesión con Google: configurado». La autocomprobación informa `PUBLIC_ORIGIN = https://localhost, https://risqit.tail238367.ts.net`. La URI de redirección que arma la aplicación, pedida con cada `Host`, es exactamente `https://localhost/api/auth/google/callback` y `https://risqit.tail238367.ts.net/api/auth/google/callback`: coinciden con las registradas. No se abrió `.env`. Botón visible en inicio de sesión y registro (`docs/capturas/google-*.png`, tomadas contra la instalación real, sin iniciar sesión) |
+
+**Corrección encontrada al verificar:** el botón «Continuar con Google» se veía en blanco. La
+regla posterior `.login-card a.button { color: #fff }` pintaba el texto blanco sobre el fondo
+blanco. Venía de la versión 3.2.0 y no se había visto porque, sin Google configurado, el botón no
+aparece. Ahora el selector es más específico y `tour.spec.ts` comprueba el color. Además, la pila
+de e2e vacía `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (`docker-compose.e2e.yml`) para no usar
+nunca el cliente real.
+
+Capturas en `docs/capturas/`: `inicio-sesion.png`, `crear-cuenta.png` (1920 × 1080),
+`recorrido-paso.png`, `panel-tiempos.png` (pila de e2e, usuarios sintéticos; `make capturas`),
+`google-inicio-sesion.png` y `google-crear-cuenta.png` (instalación real, solo pantallas públicas).
+Pendiente de la autora: revisar el contrato 4.0.0 y probar el inicio con Google.

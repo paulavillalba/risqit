@@ -50,12 +50,14 @@ Cualquiera puede levantar su propia instalación (un investigador solo, un curso
 
 | Modo | Qué pasa con «Crear cuenta» |
 |---|---|
-| **Con aprobación** (por defecto) | Cualquiera pide una cuenta (usuario, correo, contraseña propia, nombre opcional y para qué va a usar la plataforma). Queda **pendiente** y no puede iniciar sesión hasta que alguien con «gestionar usuarios» la apruebe (eligiendo el perfil; Investigador por defecto) o la rechace, en **Usuarios → Solicitudes**. Les llega un correo a quienes aprueban, y al solicitante cuando se resuelve. |
-| **Abierto** | La cuenta queda activa apenas se crea, con el perfil Investigador. |
+| **Con aprobación** (por defecto) | Cualquiera pide una cuenta (nombre(s), apellido(s), correo, contraseña propia y para qué va a usar la plataforma). Queda **pendiente** y no puede iniciar sesión hasta que alguien con «gestionar usuarios» la apruebe (eligiendo el perfil, Investigador por defecto, y revisando el nombre de usuario que propone RisQit, que se puede cambiar) o la rechace, en **Usuarios → Solicitudes**. Les llega un correo a quienes aprueban, y al solicitante cuando se resuelve (con su usuario). |
+| **Abierto** | La cuenta queda activa apenas se crea, con el perfil Investigador; el usuario asignado se muestra al terminar y llega en el correo de bienvenida. |
 | **Cerrado** | No aparece «Crear cuenta»: solo los administradores dan de alta usuarios. |
 
 Para un investigador solo: «Cerrado» si nadie más va a usar la instalación, o «Abierto» si la
-comparte con gente de confianza. Quien se registra elige su contraseña (misma política), así que no
+comparte con gente de confianza. **El nombre de usuario lo asigna RisQit:** apellido + inicial del
+primer nombre («villalbap»); si está en uso, se suma la inicial del segundo nombre («villalbapd») y
+después 2, 3, … Se puede iniciar sesión con ese usuario **o con el correo**. Quien se registra elige su contraseña (misma política), así que no
 se le pide cambiarla en el primer ingreso; las cuentas creadas por un administrador sí. El
 formulario admite 10 intentos por dirección IP cada 15 minutos y todo queda en la auditoría.
 
@@ -65,7 +67,7 @@ formulario admite 10 intentos por dirección IP cada 15 minutos y todo queda en 
 cp .env.example .env      # completá los valores CHANGE_ME (contraseñas y secretos aleatorios)
 make certs                # certificado TLS autofirmado en infra/certs/
 make up                   # construye y levanta todo: https://localhost
-make create-admin         # primer usuario, con el perfil Administrador (pide la contraseña)
+make create-admin         # primer usuario, con el perfil Administrador (pide nombre, apellido y contraseña)
 ```
 
 `make up` copia el conjunto de prueba común (`make testset`: solo `test.parquet` y `schema.json`
@@ -231,10 +233,10 @@ verificado). Para crear el cliente en Google Cloud:
 
 Cómo se comporta:
 
-- **Primera vez con Google:** se pide solo «¿Para qué vas a usar la plataforma?» y la cuenta se
-  crea según `registro_usuarios` (con aprobación: pendiente; abierto: activa con Investigador;
-  cerrado: no se crea). El nombre de usuario sale del correo (`maria.lopez`, o `maria.lopez-2` si
-  ya existe).
+- **Primera vez con Google:** se piden el nombre y el apellido (precargados desde Google,
+  editables) y «¿Para qué vas a usar la plataforma?»; la cuenta se crea según `registro_usuarios`
+  (con aprobación: pendiente; abierto: activa con Investigador; cerrado: no se crea). El nombre de
+  usuario sigue la misma regla que el formulario (apellido + inicial).
 - **Ya hay una cuenta con ese correo** (creada por un administrador o con el formulario): no se
   vincula sola. Hay que iniciar sesión **una vez con la contraseña** de esa cuenta en el mismo
   navegador (dentro de los 15 minutos); ahí queda vinculada y desde entonces sirven las dos formas.

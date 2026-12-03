@@ -119,7 +119,8 @@ Notación: **PK** clave primaria · **FK** clave foránea · **NN** `NOT NULL` �
 | `idUsuario` | bigint | ✓ | **PK** |
 | `idPerfil` | bigint | ✓ | **FK** → `perfil` `ON DELETE RESTRICT` |
 | `nombreUsuario` | text | ✓ | `ck`: `^[a-z0-9._-]{3,50}$` (se guarda en minúsculas); **UQ** |
-| `nombreCompletoUsuario` | text |  | Opcional (contrato 2.3.0, migración `0004`); `ck`: 1–100 caracteres, sin espacios en los extremos |
+| `nombresUsuario` | text |  | Nombre(s) (contrato 4.0.0, migración `0011`; reemplaza a `nombreCompletoUsuario`); `ck`: 1–100 caracteres, sin espacios en los extremos. Obligatorio en toda cuenta nueva; NULL solo en cuentas migradas a las que les falta (sección 25) |
+| `apellidosUsuario` | text |  | Apellido(s) (contrato 4.0.0, migración `0011`); mismas reglas que `nombresUsuario` |
 | `hashContrasenaUsuario` | text | ✓ | Cadena PHC de Argon2id (incluye sal y parámetros) |
 | `activoUsuario` | boolean | ✓ | `true` |
 | `intentosFallidosUsuario` | smallint | ✓ | `0`; `ck`: ≥ 0 |
@@ -361,7 +362,8 @@ erDiagram
         bigint idUsuario PK
         bigint idPerfil FK
         text nombreUsuario UK
-        text nombreCompletoUsuario
+        text nombresUsuario
+        text apellidosUsuario
         text hashContrasenaUsuario
         boolean activoUsuario
         smallint intentosFallidosUsuario
@@ -1112,3 +1114,59 @@ espera en este navegador) y `POST /api/auth/google/register` (solo el motivo), t
 `google` y `tour_completed`; `UserOut` suma `google` y `has_password`. Una cuenta sin contraseña
 local recibe 400 en `POST /api/auth/password` y 422 en `POST /api/users/{id}/recovery`; la
 recuperación pública no le envía nada (`motivo: sin_contrasena_local`).
+
+## 25. Cambios del contrato 4.0.0 (03/12/2026): nombre y apellido, usuario asignado e inicio con el correo
+
+Migración `0011`. El nombre de usuario ya no lo elige la persona: lo asigna RisQit a partir del
+apellido y del nombre. Por eso hacen falta por separado. Decisiones y motivos:
+`docs/decisiones-replanteo.md` (sección «Correcciones del 03/12», D33 a D44). Resultado:
+**17 tablas** (sin tablas nuevas), **78 operaciones** (eran 76), 14 parámetros. Requisitos:
+RF-AUT-01, RF-AUT-04, RF-AUT-05, RF-USR-01 y RF-USR-02 (`docs/TRAZABILIDAD.md`, sección 3i).
+
+1. **`usuario`**: `nombresUsuario` y `apellidosUsuario` reemplazan a `nombreCompletoUsuario`.
+
+| Columna | Tipo | NN | Por defecto / restricción |
+|---|---|:---:|---|
+| `nombresUsuario` | text |  | `ck_usuario_nombres`: 1 a 100 caracteres, sin espacios en los extremos |
+| `apellidosUsuario` | text |  | `ck_usuario_apellidos`: ídem |
+| ~~`nombreCompletoUsuario`~~ | | | **se elimina** junto con `ck_usuario_nombre_completo` |
+
+   - **3FN:** el nombre completo («Nombres Apellidos») se deriva de las dos columnas y ya no se
+     guarda. Las dos dependen solo de `idUsuario`.
+   - **Por qué admiten NULL:** solo por las cuentas anteriores a `0011`. Toda cuenta nueva
+     (formulario, Google o alta por un administrador) exige las dos y el servicio no deja
+     borrarlas. Una restricción NOT NULL obligaría a inventar un nombre para las cuentas viejas.
+   - **Migración de los datos:** el nombre completo se separa en el primer espacio. La primera
+     palabra queda como nombre y el resto como apellido(s): «Ana Pérez» queda «Ana» / «Pérez». No
+     hay forma segura de distinguir un segundo nombre de un primer apellido; se corrige en «Mi
+     cuenta» o en «Usuarios». Un nombre de una sola palabra queda como nombre, sin apellido. Una
+     cuenta sin nombre queda con las dos columnas vacías. En esos casos la interfaz pide lo que
+     falta en el próximo ingreso, en un diálogo que no se puede cerrar sin completarlo
+     (`Me.name_missing`).
+   - **`nombreUsuario` no cambia:** las cuentas existentes conservan el suyo. La regla nueva se
+     aplica a las cuentas que se crean desde ahora.
+2. **`downgrade`:** reconstruye `nombreCompletoUsuario` con `concat_ws(' ', nombres, apellidos)`
+   (NULL si las dos están vacías) y su restricción, y quita las dos columnas.
+
+**Contrato 4.0.0** (mayor: cambia el cuerpo de `POST /api/auth/register`):
+
+- `POST /api/auth/register` pide `given_names`, `surnames`, `email`, `password` y `reason`; ya
+  **no** recibe `username`. RisQit lo asigna al registrar y lo reserva. En el modo «abierto» la
+  respuesta lo trae en `username`.
+- `POST /api/auth/login`: `username` acepta el **nombre de usuario o el correo** (hasta 320
+  caracteres). El mensaje genérico, los 5 intentos y los 15 minutos de bloqueo son los mismos y se
+  cuentan por cuenta, se entre con uno o con otro.
+- `POST /api/auth/google/register` pide además `given_names` y `surnames`. Vienen de
+  `given_name` / `family_name` del perfil de Google y se pueden corregir.
+  `GET /api/auth/google/pending` los devuelve.
+- `POST /api/users` pide `given_names` y `surnames`; `PATCH /api/users/{id}` y
+  `PATCH /api/auth/me` los cambian uno por uno, sin poder borrarlos (422). `UserOut` y `Me` suman
+  `given_names`, `surnames` y el derivado `full_name`; `Me` suma `name_missing`.
+- `POST /api/users/{id}/approve` acepta `username` opcional: el que propone la regla, editado por
+  quien aprueba. Si falta, queda el reservado. Devuelve 409 si está en uso y 422 si no cumple el
+  formato. Se audita el anterior en `nombreUsuarioAnterior`.
+- **Nuevas** (permiso `gestionar_usuarios`): `GET /api/users/username-suggestion` (`given_names`,
+  `surnames`, `exclude_id`), con la propuesta de la regla, y `GET /api/users/username-check`
+  (`username`, `exclude_id`), que devuelve `ok` y el motivo. Las usa el control en vivo de la
+  interfaz.
+
