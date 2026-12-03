@@ -180,6 +180,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/me/tour": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Tour
+         * @description Recorrido guiado: lo marca como terminado (o salteado), o lo vuelve a ofrecer («Ver
+         *     recorrido de nuevo»). Solo afecta a la propia cuenta.
+         */
+        put: operations["update_tour_api_auth_me_tour_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/password": {
         parameters: {
             query?: never;
@@ -195,6 +216,96 @@ export interface paths {
          *     obligatorio del primer ingreso (o después de un restablecimiento por un administrador).
          */
         post: operations["change_password_api_auth_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/google/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Google Start
+         * @description «Continuar con Google»: redirige a Google con el flujo de código de autorización (PKCE
+         *     S256, `state` y `nonce` en una cookie firmada que dura 10 minutos). 404 si no está
+         *     configurado.
+         */
+        get: operations["google_start_api_auth_google_start_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Google Callback
+         * @description Vuelta de Google. Valida `state`, canjea el código y valida el token de identidad
+         *     (firma, emisor, audiencia, vencimiento, `nonce` y correo verificado). Redirige a `/` con la
+         *     sesión iniciada, a `/registro/google` (cuenta nueva: falta para qué la va a usar) o a
+         *     `/login?google=…` (pendiente, rechazada, vincular, cerrado, cancelado, correo_no_verificado,
+         *     otra_cuenta o error). Queda auditado.
+         */
+        get: operations["google_callback_api_auth_google_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/google/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Google Pending
+         * @description La identidad de Google que espera la contraseña (vincular) o el motivo (registro), por
+         *     15 minutos, en este navegador. 404 si no hay ninguna.
+         */
+        get: operations["google_pending_api_auth_google_pending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/google/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Google Register
+         * @description Cuenta nueva con Google: solo pide para qué va a usar la plataforma. Sigue
+         *     `registro_usuarios` (con_aprobacion: pendiente; abierto: activa con Investigador y con la
+         *     sesión ya iniciada; cerrado: 403). Sin contraseña local; el nombre de usuario sale del
+         *     correo. Mismo límite por IP y misma auditoría que el registro con formulario.
+         */
+        post: operations["google_register_api_auth_google_register_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1860,12 +1971,32 @@ export interface components {
          * EventType
          * @enum {string}
          */
-        EventType: "inicio_sesion" | "inicio_sesion_fallido" | "bloqueo_usuario" | "cierre_sesion" | "cambio_contrasena" | "alta_usuario" | "modificacion_usuario" | "desactivacion_usuario" | "alta_perfil" | "modificacion_perfil" | "desactivacion_perfil" | "cambio_permisos_perfil" | "registro_modelo" | "rechazo_artefacto" | "cambio_modelo_activo" | "cambio_configuracion" | "clasificacion_lote" | "acceso_denegado" | "carga_conjunto" | "eliminacion_conjunto" | "alta_entrenamiento" | "fin_entrenamiento" | "alta_clasificacion_conjunto" | "cambio_estado_alerta" | "asignacion_alerta" | "comentario_alerta" | "retroalimentacion" | "inicio_simulacion" | "fin_simulacion" | "exportacion" | "solicitud_recuperacion" | "restablecimiento_contrasena" | "envio_correo" | "fallo_envio_correo" | "cambio_contrasena_obligatorio" | "desbloqueo_usuario" | "rechazo_entrenamiento" | "solicitud_registro" | "aprobacion_registro" | "rechazo_registro" | "modificacion_entrenamiento";
+        EventType: "inicio_sesion" | "inicio_sesion_fallido" | "bloqueo_usuario" | "cierre_sesion" | "cambio_contrasena" | "alta_usuario" | "modificacion_usuario" | "desactivacion_usuario" | "alta_perfil" | "modificacion_perfil" | "desactivacion_perfil" | "cambio_permisos_perfil" | "registro_modelo" | "rechazo_artefacto" | "cambio_modelo_activo" | "cambio_configuracion" | "clasificacion_lote" | "acceso_denegado" | "carga_conjunto" | "eliminacion_conjunto" | "alta_entrenamiento" | "fin_entrenamiento" | "alta_clasificacion_conjunto" | "cambio_estado_alerta" | "asignacion_alerta" | "comentario_alerta" | "retroalimentacion" | "inicio_simulacion" | "fin_simulacion" | "exportacion" | "solicitud_recuperacion" | "restablecimiento_contrasena" | "envio_correo" | "fallo_envio_correo" | "cambio_contrasena_obligatorio" | "desbloqueo_usuario" | "rechazo_entrenamiento" | "solicitud_registro" | "aprobacion_registro" | "rechazo_registro" | "modificacion_entrenamiento" | "inicio_sesion_google" | "vinculacion_google";
         /**
          * FlowOrigin
          * @enum {string}
          */
         FlowOrigin: "prueba" | "manual" | "lote" | "simulacion";
+        /** GoogleRegisterRequest */
+        GoogleRegisterRequest: {
+            /**
+             * Reason
+             * @description «¿Para qué vas a usar la plataforma?» (hasta 500 caracteres).
+             */
+            reason: string;
+        };
+        /** GoogleWaiting */
+        GoogleWaiting: {
+            /**
+             * Purpose
+             * @description vincular: ya hay una cuenta con ese correo y se vincula al iniciar sesión con su contraseña; registro: cuenta nueva, falta «¿Para qué vas a usar la plataforma?».
+             */
+            purpose: string;
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string | null;
+        };
         /** GridPoint */
         GridPoint: {
             model_type: components["schemas"]["ModelType"];
@@ -2100,6 +2231,24 @@ export interface components {
              * @default false
              */
             must_change_password: boolean;
+            /**
+             * Has Password
+             * @description Tiene contraseña local (false: cuenta creada con Google; no puede cambiarla ni recuperarla).
+             * @default true
+             */
+            has_password: boolean;
+            /**
+             * Google
+             * @description Inicia sesión con Google (cuenta creada o vinculada).
+             * @default false
+             */
+            google: boolean;
+            /**
+             * Tour Completed
+             * @description Ya terminó (o salteó) el recorrido guiado; false: la interfaz ofrece la bienvenida al entrar.
+             * @default true
+             */
+            tour_completed: boolean;
         };
         /** MeUpdate */
         MeUpdate: {
@@ -2522,6 +2671,12 @@ export interface components {
         RegistrationInfo: {
             /** @description con_aprobacion: la cuenta espera la aprobación de un administrador; abierto: queda activa con el perfil Investigador; cerrado: no hay registro (la pantalla de inicio de sesión oculta «Crear cuenta»). */
             mode: components["schemas"]["RegistrationMode"];
+            /**
+             * Google
+             * @description «Continuar con Google» disponible (GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET configurados).
+             * @default false
+             */
+            google: boolean;
         };
         /**
          * RegistrationMode
@@ -2704,6 +2859,14 @@ export interface components {
             train_s?: components["schemas"]["MetricValue"] | null;
             train_kernel_s?: components["schemas"]["MetricValue"] | null;
             inference_ms?: components["schemas"]["MetricValue"] | null;
+        };
+        /** TourUpdate */
+        TourUpdate: {
+            /**
+             * Completed
+             * @description true: terminó o salteó el recorrido; false: «Ver recorrido de nuevo».
+             */
+            completed: boolean;
         };
         /**
          * TrafficClass
@@ -2913,6 +3076,18 @@ export interface components {
              * @description Motivo del rechazo, si quien rechazó lo escribió.
              */
             rejection_reason?: string | null;
+            /**
+             * Google
+             * @description Inicia sesión con Google (cuenta creada o vinculada).
+             * @default false
+             */
+            google: boolean;
+            /**
+             * Has Password
+             * @description Tiene contraseña local (false: cuenta creada con Google; la recuperación no se aplica).
+             * @default true
+             */
+            has_password: boolean;
         };
         /** UserProfile */
         UserProfile: {
@@ -3418,6 +3593,57 @@ export interface operations {
             };
         };
     };
+    update_tour_api_auth_me_tour_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TourUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     change_password_api_auth_password_post: {
         parameters: {
             query?: never;
@@ -3467,6 +3693,243 @@ export interface operations {
             };
             /** @description Los datos no son válidos (el mensaje dice cuál). */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    google_start_api_auth_google_start_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirección a Google. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El recurso no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    google_callback_api_auth_google_callback_get: {
+        parameters: {
+            query?: {
+                code?: string | null;
+                state?: string | null;
+                error?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirección a la interfaz. */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El recurso no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    google_pending_api_auth_google_pending_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleWaiting"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El recurso no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    google_register_api_auth_google_register_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleRegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterResult"];
+                };
+            };
+            /** @description Pedido incorrecto. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El recurso no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Los datos no son válidos (el mensaje dice cuál). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Demasiados pedidos en poco tiempo. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

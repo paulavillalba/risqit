@@ -133,8 +133,21 @@ def authenticate(db: Session, username: str, password: str, request: Request) ->
 
     user.failed_attempts = 0
     user.locked_until = None
-    if passwords.needs_rehash(user.password_hash):
+    if user.password_hash and passwords.needs_rehash(user.password_hash):
         user.password_hash = passwords.hash_password(password)
+    return start_session(db, user, request)
+
+
+def start_session(
+    db: Session,
+    user: User,
+    request: Request | None,
+    *,
+    event: EventType = EventType.LOGIN,
+    detail: dict | None = None,
+) -> str:
+    """Open a server-side session for an account already allowed to log in; audited."""
+    current = now()
     token = tokens.new_token()
     db.add(
         UserSession(
@@ -144,7 +157,7 @@ def authenticate(db: Session, username: str, password: str, request: Request) ->
             last_activity_at=current,
         )
     )
-    audit.record(db, EventType.LOGIN, user_id=user.id, request=request)
+    audit.record(db, event, user_id=user.id, request=request, detail=detail)
     return token
 
 

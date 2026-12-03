@@ -24,6 +24,11 @@ dependencies = [
     "xgboost-cpu==3.4.1",
     "qiskit==2.6.2",
     "qiskit-machine-learning==0.9.1",
+    # "Continuar con Google" (OpenID Connect, contract 3.2.0): authorization code flow with PKCE
+    # (Authlib) and ID-token validation (joserfc, same maintainer); httpx is Authlib's client.
+    "authlib==1.9.11",
+    "joserfc==1.8.0",
+    "httpx==0.28.1",
 ]
 
 [dependency-groups]

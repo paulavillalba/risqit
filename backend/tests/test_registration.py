@@ -52,7 +52,7 @@ def admin_with_email(db, username: str = "synthetic-admin"):
 
 def test_default_mode_is_with_approval_and_public(client, db):
     r = client.get("/api/auth/registration")
-    assert r.status_code == 200 and r.json() == {"mode": "con_aprobacion"}
+    assert r.status_code == 200 and r.json() == {"mode": "con_aprobacion", "google": False}
     assert registration.current_mode(db).value == "con_aprobacion"
 
 
@@ -89,7 +89,7 @@ def test_with_approval_creates_a_pending_account_that_cannot_log_in(client, db):
 
 def test_open_mode_activates_with_investigador(client, db):
     set_mode(db, "abierto")
-    assert client.get("/api/auth/registration").json() == {"mode": "abierto"}
+    assert client.get("/api/auth/registration").json()["mode"] == "abierto"
     r = register(client, "synthetic-beto")
     assert r.status_code == 201 and r.json()["state"] == "activo"
     beto = user(db, "synthetic-beto")
@@ -116,7 +116,7 @@ def test_open_mode_falls_back_to_pending_without_investigador(client, db):
 
 def test_closed_mode_refuses_with_403_and_audits(client, db):
     set_mode(db, "cerrado")
-    assert client.get("/api/auth/registration").json() == {"mode": "cerrado"}
+    assert client.get("/api/auth/registration").json()["mode"] == "cerrado"
     r = register(client, "synthetic-dora")
     assert r.status_code == 403 and "cerrado" in r.json()["detail"]
     assert db.execute(select(User).where(User.username == "synthetic-dora")).first() is None

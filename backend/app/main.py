@@ -134,6 +134,10 @@ async def lifespan(_: FastAPI):
     if settings.registry_autoload:
         configure_logging()
         log.info("Orígenes permitidos: %s", ", ".join(settings.allowed_origins))
+        log.info(
+            "Inicio de sesión con Google: %s",
+            "configurado" if settings.google_enabled else "no configurado (botón oculto)",
+        )
         selfcheck.clear_status()  # a report from a previous run never passes the self-check
         if start_registry() and settings.mount_restart_seconds > 0:
             _restart_for_mounts(settings.mount_restart_seconds)
@@ -142,7 +146,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="RisQit API",
-    version="3.1.0",  # frozen contract (docs/openapi.json)
+    version="3.2.0",  # frozen contract (docs/openapi.json)
     description=(
         "Plataforma de experimentación para comparar clasificadores clásicos y cuánticos "
         "simulados en la detección de intrusiones de red (CIC-IDS2017)."

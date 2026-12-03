@@ -495,3 +495,50 @@ def test_0009_registration_state_and_training_names(empty_db):
         columns = {c["name"] for c in inspect(conn).get_columns("usuario")}
         assert "estadoUsuario" not in columns
     engine.dispose()
+
+
+def test_0010_google_subject_optional_password_and_tour(empty_db):
+    """0010 keeps every existing password, lets an account have only a Google subject (never
+    neither), offers the tour to everybody once, and goes back down only without Google-only
+    accounts. Synthetic data."""
+    cfg = alembic_config(empty_db)
+    command.upgrade(cfg, "0009")
+    engine = create_engine(empty_db)
+    insert = (
+        'INSERT INTO usuario ("idPerfil", "nombreUsuario", "hashContrasenaUsuario", '
+        '"sujetoGoogleUsuario") SELECT "idPerfil", :n, :h, :s FROM perfil '
+        "WHERE \"nombrePerfil\" = 'Investigador'"
+    )
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                'INSERT INTO usuario ("idPerfil", "nombreUsuario", "hashContrasenaUsuario") '
+                "SELECT \"idPerfil\", 'synthetic-old', 'x' FROM perfil "
+                "WHERE \"nombrePerfil\" = 'Investigador'"
+            )
+        )
+    command.upgrade(cfg, "0010")
+    with engine.begin() as conn:
+        assert conn.execute(
+            text(
+                'SELECT "hashContrasenaUsuario", "sujetoGoogleUsuario", "fechaRecorridoUsuario" '
+                "FROM usuario"
+            )
+        ).one() == ("x", None, None)
+        conn.execute(text(insert), {"n": "synthetic-google", "h": None, "s": "sub-sintetico"})
+    for params in (
+        {"n": "synthetic-none", "h": None, "s": None},  # no credential at all
+        {"n": "synthetic-dup", "h": None, "s": "sub-sintetico"},  # same Google account
+        {"n": "synthetic-empty", "h": None, "s": ""},
+    ):
+        with pytest.raises(DBAPIError), engine.begin() as conn:
+            conn.execute(text(insert), params)
+    with pytest.raises(RuntimeError, match="creadas con Google"):
+        command.downgrade(cfg, "0009")
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM usuario WHERE \"nombreUsuario\" = 'synthetic-google'"))
+    command.downgrade(cfg, "0009")
+    with engine.begin() as conn:
+        columns = {c["name"] for c in inspect(conn).get_columns("usuario")}
+        assert "sujetoGoogleUsuario" not in columns and "fechaRecorridoUsuario" not in columns
+    engine.dispose()

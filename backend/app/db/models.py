@@ -185,6 +185,15 @@ class User(Base):
             'AND "motivoRechazoUsuario" = btrim("motivoRechazoUsuario"))',
             name="motivo_rechazo",
         ),
+        # Contract 3.2.0 (migration 0010): an account created with Google has no local password.
+        CheckConstraint(
+            '"hashContrasenaUsuario" IS NOT NULL OR "sujetoGoogleUsuario" IS NOT NULL',
+            name="credencial",
+        ),
+        CheckConstraint(
+            '"sujetoGoogleUsuario" IS NULL OR char_length("sujetoGoogleUsuario") BETWEEN 1 AND 255',
+            name="sujeto_google",
+        ),
     )
 
     id: Mapped[int] = pk("idUsuario")
@@ -194,7 +203,8 @@ class User(Base):
     username: Mapped[str] = mapped_column("nombreUsuario", Text, nullable=False, unique=True)
     # Optional display name (contract 2.3.0); the username stays the login identifier.
     full_name: Mapped[str | None] = mapped_column("nombreCompletoUsuario", Text)
-    password_hash: Mapped[str] = mapped_column("hashContrasenaUsuario", Text, nullable=False)
+    # NULL only for an account created with "Continuar con Google" (contract 3.2.0).
+    password_hash: Mapped[str | None] = mapped_column("hashContrasenaUsuario", Text)
     active: Mapped[bool] = mapped_column(
         "activoUsuario", Boolean, nullable=False, server_default=text("true")
     )
@@ -233,6 +243,11 @@ class User(Base):
     )
     registration_reason: Mapped[str | None] = mapped_column("motivoRegistroUsuario", Text)
     rejection_reason: Mapped[str | None] = mapped_column("motivoRechazoUsuario", Text)
+    # Contract 3.2.0 (migration 0010): the Google account ("sub" claim of the ID token) this
+    # account logs in with, and when the user finished (or skipped) the guided tour (NULL: the
+    # welcome is offered on the next login).
+    google_subject: Mapped[str | None] = mapped_column("sujetoGoogleUsuario", Text, unique=True)
+    tour_completed_at: Mapped[datetime | None] = mapped_column("fechaRecorridoUsuario", TS)
 
     profile: Mapped[Profile] = relationship(lazy="joined", innerjoin=True)
 

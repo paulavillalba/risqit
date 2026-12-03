@@ -123,6 +123,9 @@ def request_recovery(
         reason = "usuario_inactivo"
     elif not user.email:
         reason = "sin_correo"
+    elif user.password_hash is None:
+        # Created with "Continuar con Google" (contract 3.2.0): there is no password to recover.
+        reason = "sin_contrasena_local"
     elif _recent(db, AuditEvent.user_id == user.id) >= MAX_PER_ACCOUNT:
         reason = "limite_cuenta"
     if reason is not None:

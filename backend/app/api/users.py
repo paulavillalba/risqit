@@ -57,6 +57,14 @@ class UserOut(BaseModel):
     rejection_reason: str | None = Field(
         default=None, description="Motivo del rechazo, si quien rechazó lo escribió."
     )
+    google: bool = Field(
+        default=False, description="Inicia sesión con Google (cuenta creada o vinculada)."
+    )
+    has_password: bool = Field(
+        default=True,
+        description="Tiene contraseña local (false: cuenta creada con Google; la recuperación "
+        "no se aplica).",
+    )
 
 
 class ApproveRequest(BaseModel):
@@ -124,6 +132,8 @@ def _out(user: User, last_login: datetime | None = None) -> UserOut:
         state=user.state,
         registration_reason=user.registration_reason,
         rejection_reason=user.rejection_reason,
+        google=user.google_subject is not None,
+        has_password=user.password_hash is not None,
     )
 
 
@@ -365,6 +375,13 @@ def send_recovery(user_id: int, request: Request, ctx: CanManageUsers, db: DB) -
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "El usuario no tiene correo: cargalo con «Editar» antes de enviar la recuperación.",
+        )
+    if user.password_hash is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "La cuenta entra con Google y no tiene contraseña local: no hay nada que recuperar. "
+            "Si perdió el acceso a Google, podés ponerle una contraseña con «Restablecer "
+            "contraseña».",
         )
     job = recovery.request_recovery(db, user.username, request, by_admin=ctx.user.id)
     if job is None:

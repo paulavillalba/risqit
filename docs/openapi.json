@@ -3,7 +3,7 @@
   "info": {
     "title": "RisQit API",
     "description": "Plataforma de experimentación para comparar clasificadores clásicos y cuánticos simulados en la detección de intrusiones de red (CIC-IDS2017).",
-    "version": "3.1.0"
+    "version": "3.2.0"
   },
   "paths": {
     "/api/health": {
@@ -481,6 +481,68 @@
         }
       }
     },
+    "/api/auth/me/tour": {
+      "put": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Update Tour",
+        "description": "Recorrido guiado: lo marca como terminado (o salteado), o lo vuelve a ofrecer («Ver\nrecorrido de nuevo»). Solo afecta a la propia cuenta.",
+        "operationId": "update_tour_api_auth_me_tour_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TourUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/password": {
       "post": {
         "tags": [
@@ -535,6 +597,310 @@
           },
           "422": {
             "description": "Los datos no son válidos (el mensaje dice cuál).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/google/start": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Google Start",
+        "description": "«Continuar con Google»: redirige a Google con el flujo de código de autorización (PKCE\nS256, `state` y `nonce` en una cookie firmada que dura 10 minutos). 404 si no está\nconfigurado.",
+        "operationId": "google_start_api_auth_google_start_get",
+        "responses": {
+          "302": {
+            "description": "Redirección a Google."
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/google/callback": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Google Callback",
+        "description": "Vuelta de Google. Valida `state`, canjea el código y valida el token de identidad\n(firma, emisor, audiencia, vencimiento, `nonce` y correo verificado). Redirige a `/` con la\nsesión iniciada, a `/registro/google` (cuenta nueva: falta para qué la va a usar) o a\n`/login?google=…` (pendiente, rechazada, vincular, cerrado, cancelado, correo_no_verificado,\notra_cuenta o error). Queda auditado.",
+        "operationId": "google_callback_api_auth_google_callback_get",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Redirección a la interfaz."
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/google/pending": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Google Pending",
+        "description": "La identidad de Google que espera la contraseña (vincular) o el motivo (registro), por\n15 minutos, en este navegador. 404 si no hay ninguna.",
+        "operationId": "google_pending_api_auth_google_pending_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleWaiting"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/google/register": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Google Register",
+        "description": "Cuenta nueva con Google: solo pide para qué va a usar la plataforma. Sigue\n`registro_usuarios` (con_aprobacion: pendiente; abierto: activa con Investigador y con la\nsesión ya iniciada; cerrado: 403). Sin contraseña local; el nombre de usuario sale del\ncorreo. Mismo límite por IP y misma auditoría que el registro con formulario.",
+        "operationId": "google_register_api_auth_google_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleRegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Pedido incorrecto.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual (nombre repetido o último gestor de perfiles).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Los datos no son válidos (el mensaje dice cuál).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiados pedidos en poco tiempo.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7219,7 +7585,9 @@
           "solicitud_registro",
           "aprobacion_registro",
           "rechazo_registro",
-          "modificacion_entrenamiento"
+          "modificacion_entrenamiento",
+          "inicio_sesion_google",
+          "vinculacion_google"
         ],
         "title": "EventType"
       },
@@ -7232,6 +7600,53 @@
           "simulacion"
         ],
         "title": "FlowOrigin"
+      },
+      "GoogleRegisterRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "«¿Para qué vas a usar la plataforma?» (hasta 500 caracteres)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "GoogleRegisterRequest"
+      },
+      "GoogleWaiting": {
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "title": "Purpose",
+            "description": "vincular: ya hay una cuenta con ese correo y se vincula al iniciar sesión con su contraseña; registro: cuenta nueva, falta «¿Para qué vas a usar la plataforma?»."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "purpose",
+          "email",
+          "full_name"
+        ],
+        "title": "GoogleWaiting"
       },
       "GridPoint": {
         "properties": {
@@ -7926,6 +8341,24 @@
             "title": "Must Change Password",
             "description": "La contraseña la puso un administrador: hasta cambiarla, solo se permiten GET /api/auth/me, POST /api/auth/password y POST /api/auth/logout.",
             "default": false
+          },
+          "has_password": {
+            "type": "boolean",
+            "title": "Has Password",
+            "description": "Tiene contraseña local (false: cuenta creada con Google; no puede cambiarla ni recuperarla).",
+            "default": true
+          },
+          "google": {
+            "type": "boolean",
+            "title": "Google",
+            "description": "Inicia sesión con Google (cuenta creada o vinculada).",
+            "default": false
+          },
+          "tour_completed": {
+            "type": "boolean",
+            "title": "Tour Completed",
+            "description": "Ya terminó (o salteó) el recorrido guiado; false: la interfaz ofrece la bienvenida al entrar.",
+            "default": true
           }
         },
         "type": "object",
@@ -9189,6 +9622,12 @@
           "mode": {
             "$ref": "#/components/schemas/RegistrationMode",
             "description": "con_aprobacion: la cuenta espera la aprobación de un administrador; abierto: queda activa con el perfil Investigador; cerrado: no hay registro (la pantalla de inicio de sesión oculta «Crear cuenta»)."
+          },
+          "google": {
+            "type": "boolean",
+            "title": "Google",
+            "description": "«Continuar con Google» disponible (GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET configurados).",
+            "default": false
           }
         },
         "type": "object",
@@ -9781,6 +10220,20 @@
         "type": "object",
         "title": "Times"
       },
+      "TourUpdate": {
+        "properties": {
+          "completed": {
+            "type": "boolean",
+            "title": "Completed",
+            "description": "true: terminó o salteó el recorrido; false: «Ver recorrido de nuevo»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "completed"
+        ],
+        "title": "TourUpdate"
+      },
       "TrafficClass": {
         "type": "string",
         "enum": [
@@ -10343,6 +10796,18 @@
             ],
             "title": "Rejection Reason",
             "description": "Motivo del rechazo, si quien rechazó lo escribió."
+          },
+          "google": {
+            "type": "boolean",
+            "title": "Google",
+            "description": "Inicia sesión con Google (cuenta creada o vinculada).",
+            "default": false
+          },
+          "has_password": {
+            "type": "boolean",
+            "title": "Has Password",
+            "description": "Tiene contraseña local (false: cuenta creada con Google; la recuperación no se aplica).",
+            "default": true
           }
         },
         "type": "object",

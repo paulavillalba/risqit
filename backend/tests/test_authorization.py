@@ -245,6 +245,6 @@ def test_pending_password_change_blocks_every_route_but_three(db_url, db):
         assert r.status_code == 403, (method, path, r.status_code)
         assert r.json()["code"] == PASSWORD_CHANGE_REQUIRED, (method, path)
         checked += 1
-    assert checked > 50  # 71 operations in contract 3.1.0
+    assert checked > 50  # 76 operations in contract 3.2.0
     assert c.get("/api/auth/me").status_code == 200
     assert c.post("/api/auth/logout").status_code == 204

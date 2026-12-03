@@ -200,20 +200,49 @@ def register(
             ),
         )
 
+    return _create(
+        db,
+        request,
+        detail,
+        mode,
+        username=name,
+        email=address,
+        full_name=display,
+        password_hash=passwords.hash_password(password),
+        google_subject=None,
+        motive=motive,
+    )
+
+
+def _create(
+    db: Session,
+    request: Request | None,
+    detail: dict,
+    mode: RegistrationMode,
+    *,
+    username: str,
+    email: str,
+    full_name: str | None,
+    password_hash: str | None,
+    google_subject: str | None,
+    motive: str | None,
+) -> Registered:
+    """Create the account in the state the mode gives it, audit it, commit and notify."""
     profile = default_profile(db) if mode == RegistrationMode.OPEN else None
     state = UserState.ACTIVE if profile is not None else UserState.PENDING
     if profile is None:
         profile = _placeholder_profile(db)
     user = User(
-        username=name,
-        full_name=display,
-        email=address,
-        password_hash=passwords.hash_password(password),
+        username=username,
+        full_name=full_name,
+        email=email,
+        password_hash=password_hash,
+        google_subject=google_subject,
         profile_id=profile.id,
         state=state,
         active=state == UserState.ACTIVE,
         registration_reason=motive,
-        must_change_password=False,  # they chose it themselves
+        must_change_password=False,  # they chose it themselves (or have none: Google)
     )
     db.add(user)
     try:
@@ -236,7 +265,7 @@ def register(
             **detail,
             "exito": True,
             "idUsuario": user.id,
-            "correo": address,
+            "correo": email,
             "estado": state.value,
             "nombrePerfil": profile.name if state == UserState.ACTIVE else None,
             **(
@@ -253,6 +282,78 @@ def register(
     db.refresh(user)
     mails = notify_admins(db, user, request) if state == UserState.PENDING else []
     return Registered(user, CREATED_ACTIVE if state == UserState.ACTIVE else CREATED_PENDING, mails)
+
+
+def register_google(
+    db: Session,
+    *,
+    subject: str,
+    email: str,
+    full_name: str | None,
+    reason: str | None,
+    request: Request | None,
+) -> Registered:
+    """ "Continuar con Google" for a new person (contract 3.2.0): the same modes, limit and
+    audit as the form, with the verified Google email, no local password and a username taken
+    from the email. Raises RegistrationError like `register`."""
+    detail: dict = {"metodo": "google", "correo": email}
+    ip = audit.client_ip(request)
+    if ip is not None and _recent_from_ip(db, ip) >= MAX_PER_IP:
+        raise _refuse(db, request, detail, "limite_ip", RegistrationError(429, RATE_LIMITED))
+    mode = current_mode(db)
+    detail["modo"] = mode.value
+    if mode == RegistrationMode.CLOSED:
+        raise _refuse(db, request, detail, "registro_cerrado", RegistrationError(403, CLOSED))
+    try:
+        motive = normalize_reason(reason, required=True)
+    except RegistrationError as exc:
+        raise _refuse(db, request, detail, "datos_invalidos", exc) from None
+    if db.execute(
+        select(User.id).where((User.google_subject == subject) | (User.email == email))
+    ).first():
+        raise _refuse(
+            db,
+            request,
+            detail,
+            "correo_en_uso",
+            RegistrationError(
+                409,
+                "Ya hay una cuenta con esa cuenta de Google o con ese correo: iniciá sesión.",
+            ),
+        )
+    try:
+        display = fullname.normalize(full_name)
+    except fullname.FullNameError:
+        display = None  # Google's display name is a convenience, never a reason to refuse
+    username = username_for(db, email)
+    detail["nombreUsuario"] = username
+    return _create(
+        db,
+        request,
+        detail,
+        mode,
+        username=username,
+        email=email,
+        full_name=display,
+        password_hash=None,
+        google_subject=subject,
+        motive=motive,
+    )
+
+
+def username_for(db: Session, email: str) -> str:
+    """A free username from the email's local part: lower case, only the allowed characters
+    (letters, digits, dot, hyphen, underscore), 3 to 50 long, with -2, -3… if it is taken."""
+    local = email.split("@", 1)[0].lower()
+    base = "".join(c if c.isascii() and (c.isalnum() or c in "._-") else "." for c in local)
+    base = ".".join(part for part in base.split(".") if part).strip("._-")[:44] or "usuario"
+    if len(base) < 3:
+        base = f"{base}.usuario"
+    candidate, n = base, 1
+    while db.execute(select(User.id).where(User.username == candidate)).first():
+        n += 1
+        candidate = f"{base}-{n}"
+    return candidate
 
 
 def approver_addresses(db: Session) -> list[tuple[int, str, str]]:

@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 
@@ -10,7 +11,7 @@ from app.config import get_settings
 from app.db.enums import EventType, RegistrationMode, UserState
 from app.security import passwords, tokens
 from app.security.constants import GENERIC_LOGIN_ERROR
-from app.services import audit, auth, emailaddr, fullname, recovery, registration
+from app.services import audit, auth, emailaddr, fullname, google, recovery, registration
 from app.services.auth import AuthContext
 
 ACCOUNT_PENDING = "cuenta_pendiente"
@@ -41,6 +42,42 @@ class Me(BaseModel):
         default=False,
         description="La contraseña la puso un administrador: hasta cambiarla, solo se permiten "
         "GET /api/auth/me, POST /api/auth/password y POST /api/auth/logout.",
+    )
+    has_password: bool = Field(
+        default=True,
+        description="Tiene contraseña local (false: cuenta creada con Google; no puede cambiarla "
+        "ni recuperarla).",
+    )
+    google: bool = Field(
+        default=False, description="Inicia sesión con Google (cuenta creada o vinculada)."
+    )
+    tour_completed: bool = Field(
+        default=True,
+        description="Ya terminó (o salteó) el recorrido guiado; false: la interfaz ofrece la "
+        "bienvenida al entrar.",
+    )
+
+
+class TourUpdate(BaseModel):
+    completed: bool = Field(
+        description="true: terminó o salteó el recorrido; false: «Ver recorrido de nuevo»."
+    )
+
+
+class GoogleWaiting(BaseModel):
+    purpose: str = Field(
+        description="vincular: ya hay una cuenta con ese correo y se vincula al iniciar sesión "
+        "con su contraseña; registro: cuenta nueva, falta «¿Para qué vas a usar la plataforma?»."
+    )
+    email: str
+    full_name: str | None
+
+
+class GoogleRegisterRequest(BaseModel):
+    reason: str = Field(
+        min_length=1,
+        max_length=2000,
+        description="«¿Para qué vas a usar la plataforma?» (hasta 500 caracteres).",
     )
 
 
@@ -83,6 +120,11 @@ class RegistrationInfo(BaseModel):
         "abierto: queda activa con el perfil Investigador; cerrado: no hay registro "
         "(la pantalla de inicio de sesión oculta «Crear cuenta»)."
     )
+    google: bool = Field(
+        default=False,
+        description="«Continuar con Google» disponible (GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET "
+        "configurados).",
+    )
 
 
 class RegisterRequest(BaseModel):
@@ -118,6 +160,9 @@ def _me(ctx: AuthContext) -> Me:
         profile=ProfileRef(id=profile.id, name=profile.name, active=profile.active),
         permissions=sorted(ctx.permissions),
         must_change_password=ctx.user.must_change_password,
+        has_password=ctx.user.password_hash is not None,
+        google=ctx.user.google_subject is not None,
+        tour_completed=ctx.user.tour_completed_at is not None,
     )
 
 
@@ -128,6 +173,16 @@ def _set_cookie(response: Response, token: str) -> None:
         tokens.COOKIE_NAME,
         tokens.sign(get_settings().session_secret, token),
         path=tokens.COOKIE_PATH,
+        secure=True,
+        httponly=True,
+        samesite="strict",
+    )
+
+
+def _clear_identity(response: Response) -> None:
+    response.delete_cookie(
+        google.IDENTITY_COOKIE,
+        path=google.IDENTITY_COOKIE_PATH,
         secure=True,
         httponly=True,
         samesite="strict",
@@ -164,8 +219,14 @@ def login(body: LoginRequest, request: Request, response: Response, db: DB) -> M
     if token is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, GENERIC_LOGIN_ERROR)
     ctx = auth.resolve_session(db, token)
-    db.commit()
     assert ctx is not None
+    waiting = google.waiting_identity(request, google.LINK)
+    if waiting is not None:
+        # "Continuar con Google" found this account by its email: the password just proved it
+        # is theirs, so the Google account is linked now (only if the emails match).
+        google.link(db, ctx.user, waiting[0], request)
+        _clear_identity(response)
+    db.commit()
     _set_cookie(response, token)
     return _me(ctx)
 
@@ -240,7 +301,9 @@ def update_me(body: MeUpdate, request: Request, ctx: CurrentSession, db: DB) -> 
 def registration_info(db: DB) -> RegistrationInfo:
     """Cómo se crean las cuentas en esta instalación (parámetro `registro_usuarios`). Público:
     la pantalla de inicio de sesión lo usa para mostrar u ocultar «Crear cuenta»."""
-    return RegistrationInfo(mode=registration.current_mode(db))
+    return RegistrationInfo(
+        mode=registration.current_mode(db), google=get_settings().google_enabled
+    )
 
 
 @router.post(
@@ -307,11 +370,30 @@ def reset_password(body: ResetRequest, request: Request, db: DB) -> None:
     db.commit()
 
 
+@router.put("/me/tour", response_model=Me)
+def update_tour(body: TourUpdate, ctx: CurrentSession, db: DB) -> Me:
+    """Recorrido guiado: lo marca como terminado (o salteado), o lo vuelve a ofrecer («Ver
+    recorrido de nuevo»). Solo afecta a la propia cuenta."""
+    user = db.merge(ctx.user)
+    if body.completed and user.tour_completed_at is None:
+        user.tour_completed_at = auth.now()
+    elif not body.completed:
+        user.tour_completed_at = None
+    db.commit()
+    db.refresh(user)
+    return _me(replace(ctx, user=user))
+
+
 @router.post("/password", status_code=status.HTTP_204_NO_CONTENT, responses=errors(400, 422))
 def change_password(body: PasswordChange, request: Request, ctx: CurrentSession, db: DB) -> None:
     """Cambia la contraseña propia y revoca las demás sesiones del usuario. También es el cambio
     obligatorio del primer ingreso (o después de un restablecimiento por un administrador)."""
     user = db.merge(ctx.user)
+    if user.password_hash is None:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Tu cuenta entra con Google y no tiene contraseña local.",
+        )
     if not passwords.verify_password(user.password_hash, body.current_password):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "La contraseña actual no es correcta.")
     if body.new_password == body.current_password:
@@ -334,3 +416,220 @@ def change_password(body: PasswordChange, request: Request, ctx: CurrentSession,
         request=request,
     )
     db.commit()
+
+
+# --- "Continuar con Google" (contract 3.2.0, RF-AUT-05) -----------------------------------------
+
+GOOGLE_DISABLED = "El inicio de sesión con Google no está configurado en esta instalación."
+
+
+def _require_google() -> None:
+    if not get_settings().google_enabled:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, GOOGLE_DISABLED)
+
+
+def _redirect(path: str) -> RedirectResponse:
+    response = RedirectResponse(path, status_code=status.HTTP_303_SEE_OTHER)
+    response.delete_cookie(
+        google.FLOW_COOKIE, path=google.FLOW_COOKIE_PATH, secure=True, httponly=True, samesite="lax"
+    )
+    return response
+
+
+def _google_failed(db: DB, request: Request, user_id: int | None, reason: str, code: str):
+    audit.record(
+        db,
+        EventType.LOGIN_FAILED,
+        user_id=user_id,
+        request=request,
+        detail={"metodo": "google", "motivo": reason},
+    )
+    db.commit()
+    return _redirect(f"/login?google={code}")
+
+
+@router.get(
+    "/google/start",
+    status_code=status.HTTP_302_FOUND,
+    response_class=RedirectResponse,
+    responses={302: {"description": "Redirección a Google."}, **errors(404)},
+)
+def google_start(request: Request) -> RedirectResponse:
+    """«Continuar con Google»: redirige a Google con el flujo de código de autorización (PKCE
+    S256, `state` y `nonce` en una cookie firmada que dura 10 minutos). 404 si no está
+    configurado."""
+    _require_google()
+    url, cookie = google.start(request)
+    response = RedirectResponse(url, status_code=status.HTTP_302_FOUND)
+    response.set_cookie(
+        google.FLOW_COOKIE,
+        cookie,
+        max_age=google.FLOW_TTL,
+        path=google.FLOW_COOKIE_PATH,
+        secure=True,
+        httponly=True,
+        samesite="lax",  # Google brings the browser back with a cross-site navigation
+    )
+    return response
+
+
+@router.get(
+    "/google/callback",
+    status_code=status.HTTP_303_SEE_OTHER,
+    response_class=RedirectResponse,
+    responses={303: {"description": "Redirección a la interfaz."}, **errors(404)},
+)
+def google_callback(
+    request: Request,
+    db: DB,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+) -> RedirectResponse:
+    """Vuelta de Google. Valida `state`, canjea el código y valida el token de identidad
+    (firma, emisor, audiencia, vencimiento, `nonce` y correo verificado). Redirige a `/` con la
+    sesión iniciada, a `/registro/google` (cuenta nueva: falta para qué la va a usar) o a
+    `/login?google=…` (pendiente, rechazada, vincular, cerrado, cancelado, correo_no_verificado,
+    otra_cuenta o error). Queda auditado."""
+    _require_google()
+    try:
+        if error:
+            raise google.GoogleError("cancelado", f"google_{error[:40]}")
+        identity = google.finish(request.cookies.get(google.FLOW_COOKIE), state, code)
+    except google.GoogleError as exc:
+        return _google_failed(db, request, None, exc.reason, exc.code)
+
+    linked, by_email = google.user_for(db, identity)
+    if linked is not None:
+        if linked.state != UserState.ACTIVE:
+            pending = linked.state == UserState.PENDING
+            return _google_failed(
+                db,
+                request,
+                linked.id,
+                "pendiente_aprobacion" if pending else "registro_rechazado",
+                "pendiente" if pending else "rechazada",
+            )
+        if not linked.active:
+            return _google_failed(db, request, linked.id, "usuario_inactivo", "error")
+        token = auth.start_session(
+            db, linked, request, event=EventType.GOOGLE_LOGIN, detail={"correo": identity.email}
+        )
+        db.commit()
+        response = _redirect("/")
+        _set_cookie(response, token)
+        return response
+    if by_email is not None:
+        if by_email.google_subject is not None:
+            return _google_failed(
+                db, request, by_email.id, "vinculada_a_otra_cuenta_google", "otra_cuenta"
+            )
+        audit.record(
+            db,
+            EventType.LOGIN_FAILED,
+            user_id=by_email.id,
+            request=request,
+            detail={"metodo": "google", "motivo": "vinculacion_pendiente"},
+        )
+        db.commit()
+        response = _redirect("/login?google=vincular")
+        _set_identity(response, google.identity_cookie(identity, google.LINK))
+        return response
+    if registration.current_mode(db) == RegistrationMode.CLOSED:
+        audit.record(
+            db,
+            EventType.REGISTRATION_REQUESTED,
+            user_id=None,
+            request=request,
+            detail={
+                "metodo": "google",
+                "correo": identity.email,
+                "modo": RegistrationMode.CLOSED.value,
+                "exito": False,
+                "motivo": "registro_cerrado",
+            },
+        )
+        db.commit()
+        return _redirect("/login?google=cerrado")
+    response = _redirect("/registro/google")
+    _set_identity(response, google.identity_cookie(identity, google.SIGNUP))
+    return response
+
+
+def _set_identity(response: Response, value: str) -> None:
+    response.set_cookie(
+        google.IDENTITY_COOKIE,
+        value,
+        max_age=google.IDENTITY_TTL,
+        path=google.IDENTITY_COOKIE_PATH,
+        secure=True,
+        httponly=True,
+        samesite="strict",
+    )
+
+
+@router.get("/google/pending", response_model=GoogleWaiting, responses=errors(404))
+def google_pending(request: Request) -> GoogleWaiting:
+    """La identidad de Google que espera la contraseña (vincular) o el motivo (registro), por
+    15 minutos, en este navegador. 404 si no hay ninguna."""
+    _require_google()
+    waiting = google.waiting_identity(request)
+    if waiting is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No hay ningún inicio con Google en curso.")
+    identity, purpose = waiting
+    return GoogleWaiting(purpose=purpose, email=identity.email, full_name=identity.name)
+
+
+@router.post(
+    "/google/register",
+    response_model=RegisterResult,
+    status_code=status.HTTP_201_CREATED,
+    responses=errors(400, 403, 404, 409, 422, 429),
+)
+def google_register(
+    body: GoogleRegisterRequest, request: Request, response: Response, db: DB
+) -> RegisterResult:
+    """Cuenta nueva con Google: solo pide para qué va a usar la plataforma. Sigue
+    `registro_usuarios` (con_aprobacion: pendiente; abierto: activa con Investigador y con la
+    sesión ya iniciada; cerrado: 403). Sin contraseña local; el nombre de usuario sale del
+    correo. Mismo límite por IP y misma auditoría que el registro con formulario."""
+    _require_google()
+    waiting = google.waiting_identity(request, google.SIGNUP)
+    if waiting is None:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "El inicio con Google venció o no se hizo en este navegador. Volvé a intentar con "
+            "«Continuar con Google».",
+        )
+    identity = waiting[0]
+    try:
+        result = registration.register_google(
+            db,
+            subject=identity.subject,
+            email=identity.email,
+            full_name=identity.name,
+            reason=body.reason,
+            request=request,
+        )
+    except registration.RegistrationError as exc:
+        if exc.status != 422:
+            _clear_identity(response)
+            raise HTTPException(exc.status, str(exc), headers=_clear_headers()) from exc
+        raise HTTPException(exc.status, str(exc)) from exc
+    _clear_identity(response)
+    user = result.user
+    message = result.message
+    if user.state == UserState.ACTIVE:
+        token = auth.start_session(
+            db, user, request, event=EventType.GOOGLE_LOGIN, detail={"correo": identity.email}
+        )
+        db.commit()
+        _set_cookie(response, token)
+        message = f"Tu cuenta quedó creada con el usuario {user.username}."
+    return RegisterResult(state=user.state, message=message)
+
+
+def _clear_headers() -> dict[str, str]:
+    probe = Response()
+    _clear_identity(probe)
+    return {"set-cookie": probe.headers["set-cookie"]}

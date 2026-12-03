@@ -124,6 +124,9 @@ class EventType(StrEnum):
     REGISTRATION_APPROVED = "aprobacion_registro"
     REGISTRATION_REJECTED = "rechazo_registro"
     TRAINING_UPDATED = "modificacion_entrenamiento"
+    # Contract 3.2.0 (migration 0010): "Continuar con Google" (OpenID Connect).
+    GOOGLE_LOGIN = "inicio_sesion_google"
+    GOOGLE_LINKED = "vinculacion_google"
 
 
 class SettingKey(StrEnum):

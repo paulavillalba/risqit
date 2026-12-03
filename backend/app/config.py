@@ -109,6 +109,15 @@ class Settings(BaseSettings):
     # Seconds to wait before each retry (3 attempts in all); tests shorten them.
     mail_retry_delays: list[float] = [3.0, 10.0]
 
+    # "Continuar con Google" (OpenID Connect, contract 3.2.0): offered only when both are set
+    # (README, «Iniciar sesión con Google»). Secrets live only in .env.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+
+    @property
+    def google_enabled(self) -> bool:
+        return bool(self.google_client_id.strip() and self.google_client_secret.strip())
+
     @field_validator("public_origin")
     @classmethod
     def _valid_origins(cls, value: str) -> str:
