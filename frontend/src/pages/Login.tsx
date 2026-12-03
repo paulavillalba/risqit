@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { ApiError, api, call } from "../api/client";
@@ -54,6 +54,22 @@ function rememberFailedLogin() {
   }
 }
 
+/** How accounts are created here (public): decides whether "Crear cuenta" is offered. */
+export function useRegistrationMode() {
+  return useQuery({
+    queryKey: ["registration-mode"],
+    queryFn: () => call(api.GET("/api/auth/registration")),
+    staleTime: 60_000,
+  });
+}
+
+/** 403 of the login with the right password of a self-registered account that is not active. */
+function accountStateCode(err: unknown): string | null {
+  if (!(err instanceof ApiError) || err.status !== 403) return null;
+  const code = (err.body as { code?: string } | undefined)?.code;
+  return code === "cuenta_pendiente" || code === "cuenta_rechazada" ? code : null;
+}
+
 export function LoginPage() {
   useDocumentTitle("Iniciar sesión");
   const { me } = useAuth();
@@ -65,6 +81,8 @@ export function LoginPage() {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [failedBefore, setFailedBefore] = useState(hadFailedLogin);
+  const registration = useRegistrationMode();
+  const canRegister = !!registration.data && registration.data.mode !== "cerrado";
   const state = location.state as { expired?: boolean; reset?: boolean } | null;
   // Stays until the next login: redirects to this screen can race and remount it.
   const expired = !me && (sessionExpired() || !!state?.expired);
@@ -105,15 +123,165 @@ export function LoginPage() {
           <input autoComplete="username" value={username} onChange={(e) => edit(setUsername)(e.target.value)} required />
         </label>
         <PasswordInput label="Contraseña" autoComplete="current-password" value={password} onChange={edit(setPassword)} required />
-        <ErrorBox error={error} />
+        {accountStateCode(error) ? (
+          <Notice kind={accountStateCode(error) === "cuenta_pendiente" ? "info" : "warn"}>
+            {(error as ApiError).message}
+            {accountStateCode(error) === "cuenta_pendiente" && " Te avisamos por correo cuando un administrador la apruebe."}
+          </Notice>
+        ) : (
+          <ErrorBox error={error} />
+        )}
         {failedBefore && <p className="small muted lockout-hint">{LOCKOUT_HINT}</p>}
         <button type="submit" disabled={busy}>
           {busy ? "Ingresando…" : "Iniciar sesión"}
         </button>
         <p className="link-row">
           <Link to="/recuperar">¿Olvidaste tu contraseña?</Link>
+          {canRegister && <Link to="/registro">Crear cuenta</Link>}
         </p>
       </form>
+    </AuthCard>
+  );
+}
+
+export const REASON_MAX = 500;
+
+/** "Crear cuenta" (contract 3.1.0): the applicant chooses their own password (same policy and
+ * live checklist). Depending on the installation's mode the account waits for an
+ * administrator's approval or is active at once; when registration is closed the API says 403. */
+export function RegisterPage() {
+  useDocumentTitle("Crear cuenta");
+  const registration = useRegistrationMode();
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ state: string; message: string } | null>(null);
+  const pw = useNewPassword(username.trim() || null);
+  const reasonLength = reason.trim().length;
+  const ready = pw.ready && !!username.trim() && !!email.trim() && reasonLength > 0 && reasonLength <= REASON_MAX;
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!ready) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await call(
+        api.POST("/api/auth/register", {
+          body: {
+            username: username.trim(),
+            email: email.trim(),
+            password: pw.password,
+            full_name: fullName.trim() || null,
+            reason: reason.trim(),
+          },
+        }),
+      );
+      setDone(r);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (done)
+    return (
+      <AuthCard label="Crear cuenta">
+        <h2>{done.state === "activo" ? "Cuenta creada" : "Solicitud enviada"}</h2>
+        <Notice kind="ok">{done.message}</Notice>
+        <p className="link-row">
+          <Link to="/login">{done.state === "activo" ? "Iniciar sesión" : "Volver a iniciar sesión"}</Link>
+        </p>
+      </AuthCard>
+    );
+  const mode = registration.data?.mode;
+  return (
+    <AuthCard label="Crear cuenta">
+      <h2>Crear cuenta</h2>
+      {mode === "cerrado" ? (
+        <>
+          <Notice kind="warn">
+            El registro de cuentas está cerrado en esta instalación. Pedile una cuenta a un administrador.
+          </Notice>
+          <p className="link-row">
+            <Link to="/login">Volver a iniciar sesión</Link>
+          </p>
+        </>
+      ) : (
+        <form onSubmit={submit} aria-label="Crear cuenta" className="register-form">
+          <p className="muted small">
+            {mode === "abierto"
+              ? "La cuenta queda activa apenas la creás, con el perfil Investigador."
+              : "Un administrador revisa cada solicitud; te avisamos por correo cuando la apruebe."}
+          </p>
+          <div className="field">
+            <label className="field-label" htmlFor="reg-username">
+              Usuario
+            </label>
+            <input
+              id="reg-username"
+              autoComplete="username"
+              value={username}
+              pattern="[a-z0-9._\-]{3,50}"
+              maxLength={50}
+              onChange={(e) => setUsername(e.target.value.toLowerCase())}
+              aria-describedby="reg-username-hint"
+              required
+            />
+            <span id="reg-username-hint" className="hint">
+              3 a 50 caracteres: minúsculas, números, punto, guion y guion bajo.
+            </span>
+          </div>
+          <div className="field">
+            <label className="field-label" htmlFor="reg-email">
+              Correo
+            </label>
+            <input
+              id="reg-email"
+              type="email"
+              autoComplete="email"
+              maxLength={254}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              aria-describedby="reg-email-hint"
+              required
+            />
+            <span id="reg-email-hint" className="hint">
+              Para avisarte cuando se apruebe la cuenta y para recuperar la contraseña.
+            </span>
+          </div>
+          <label className="field">
+            <span className="field-label">Nombre completo (opcional)</span>
+            <input autoComplete="name" maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} />
+          </label>
+          <NewPasswordFields {...pw.fields} label="Contraseña" />
+          <div className="field">
+            <label className="field-label" htmlFor="reg-reason">
+              ¿Para qué vas a usar la plataforma?
+            </label>
+            <textarea
+              id="reg-reason"
+              rows={3}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              aria-describedby="reg-reason-hint"
+              required
+            />
+            <span id="reg-reason-hint" className={reasonLength > REASON_MAX ? "hint error-text" : "hint"}>
+              Una o dos líneas; lo ve quien aprueba la cuenta. {reasonLength} de {REASON_MAX} caracteres.
+            </span>
+          </div>
+          <ErrorBox error={error} />
+          <button type="submit" disabled={busy || !ready}>
+            {busy ? "Enviando…" : mode === "abierto" ? "Crear cuenta" : "Enviar solicitud"}
+          </button>
+          <p className="link-row">
+            <Link to="/login">Ya tengo cuenta</Link>
+          </p>
+        </form>
+      )}
     </AuthCard>
   );
 }

@@ -14,7 +14,7 @@ import { ComparisonDetailPage, ComparisonPage } from "./pages/Comparison";
 import { DashboardPage } from "./pages/Dashboard";
 import { DatasetDetailPage, DatasetsPage, NewDatasetPage } from "./pages/Datasets";
 import { HistoryPage } from "./pages/History";
-import { FORCED_CHANGE_PATH, ForcedChangePage, LoginPage, RecoverPage, ResetPage } from "./pages/Login";
+import { FORCED_CHANGE_PATH, ForcedChangePage, LoginPage, RecoverPage, RegisterPage, ResetPage } from "./pages/Login";
 import { ModelsPage } from "./pages/Models";
 import { ProfilesPage } from "./pages/Profiles";
 import { SettingsPage } from "./pages/Settings";
@@ -33,7 +33,7 @@ export function makeQueryClient() {
   });
 }
 
-const PUBLIC_PATHS = ["/login", "/recuperar", "/restablecer"];
+const PUBLIC_PATHS = ["/login", "/recuperar", "/restablecer", "/registro"];
 
 /** Sends the user to the login screen when a request answers 401. "Tu sesión venció" is shown
  * only if there was a session; the public screens (login, password recovery) stay put. */
@@ -104,6 +104,7 @@ export function AppRoutes({ client }: { client: QueryClient }) {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/recuperar" element={<RecoverPage />} />
+        <Route path="/registro" element={<RegisterPage />} />
         <Route path="/restablecer" element={<ResetPage />} />
         <Route path={FORCED_CHANGE_PATH} element={<ForcedChangePage />} />
         <Route

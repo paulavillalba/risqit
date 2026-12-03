@@ -10,6 +10,31 @@ import { int } from "../lib/format";
 
 type Setting = Schemas["SettingOut"];
 
+/** Contract 3.1.0: the only setting whose value is a string. */
+export const REGISTRATION_KEY = "registro_usuarios";
+export const REGISTRATION_MODES: { id: string; label: string; hint: string }[] = [
+  {
+    id: "con_aprobacion",
+    label: "Con aprobación",
+    hint: "Cualquiera puede pedir una cuenta desde «Crear cuenta»; queda pendiente hasta que alguien con «gestionar usuarios» la apruebe.",
+  },
+  {
+    id: "abierto",
+    label: "Abierto",
+    hint: "La cuenta queda activa apenas se crea, con el perfil Investigador. Útil para una instalación propia o un curso.",
+  },
+  {
+    id: "cerrado",
+    label: "Cerrado",
+    hint: "No hay «Crear cuenta»: solo los administradores dan de alta usuarios.",
+  },
+];
+
+export function settingText(s: Setting): string {
+  if (s.key === REGISTRATION_KEY) return REGISTRATION_MODES.find((m) => m.id === s.value)?.label ?? String(s.value);
+  return int(Number(s.value));
+}
+
 export function SettingsPage() {
   const settings = useQuery({ queryKey: ["settings"], queryFn: () => call(api.GET("/api/config/settings")) });
   const [editing, setEditing] = useState<Setting | null>(null);
@@ -27,7 +52,9 @@ export function SettingsPage() {
         <header className="card-header">
           <div className="card-titles">
             <h2>Parámetros</h2>
-            <span className="card-subtitle">límites del lote y de los experimentos, y cupo de entrenamientos por usuario</span>
+            <span className="card-subtitle">
+              límites del lote y de los experimentos, cupo de entrenamientos por usuario y registro de usuarios
+            </span>
           </div>
         </header>
         <QueryState query={settings}>
@@ -51,7 +78,7 @@ export function SettingsPage() {
                         <code>{s.key}</code>
                       </div>
                     </td>
-                    <td className="num setting-value">{int(Number(s.value))}</td>
+                    <td className="num setting-value">{settingText(s)}</td>
                     <td className="row-actions">
                       <RowMenu label={`Acciones de «${s.description}»`} actions={[{ label: "Editar", onSelect: () => setEditing(s) }]} />
                     </td>
@@ -79,11 +106,14 @@ export function SettingsPage() {
 function SettingForm({ setting, onClose, onDone }: { setting: Setting; onClose: () => void; onDone: (m: string) => void }) {
   const qc = useQueryClient();
   const [value, setValue] = useState(String(setting.value));
+  const isMode = setting.key === REGISTRATION_KEY;
   const save = useMutation({
-    mutationFn: () => call(api.PUT("/api/config/settings", { body: { key: setting.key, value: Number(value) } })),
-    onSuccess: () => {
+    mutationFn: () =>
+      call(api.PUT("/api/config/settings", { body: { key: setting.key, value: isMode ? value : Number(value) } })),
+    onSuccess: (saved) => {
       qc.invalidateQueries({ queryKey: ["settings"] });
-      onDone(`«${setting.description}» quedó en ${int(Number(value))}.`);
+      qc.invalidateQueries({ queryKey: ["registration-mode"] });
+      onDone(isMode ? `El registro de usuarios quedó «${settingText(saved)}».` : `«${setting.description}» quedó en ${int(Number(value))}.`);
     },
   });
   return (
@@ -110,9 +140,24 @@ function SettingForm({ setting, onClose, onDone }: { setting: Setting; onClose: 
           save.mutate();
         }}
       >
-        <Field label="Valor" hint={`Valor actual: ${int(Number(setting.value))}. El servicio rechaza los valores fuera de rango y dice cuál es.`}>
-          <input type="number" min={0} step={1} value={value} onChange={(e) => setValue(e.target.value)} required />
-        </Field>
+        {isMode ? (
+          <fieldset className="radio-list">
+            <legend className="field-label">Registro de usuarios</legend>
+            {REGISTRATION_MODES.map((m) => (
+              <label key={m.id} className="radio-option">
+                <input type="radio" name="registration-mode" value={m.id} checked={value === m.id} onChange={() => setValue(m.id)} />
+                <span>
+                  <strong>{m.label}</strong>
+                  <span className="hint">{m.hint}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        ) : (
+          <Field label="Valor" hint={`Valor actual: ${int(Number(setting.value))}. El servicio rechaza los valores fuera de rango y dice cuál es.`}>
+            <input type="number" min={0} step={1} value={value} onChange={(e) => setValue(e.target.value)} required />
+          </Field>
+        )}
         <p className="small muted">
           Clave: <code>{setting.key}</code>
         </p>

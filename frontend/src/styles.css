@@ -545,7 +545,9 @@ details summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; mar
 .login-logo { width: 240px; display: block; margin: -12px auto 0 -28px; }
 .login-card .lead { color: #9aa3c7; margin: 0 0 24px; font-size: 0.92rem; }
 .login-card .field-label { color: #c8cdea; }
-.login-card input { width: 100%; background: var(--navy-950); border-color: var(--navy-700); color: #eef0fa; }
+.login-card input, .login-card textarea { width: 100%; background: var(--navy-950); border-color: var(--navy-700); color: #eef0fa; }
+.login-card textarea { resize: vertical; font: inherit; }
+.login-card .error-text { color: #ff9b9b; }
 .login-card button { width: 100%; justify-content: center; margin-top: 8px; padding: 11px; }
 .login-card .link-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 12px 0 0; flex-wrap: wrap; }
 .login-card a, .login-card button.link { color: var(--violet-300); font-size: 0.9rem; width: auto; margin: 0; padding: 0; }
@@ -792,3 +794,13 @@ select option:disabled { color: var(--muted); }
 .classify-row select { flex: 1 1 320px; min-width: 0; max-width: 560px; }
 .classify-row button { padding-inline: 24px; }
 .classify-block .hint { display: block; margin: 8px 0 0; }
+
+/* Contract 3.1.0: training search and owner filters; pinned reference row. */
+.filter-search input { min-width: 14rem; border: 0; background: transparent; color: inherit; padding: 6px 4px; }
+.reference-row td { background: var(--surface-2, transparent); }
+.tab .tab-count { display: inline-block; min-width: 1.4em; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--violet-600, #6d28d9); color: #fff; font-size: 0.78rem; line-height: 1.5; text-align: center; }
+.reason-cell { max-width: 28rem; white-space: pre-wrap; }
+.radio-list { border: 0; padding: 0; margin: 0 0 12px; display: grid; gap: 10px; }
+.radio-option { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.radio-option input { margin-top: 4px; }
+.radio-option .hint { display: block; }

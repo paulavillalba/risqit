@@ -1,9 +1,10 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { ExportMenu } from "../components/overlays";
+import { ExportMenu, SidePanel } from "../components/overlays";
+import { TrainingFilters, filterTrainings, useTrainingFilters } from "../components/trainingFilters";
 import { api, call, type Schemas } from "../api/client";
-import { Badge, ErrorBox, MetricLabel, PageHeader, QueryState } from "../components/ui";
+import { Badge, ErrorBox, Field, MetricLabel, PageHeader, QueryState } from "../components/ui";
 import { Can, useAuth } from "../lib/auth";
 import { useTheme } from "../lib/theme";
 import { dateTime, num, seconds } from "../lib/format";
@@ -13,11 +14,15 @@ import { P } from "../lib/nav";
 const ACTIVE = new Set(["pendiente", "en_proceso"]);
 
 export function TrainingsPage() {
+  const { can } = useAuth();
   const list = useQuery({
     queryKey: ["trainings"],
     queryFn: () => call(api.GET("/api/trainings")),
     refetchInterval: (q) => (q.state.data?.some((t) => ACTIVE.has(t.state)) ? 5000 : false),
   });
+  const filters = useTrainingFilters();
+  const all = list.data ?? [];
+  const rows = filterTrainings(all, filters.state);
   return (
     <>
       <PageHeader
@@ -25,9 +30,19 @@ export function TrainingsPage() {
         description="Experimentos: los 4 modelos entrenados con el protocolo de referencia sobre un conjunto"
         info="Cada entrenamiento ajusta RF, XGBoost, QSVC (simulado) y el SVM clásico (control) con el mismo pipeline, pliegues y búsqueda de hiperparámetros del experimento de referencia. Para lanzar uno, abrí un conjunto de entrenamiento. Cada usuario puede tener a la vez un número limitado de entrenamientos en cola o en curso (lo fija un administrador). Los resultados también se ven en el Panel, eligiendo el experimento."
       />
-      <QueryState query={list} empty={list.data?.length === 0}>
+      <section className="card filter-card no-print" aria-label="Filtros de entrenamientos">
+        <TrainingFilters rows={all} filters={filters} showOwner={can(P.VIEW_ALL_EXPERIMENTS, P.VIEW_ALL_DATASETS)} />
+        {filters.active && list.isSuccess && (
+          <span className="small muted" aria-live="polite">
+            {rows.length} de {all.length} entrenamientos coinciden.
+          </span>
+        )}
+      </section>
+      <QueryState query={list}>
         <section className="card">
-          <TrainingTable rows={list.data ?? []} />
+          <TrainingTable rows={rows} />
+          {all.length === 0 && <p className="small muted">Todavía no hay entrenamientos: abrí un conjunto de entrenamiento para lanzar uno.</p>}
+          {all.length > 0 && rows.length === 0 && <p className="small muted">Ningún entrenamiento coincide con la búsqueda.</p>}
         </section>
       </QueryState>
     </>
@@ -42,11 +57,12 @@ function useCanOpenDataset() {
 
 function TrainingTable({ rows }: { rows: Schemas["TrainingOut"][] }) {
   const canOpenDataset = useCanOpenDataset();
+  const { can } = useAuth();
   return (
     <table className="table">
       <thead>
         <tr>
-          <th>#</th>
+          <th>Nombre</th>
           <th>Conjunto</th>
           <th>Tarea</th>
           <th>Estado</th>
@@ -56,10 +72,26 @@ function TrainingTable({ rows }: { rows: Schemas["TrainingOut"][] }) {
         </tr>
       </thead>
       <tbody>
+        {/* The reference experiment: always first, never filtered out (it is not a training). */}
+        <tr className="reference-row">
+          <td>
+            {can(P.VIEW_DASHBOARD) ? <Link to="/panel">Experimento de referencia (tesis)</Link> : "Experimento de referencia (tesis)"}
+          </td>
+          <td>CIC-IDS2017</td>
+          <td>binaria y multiclase</td>
+          <td>
+            <Badge value="referencia" kind="violet">
+              Referencia
+            </Badge>
+          </td>
+          <td>—</td>
+          <td>—</td>
+          <td>—</td>
+        </tr>
         {rows.map((t) => (
           <tr key={t.id}>
             <td>
-              <Link to={`/laboratorio/entrenamientos/${t.id}`}>Entrenamiento {t.id}</Link>
+              <Link to={`/laboratorio/entrenamientos/${t.id}`}>{t.name}</Link> <span className="small muted">#{t.id}</span>
             </td>
             <td>{canOpenDataset(t.user) ? <Link to={`/laboratorio/conjuntos/${t.dataset_id}`}>{t.dataset_name}</Link> : t.dataset_name}</td>
             <td>{t.task ?? "—"}</td>
@@ -83,9 +115,58 @@ function duration(start?: string | null, end?: string | null): string {
   return seconds(s) + (end ? "" : " (en curso)");
 }
 
+/** Rename a training (only its owner; contract 3.1.0). */
+function RenameTraining({ training, onClose }: { training: Schemas["TrainingDetail"]; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [name, setName] = useState(training.name);
+  const save = useMutation({
+    mutationFn: () =>
+      call(api.PATCH("/api/trainings/{training_id}", { params: { path: { training_id: training.id } }, body: { name: name.trim() } })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["trainings"] });
+      qc.invalidateQueries({ queryKey: ["training", training.id] });
+      onClose();
+    },
+  });
+  const trimmed = name.trim();
+  return (
+    <SidePanel
+      open
+      title="Cambiar el nombre"
+      subtitle="Solo vos podés cambiarlo; queda en el registro de eventos."
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="secondary" onClick={onClose}>
+            Cancelar
+          </button>
+          <button type="submit" form="rename-form" disabled={save.isPending || !trimmed || trimmed === training.name}>
+            Guardar
+          </button>
+        </>
+      }
+    >
+      <form
+        id="rename-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (trimmed) save.mutate();
+        }}
+      >
+        <Field label="Nombre del entrenamiento" hint="Hasta 120 caracteres. Sirve para encontrarlo en el Panel y en esta lista.">
+          <input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} required autoFocus />
+        </Field>
+        <ErrorBox error={save.error} />
+      </form>
+    </SidePanel>
+  );
+}
+
 export function TrainingDetailPage() {
   const id = Number(useParams().id);
   const canOpenDataset = useCanOpenDataset();
+  const { me } = useAuth();
+  const [renaming, setRenaming] = useState(false);
   const t = useQuery({
     queryKey: ["training", id],
     queryFn: () => call(api.GET("/api/trainings/{training_id}", { params: { path: { training_id: id } } })),
@@ -94,9 +175,15 @@ export function TrainingDetailPage() {
   const d = t.data;
   return (
     <>
-      <PageHeader title={`Entrenamiento ${id}`} description="Clásicos frente al cuántico: F1 de CV, tiempos e hiperparámetros elegidos">
+      <PageHeader title={d?.name ?? `Entrenamiento ${id}`} description={`Entrenamiento #${id} · clásicos frente al cuántico: F1 de CV, tiempos e hiperparámetros elegidos`}>
+        {d && me?.id === d.user_id && (
+          <button type="button" className="secondary" onClick={() => setRenaming(true)}>
+            Cambiar el nombre
+          </button>
+        )}
         <ExportMenu csv={`/api/trainings/${id}/export.csv`} pdf={`/api/trainings/${id}/export.pdf`} />
       </PageHeader>
+      {renaming && d && <RenameTraining training={d} onClose={() => setRenaming(false)} />}
       <QueryState query={t}>
         {d && (
           <>

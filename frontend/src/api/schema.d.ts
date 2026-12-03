@@ -35,7 +35,8 @@ export interface paths {
         put?: never;
         /**
          * Login
-         * @description Inicio de sesión. Cualquier falla responde 401 con el mismo mensaje genérico.
+         * @description Inicio de sesión. Cualquier falla responde 401 con el mismo mensaje genérico; solo con la
+         *     contraseña correcta se informa que la cuenta espera aprobación o fue rechazada (403).
          */
         post: operations["login_api_auth_login_post"];
         delete?: never;
@@ -86,6 +87,52 @@ export interface paths {
          * @description Cambia los datos propios (nombre completo y correo). Queda auditado.
          */
         patch: operations["update_me_api_auth_me_patch"];
+        trace?: never;
+    };
+    "/api/auth/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Registration Info
+         * @description Cómo se crean las cuentas en esta instalación (parámetro `registro_usuarios`). Público:
+         *     la pantalla de inicio de sesión lo usa para mostrar u ocultar «Crear cuenta».
+         */
+        get: operations["registration_info_api_auth_registration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register
+         * @description «Crear cuenta»: usuario, correo, contraseña (misma política), nombre completo opcional y
+         *     para qué va a usar la plataforma. Según `registro_usuarios`: con_aprobacion deja la cuenta
+         *     pendiente y avisa por correo a quienes gestionan usuarios; abierto la activa con el perfil
+         *     Investigador; cerrado responde 403. Quien se registra eligió su contraseña: no se le pide
+         *     cambiarla. Límite: 10 intentos por dirección IP cada 15 minutos (429). Queda auditado
+         *     (`solicitud_registro`).
+         */
+        post: operations["register_api_auth_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/auth/recovery": {
@@ -234,6 +281,50 @@ export interface paths {
          *     él. Necesita un usuario activo con correo; respeta el límite por cuenta. Queda auditado.
          */
         post: operations["send_recovery_api_users__user_id__recovery_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/{user_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve User
+         * @description Aprueba una solicitud de cuenta (pendiente, o una rechazada antes) con el perfil elegido
+         *     (Investigador si se omite): la cuenta queda activa y se le avisa por correo. Solo perfiles
+         *     con permisos que quien aprueba ya tiene. Queda auditado (`aprobacion_registro`).
+         */
+        post: operations["approve_user_api_users__user_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/{user_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject User
+         * @description Rechaza una solicitud pendiente, con un motivo opcional que se le envía por correo. La
+         *     cuenta se conserva (el nombre y el correo siguen reservados) y puede aprobarse más tarde.
+         *     Queda auditado (`rechazo_registro`).
+         */
+        post: operations["reject_user_api_users__user_id__reject_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1010,7 +1101,8 @@ export interface paths {
         /**
          * List Trainings
          * @description Entrenamientos visibles con su estado y su dueño: los propios (o de los conjuntos
-         *     visibles), o los de todos los usuarios con "ver todos los experimentos".
+         *     visibles), o los de todos los usuarios con "ver todos los experimentos". Se pueden filtrar
+         *     por nombre (`q`) y por dueño (`user_id`); los filtros nunca amplían lo visible.
          */
         get: operations["list_trainings_api_trainings_get"];
         put?: never;
@@ -1045,7 +1137,12 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Rename Training
+         * @description Cambia el nombre de un entrenamiento. Solo su dueño (403 para los demás, aunque lo vean).
+         *     Queda auditado (`modificacion_entrenamiento`).
+         */
+        patch: operations["rename_training_api_trainings__training_id__patch"];
         trace?: never;
     };
     "/api/trainings/{training_id}/results": {
@@ -1254,6 +1351,14 @@ export interface components {
             loaded: boolean;
             /** Unavailable Reason */
             unavailable_reason: string | null;
+        };
+        /** ApproveRequest */
+        ApproveRequest: {
+            /**
+             * Profile Id
+             * @description Perfil de la cuenta; si se omite, Investigador.
+             */
+            profile_id?: number | null;
         };
         /** AttributeList */
         AttributeList: {
@@ -1740,7 +1845,7 @@ export interface components {
             detail: string;
             /**
              * Code
-             * @description Código estable para la interfaz; hoy solo «cambio_contrasena_requerido» (403 mientras el usuario no eligió su contraseña).
+             * @description Código estable para la interfaz: «cambio_contrasena_requerido» (403 mientras el usuario no eligió su contraseña), «cuenta_pendiente» y «cuenta_rechazada» (403 del inicio de sesión con la contraseña correcta de una cuenta autorregistrada que no está activa).
              */
             code?: string | null;
         };
@@ -1755,7 +1860,7 @@ export interface components {
          * EventType
          * @enum {string}
          */
-        EventType: "inicio_sesion" | "inicio_sesion_fallido" | "bloqueo_usuario" | "cierre_sesion" | "cambio_contrasena" | "alta_usuario" | "modificacion_usuario" | "desactivacion_usuario" | "alta_perfil" | "modificacion_perfil" | "desactivacion_perfil" | "cambio_permisos_perfil" | "registro_modelo" | "rechazo_artefacto" | "cambio_modelo_activo" | "cambio_configuracion" | "clasificacion_lote" | "acceso_denegado" | "carga_conjunto" | "eliminacion_conjunto" | "alta_entrenamiento" | "fin_entrenamiento" | "alta_clasificacion_conjunto" | "cambio_estado_alerta" | "asignacion_alerta" | "comentario_alerta" | "retroalimentacion" | "inicio_simulacion" | "fin_simulacion" | "exportacion" | "solicitud_recuperacion" | "restablecimiento_contrasena" | "envio_correo" | "fallo_envio_correo" | "cambio_contrasena_obligatorio" | "desbloqueo_usuario" | "rechazo_entrenamiento";
+        EventType: "inicio_sesion" | "inicio_sesion_fallido" | "bloqueo_usuario" | "cierre_sesion" | "cambio_contrasena" | "alta_usuario" | "modificacion_usuario" | "desactivacion_usuario" | "alta_perfil" | "modificacion_perfil" | "desactivacion_perfil" | "cambio_permisos_perfil" | "registro_modelo" | "rechazo_artefacto" | "cambio_modelo_activo" | "cambio_configuracion" | "clasificacion_lote" | "acceso_denegado" | "carga_conjunto" | "eliminacion_conjunto" | "alta_entrenamiento" | "fin_entrenamiento" | "alta_clasificacion_conjunto" | "cambio_estado_alerta" | "asignacion_alerta" | "comentario_alerta" | "retroalimentacion" | "inicio_simulacion" | "fin_simulacion" | "exportacion" | "solicitud_recuperacion" | "restablecimiento_contrasena" | "envio_correo" | "fallo_envio_correo" | "cambio_contrasena_obligatorio" | "desbloqueo_usuario" | "rechazo_entrenamiento" | "solicitud_registro" | "aprobacion_registro" | "rechazo_registro" | "modificacion_entrenamiento";
         /**
          * FlowOrigin
          * @enum {string}
@@ -2390,6 +2495,48 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** RegisterRequest */
+        RegisterRequest: {
+            /** Username */
+            username: string;
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+            /** Full Name */
+            full_name?: string | null;
+            /**
+             * Reason
+             * @description «¿Para qué vas a usar la plataforma?» (hasta 500 caracteres después de normalizar los espacios); se le muestra a quien aprueba.
+             */
+            reason: string;
+        };
+        /** RegisterResult */
+        RegisterResult: {
+            /** @description pendiente (espera aprobación) o activo. */
+            state: components["schemas"]["UserState"];
+            /** Message */
+            message: string;
+        };
+        /** RegistrationInfo */
+        RegistrationInfo: {
+            /** @description con_aprobacion: la cuenta espera la aprobación de un administrador; abierto: queda activa con el perfil Investigador; cerrado: no hay registro (la pantalla de inicio de sesión oculta «Crear cuenta»). */
+            mode: components["schemas"]["RegistrationMode"];
+        };
+        /**
+         * RegistrationMode
+         * @description Values of the `registro_usuarios` setting.
+         * @enum {string}
+         */
+        RegistrationMode: "con_aprobacion" | "abierto" | "cerrado";
+        /** RejectRequest */
+        RejectRequest: {
+            /**
+             * Reason
+             * @description Motivo opcional (hasta 500 caracteres); va en el correo al solicitante.
+             */
+            reason?: string | null;
+        };
         /**
          * ResetRequest
          * @description Con el enlace (`token`) o con el código de 6 dígitos (`identifier` + `code`).
@@ -2431,14 +2578,17 @@ export interface components {
         /** SettingChange */
         SettingChange: {
             key: components["schemas"]["SettingKey"];
-            /** Value */
-            value: number;
+            /**
+             * Value
+             * @description Un entero dentro del rango de la clave; para `registro_usuarios`, con_aprobacion, abierto o cerrado.
+             */
+            value: number | string;
         };
         /**
          * SettingKey
          * @enum {string}
          */
-        SettingKey: "lote_tamano_maximo_mb" | "lote_filas_maximas_qsvc" | "conjunto_tamano_maximo_mb" | "conjunto_atributos_minimos" | "conjunto_clases_maximas" | "conjunto_filas_minimas_clase" | "conjunto_filas_maximas_entrenamiento" | "conjunto_filas_maximas_clasificacion" | "conjunto_retencion_dias" | "entrenamiento_tiempo_maximo_min" | "entrenamientos_maximos_usuario";
+        SettingKey: "lote_tamano_maximo_mb" | "lote_filas_maximas_qsvc" | "conjunto_tamano_maximo_mb" | "conjunto_atributos_minimos" | "conjunto_clases_maximas" | "conjunto_filas_minimas_clase" | "conjunto_filas_maximas_entrenamiento" | "conjunto_filas_maximas_clasificacion" | "conjunto_retencion_dias" | "entrenamiento_tiempo_maximo_min" | "entrenamientos_maximos_usuario" | "registro_usuarios";
         /** SettingOut */
         SettingOut: {
             key: components["schemas"]["SettingKey"];
@@ -2564,11 +2714,21 @@ export interface components {
         TrainingCreate: {
             /** Dataset Id */
             dataset_id: number;
+            /**
+             * Name
+             * @description Nombre del entrenamiento (1 a 120 caracteres); si se omite, el nombre del conjunto y la fecha.
+             */
+            name?: string | null;
         };
         /** TrainingDetail */
         TrainingDetail: {
             /** Id */
             id: number;
+            /**
+             * Name
+             * @description Nombre editable por su dueño (contrato 3.1.0).
+             */
+            name: string;
             /** Dataset Id */
             dataset_id: number;
             /** Dataset Name */
@@ -2591,6 +2751,11 @@ export interface components {
             finished_at: string | null;
             /** User */
             user: string;
+            /**
+             * User Id
+             * @description Id del dueño (para el filtro «Usuario»).
+             */
+            user_id: number;
             /** Classical */
             classical: components["schemas"]["ModelSummary"][];
             /** Quantum */
@@ -2600,6 +2765,11 @@ export interface components {
         TrainingOut: {
             /** Id */
             id: number;
+            /**
+             * Name
+             * @description Nombre editable por su dueño (contrato 3.1.0).
+             */
+            name: string;
             /** Dataset Id */
             dataset_id: number;
             /** Dataset Name */
@@ -2622,6 +2792,19 @@ export interface components {
             finished_at: string | null;
             /** User */
             user: string;
+            /**
+             * User Id
+             * @description Id del dueño (para el filtro «Usuario»).
+             */
+            user_id: number;
+        };
+        /** TrainingRename */
+        TrainingRename: {
+            /**
+             * Name
+             * @description Nombre nuevo (1 a 120 caracteres).
+             */
+            name: string;
         };
         /**
          * TrainingResults
@@ -2630,6 +2813,11 @@ export interface components {
         TrainingResults: {
             /** Id */
             id: number;
+            /**
+             * Name
+             * @description Nombre editable por su dueño (contrato 3.1.0).
+             */
+            name: string;
             /** Dataset Id */
             dataset_id: number;
             /** Dataset Name */
@@ -2652,6 +2840,11 @@ export interface components {
             finished_at: string | null;
             /** User */
             user: string;
+            /**
+             * User Id
+             * @description Id del dueño (para el filtro «Usuario»).
+             */
+            user_id: number;
             /** Models */
             models: components["schemas"]["ModelCvResult"][];
             test: components["schemas"]["DatasetClassificationDetail"] | null;
@@ -2705,6 +2898,21 @@ export interface components {
              * @default false
              */
             must_change_password: boolean;
+            /**
+             * @description pendiente (autorregistro que espera aprobación; pestaña «Solicitudes»), activo o rechazado. Solo una cuenta activa puede activarse e iniciar sesión.
+             * @default activo
+             */
+            state: components["schemas"]["UserState"];
+            /**
+             * Registration Reason
+             * @description Para qué va a usar la plataforma (solo cuentas autorregistradas).
+             */
+            registration_reason?: string | null;
+            /**
+             * Rejection Reason
+             * @description Motivo del rechazo, si quien rechazó lo escribió.
+             */
+            rejection_reason?: string | null;
         };
         /** UserProfile */
         UserProfile: {
@@ -2715,6 +2923,15 @@ export interface components {
             /** Active */
             active: boolean;
         };
+        /**
+         * UserState
+         * @description Contract 3.1.0 (migration 0009): where an account stands in the registration flow.
+         *
+         *     `activoUsuario` is still the administrator's on/off switch; only an `activo` account can be
+         *     switched on (a CHECK constraint), so pending and rejected accounts never log in.
+         * @enum {string}
+         */
+        UserState: "pendiente" | "activo" | "rechazado";
         /** UserUpdate */
         UserUpdate: {
             /** Active */
@@ -2831,7 +3048,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
+            /** @description Contraseña correcta de una cuenta autorregistrada que no está activa: code = cuenta_pendiente («Tu cuenta está pendiente de aprobación.») o cuenta_rechazada. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2981,6 +3198,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    registration_info_api_auth_registration_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationInfo"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    register_api_auth_register_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterResult"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Los datos no son válidos (el mensaje dice cuál). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Demasiados pedidos en poco tiempo. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };
@@ -3446,6 +3770,148 @@ export interface operations {
             };
             /** @description Demasiados pedidos en poco tiempo. */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    approve_user_api_users__user_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El recurso no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Los datos no son válidos (el mensaje dice cuál). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    reject_user_api_users__user_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El recurso no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Los datos no son válidos (el mensaje dice cuál). */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5698,7 +6164,12 @@ export interface operations {
     };
     list_trainings_api_trainings_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Texto a buscar en el nombre (sin distinguir mayúsculas). */
+                q?: string | null;
+                /** @description Solo los de este dueño (útil con «ver todos los experimentos»). */
+                user_id?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5730,6 +6201,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -5857,6 +6337,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_training_api_trainings__training_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                training_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrainingRename"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingOut"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El recurso no existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Los datos no son válidos (el mensaje dice cuál). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };

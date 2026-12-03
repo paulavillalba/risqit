@@ -250,9 +250,9 @@ describe("replanteo 01/12: sin veredictos y Lector de solo lectura", () => {
 
 // Synthetic training results (synthetic: true; not experiment results).
 const TRAINING = {
-  id: 5, dataset_id: 9, dataset_name: "conjunto sintético", task: "binaria", state: "completado", attempts: 1,
-  error: null, created_at: "2026-12-01T10:00:00Z", started_at: "2026-12-01T10:00:01Z",
-  finished_at: "2026-12-01T10:01:00Z", user: "synthetic-otra",
+  id: 5, name: "Prueba sintética A", dataset_id: 9, dataset_name: "conjunto sintético", task: "binaria",
+  state: "completado", attempts: 1, error: null, created_at: "2026-12-01T10:00:00Z",
+  started_at: "2026-12-01T10:00:01Z", finished_at: "2026-12-01T10:01:00Z", user: "synthetic-otra", user_id: 7,
 };
 const cvModel = (model_type: string, f1: number) => ({
   model_type, display_name: model_type.toUpperCase(), role: model_type === "svm" ? "control" : "compared",
@@ -295,17 +295,17 @@ describe("panel: selector de experimento (replanteo 01/12)", () => {
     });
     renderWith(<DashboardPage />);
     const select = await screen.findByLabelText("Experimento");
-    await within(select).findByRole("option", { name: /Entrenamiento 5/ });
+    await within(select).findByRole("option", { name: /Prueba sintética A/ });
     const options = within(select).getAllByRole("option").map((o) => o.textContent);
-    // only finished trainings, with their owner (the Lector sees everyone's)
-    expect(options).toEqual(["Experimento de referencia (tesis)", "Entrenamiento 5 · conjunto sintético · synthetic-otra"]);
+    // only finished trainings, by name, with their owner (the Lector sees everyone's)
+    expect(options).toEqual(["Experimento de referencia (tesis)", "Prueba sintética A · synthetic-otra"]);
     await userEvent.selectOptions(select, "5");
     const table = await screen.findByRole("table", { name: "Comparación de modelos del entrenamiento" });
     const rf = within(table).getAllByRole("row")[1];
     expect(within(rf).getAllByText("0,910 ± 0,010").length).toBeGreaterThan(0); // RF F1 macro (CV)
     expect(within(rf).getByText("0,950")).toBeTruthy(); // RF F1 macro (prueba)
     expect(screen.getByRole("table", { name: "Matriz de confusión de RF" })).toBeTruthy();
-    expect(screen.getByText("synthetic-otra")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Datos del entrenamiento" })).getByText("synthetic-otra")).toBeTruthy();
     expect(screen.getByText("Hiperparámetros elegidos")).toBeTruthy();
   });
 
@@ -322,9 +322,10 @@ describe("panel: selector de experimento (replanteo 01/12)", () => {
     });
     renderWith(<DashboardPage />);
     const select = await screen.findByLabelText("Experimento");
-    await within(select).findByRole("option", { name: /Entrenamiento 5/ });
-    // an Investigador sees only their own trainings: no owner in the option
-    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toContain("Entrenamiento 5 · conjunto sintético");
+    await within(select).findByRole("option", { name: /Prueba sintética A/ });
+    // an Investigador sees only their own trainings: no owner in the option, no "Usuario" filter
+    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toContain("Prueba sintética A");
+    expect(screen.queryByLabelText("Usuario")).toBeNull();
     await userEvent.selectOptions(select, "5");
     expect(await screen.findByText(/No se clasificó ningún conjunto etiquetado/)).toBeTruthy();
     expect(screen.queryByRole("table", { name: /Matriz de confusión/ })).toBeNull();

@@ -34,6 +34,7 @@ import { MODEL_FULL, MODEL_SHORT } from "../lib/colors";
 import { int, meanSd, num, pct, seconds, TASK_LABEL, trainTotal } from "../lib/format";
 import { formatInstant } from "../lib/dates";
 import { useTheme } from "../lib/theme";
+import { TrainingFilters, filterTrainings, useTrainingFilters } from "../components/trainingFilters";
 import { useAuth } from "../lib/auth";
 import { P } from "../lib/nav";
 import { TrainingResultsView } from "./DashboardTraining";
@@ -56,19 +57,33 @@ export function DashboardPage() {
   });
   const done = (trainings.data ?? []).filter((t) => t.state === "completado");
   const showOwner = can(P.VIEW_ALL_EXPERIMENTS, P.VIEW_ALL_DATASETS);
+  const filters = useTrainingFilters();
+  const matching = filterTrainings(done, filters.state);
+  // The chosen training stays listed even if the filters no longer match it.
+  const chosen = done.find((t) => String(t.id) === experiment);
+  const options = chosen && !matching.includes(chosen) ? [chosen, ...matching] : matching;
   const selector = (
     <section className="card filter-card no-print experiment-selector" aria-label="Elección del experimento">
       <FilterSelect label="Experimento" value={experiment} onChange={setExperiment}>
+        {/* Always first, never filtered out. */}
         <option value={REFERENCE}>Experimento de referencia (tesis)</option>
-        {done.map((t) => (
+        {options.map((t) => (
           <option key={t.id} value={String(t.id)}>
-            Entrenamiento {t.id} · {t.dataset_name}
+            {t.name}
             {showOwner ? ` · ${t.user}` : ""}
           </option>
         ))}
       </FilterSelect>
+      {done.length > 0 && <TrainingFilters rows={done} filters={filters} showOwner={showOwner} />}
       {trainings.isSuccess && done.length === 0 && (
         <span className="small muted">Todavía no hay entrenamientos terminados para elegir.</span>
+      )}
+      {done.length > 0 && filters.active && (
+        <span className="small muted" aria-live="polite">
+          {matching.length === 0
+            ? "Ningún entrenamiento coincide con la búsqueda."
+            : `${matching.length} de ${done.length} entrenamientos coinciden.`}
+        </span>
       )}
     </section>
   );

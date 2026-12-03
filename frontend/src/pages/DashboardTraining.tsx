@@ -43,7 +43,7 @@ function TrainingResultsBody({ r, showOwner }: { r: Results; showOwner: boolean 
         <dl className="facts">
           <dt>Entrenamiento</dt>
           <dd>
-            <Link to={`/laboratorio/entrenamientos/${r.id}`}>Entrenamiento {r.id}</Link>
+            <Link to={`/laboratorio/entrenamientos/${r.id}`}>{r.name}</Link> <span className="small muted">#{r.id}</span>
           </dd>
           <dt>Conjunto</dt>
           <dd>{r.dataset_name}</dd>

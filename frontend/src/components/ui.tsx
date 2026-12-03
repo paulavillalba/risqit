@@ -334,7 +334,7 @@ export function Tabs<T extends string>({
   value,
   onChange,
 }: {
-  tabs: { id: T; label: string }[];
+  tabs: { id: T; label: ReactNode }[];
   value: T;
   onChange: (id: T) => void;
 }) {
