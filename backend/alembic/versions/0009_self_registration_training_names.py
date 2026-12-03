@@ -14,7 +14,7 @@ Self-registration (RF-AUT-04):
 - enumTipoEvento: solicitud_registro, aprobacion_registro, rechazo_registro and
   modificacion_entrenamiento.
 
-Training names and filters (RF-LAB-06): `entrenamiento.nombreEntrenamiento` (1 to 120 characters, trimmed),
+Training names and filters (RF-LAB-04): `entrenamiento.nombreEntrenamiento` (1 to 120 characters, trimmed),
 filled for the existing trainings with the dataset name and the creation date in Argentina time,
 the same default the application uses for new ones.
 

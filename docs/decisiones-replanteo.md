@@ -204,6 +204,8 @@ desde el Panel.
   retroalimentación, estado de la simulación, tasa máxima de la ronda del 25/11). **Modificados:**
   RF-AUT-02, RF-HIS-01, RF-TAB-01. **Nuevos (propuesta de identificador):** RF-TAB-04 (selector de
   experimento), RF-LAB-05 (cupo), RF-REF-01 (resultados de referencia sin artefactos).
+  *(03/12: en el capítulo 5 de la tesis, el cupo es parte de RF-LAB-02 y los resultados sin
+  artefactos, de RNF-05; ver `docs/TRAZABILIDAD.md`, sección 0.)*
 
 | Suite | Antes (25/11) | Ahora |
 |---|---|---|
@@ -218,7 +220,8 @@ desde el Panel.
   pudieron hacer). Ojo: `0008` borra las alertas, comentarios y veredictos existentes al correr
   `make up`; si se quieren conservar, exportarlos antes con la versión anterior.
 - Decidir cómo distribuir los artefactos (GitHub Releases u otro); el README lo deja indicado.
-- Los identificadores RF-TAB-04, RF-LAB-05 y RF-REF-01 son una propuesta.
+- Los identificadores RF-TAB-04, RF-LAB-05 y RF-REF-01 eran una propuesta. *(03/12: RF-TAB-04 se
+  mantiene; RF-LAB-05 quedó dentro de RF-LAB-02 y RF-REF-01 dentro de RNF-05.)*
 - Verificaciones manuales: Panel con un entrenamiento propio y uno ajeno (Lector), cupo desde la
   interfaz, clon limpio sin `artifacts/` (`make up` → «modo solo resultados»).
 - Se borraron las capturas de Alertas y Simulación de `docs/design-preview/`; las demás capturas
@@ -318,7 +321,8 @@ Entrenamientos, sin importar los filtros.
 
 ### D20. Identificadores y documentación
 
-**RF-AUT-04** (autorregistro) y **RF-LAB-06** (nombre y filtros de los entrenamientos), en
+**RF-AUT-04** (autorregistro) y **RF-LAB-04** (nombre y filtros de los entrenamientos; propuesto
+como RF-LAB-06 y renombrado el 03/12), en
 `docs/TRAZABILIDAD.md`, sección 3g (propuesta). `docs/db-schema.md`, sección 23; figuras de
 `docs/figuras-tesis/` regeneradas desde una base descartable migrada a `0009`. README: sección
 «Instalar tu propia RisQit» (el primer administrador se sigue creando con `make create-admin`).
@@ -349,7 +353,7 @@ Entrenamientos, sin importar los filtros.
 - **Tablas:** **17** (sin cambios). Columnas 140 → **144** (`usuario` +3, `entrenamiento` +1);
   enums 12 → **13** (95 → 103 valores); FK 17.
 - **Contrato:** 3.0.0 → **3.1.0**; operaciones 66 → **71**.
-- **Requisitos nuevos (propuesta):** **RF-AUT-04** (autorregistro) y **RF-LAB-06** (nombre y
+- **Requisitos nuevos:** **RF-AUT-04** (autorregistro) y **RF-LAB-04** (antes RF-LAB-06; nombre y
   filtros de los entrenamientos).
 
 | Suite | Antes (01/12) | Ahora |
@@ -366,7 +370,8 @@ cambió a la búsqueda por rol y se volvió a correr solo ese archivo (7 de 7).
 ### Pendiente (para la autora)
 
 - Revisar el contrato 3.1.0 y la migración `0009` (además de los pendientes de 3.0.0).
-- Los identificadores RF-AUT-04 y RF-LAB-06 son una propuesta.
+- Los identificadores RF-AUT-04 y RF-LAB-06 eran una propuesta. *(03/12: RF-AUT-04 se mantiene;
+  RF-LAB-06 pasó a ser RF-LAB-04.)*
 - Verificación manual: correo de aviso a quienes aprueban con la configuración SMTP real (en las
   pruebas se usa Mailpit).
 
@@ -522,3 +527,18 @@ nuevos de otras pruebas responden «Más tarde»; `tour.spec.ts` usa su propio L
 Pendiente de la autora: revisar el contrato 3.2.0 y los identificadores propuestos (RF-AUT-05,
 RF-AYU-01). Para probar Google hace falta crear el cliente en Google Cloud y completar las dos
 variables en `.env` (README); sin ellas el botón no aparece.
+
+---
+
+# Identificadores de requisitos alineados con la tesis (03/12/2026)
+
+`docs/TRAZABILIDAD.md` usa ahora los **24 requisitos funcionales del capítulo 5** (tabla en su
+sección 0) y cada fila dice a cuál pertenece. RF-LAB-05 (cupo) quedó dentro de RF-LAB-02;
+RF-REF-01 (resultados de referencia sin artefactos) dentro de RNF-05; RF-LAB-06 (nombre y filtros
+de los entrenamientos) pasó a ser RF-LAB-04. Se mantienen RF-TAB-04, RF-AUT-04, RF-AUT-05 y
+RF-AYU-01. La fila de RF-AUT-02 se separó en RF-AUT-02 (perfiles), RF-USR-01 (usuarios) y RF-AUD-01
+(auditoría); la de RF-CFG-01, en RF-CFG-01 (modelo activo) y RF-CFG-02 (parámetros); el mapa de
+calor pasó de RF-TAB-03 a RF-TAB-02. RF-ALE-01, RF-ALE-02 y RF-SIM-01 siguen tachados como
+retirados. Las filas que no son requisitos funcionales dicen «Soporte», «Interfaz» o el RNF que
+verifican; RF-EXP-01 a RF-EXP-03 quedan como requisitos del módulo experimental, fuera de los 24.
+Solo cambió documentación y comentarios: ningún nombre de prueba incluía estos identificadores.

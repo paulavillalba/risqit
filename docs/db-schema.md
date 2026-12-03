@@ -1018,8 +1018,8 @@ Migración `0009`. Los usuarios se registran solos y un administrador solo aprue
 elige su modo de registro. Los entrenamientos tienen un nombre que su dueño puede cambiar, para
 buscarlos en el Panel y en Entrenamientos. Decisiones y motivos: `docs/decisiones-replanteo.md`
 (sección «Autorregistro», 02/12). Resultado: **17 tablas** (sin tablas nuevas), **71 operaciones**
-(eran 66), **14 parámetros** de configuración. Requisitos: RF-AUT-04 y RF-LAB-06
-(`docs/TRAZABILIDAD.md`, sección 3g).
+(eran 66), **14 parámetros** de configuración. Requisitos: RF-AUT-04 y RF-LAB-04
+(antes RF-LAB-06; `docs/TRAZABILIDAD.md`, sección 3g).
 
 1. **`enumEstadoUsuario`** (nuevo): `pendiente`, `activo`, `rechazado`.
 2. **`usuario`** suma tres columnas:

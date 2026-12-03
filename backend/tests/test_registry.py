@@ -1,4 +1,4 @@
-"""Model registry, active models, metrics and settings (RF-TAB-01, RF-CFG-01, RNF-02).
+"""Model registry, active models, metrics and settings (RF-TAB-01, RF-CFG-01, RF-CFG-02, RNF-02).
 Synthetic artifacts only (tests/artifacts.py)."""
 
 import json
