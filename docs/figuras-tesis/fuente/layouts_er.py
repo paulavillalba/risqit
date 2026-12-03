@@ -38,11 +38,11 @@ FULL_TABLES = {
     "conjuntoDatos": (1160, 432), "claseConjunto": (1640, 432), "clasificacionConjunto": (1640, 680),
     # modelos y clasificación
     # (80 lower since 0009/0010: usuario has 5 more columns)
-    "modelo": (64, 992), "clasificacion": (432, 992), "solicitud": (808, 992), "metricaModelo": (64, 1432),
+    "modelo": (64, 1016), "clasificacion": (432, 1016), "solicitud": (808, 1016), "metricaModelo": (64, 1456),
     # sistema (alerta, comentarioAlerta y retroalimentacion: eliminadas por la migración 0008)
     "configuracion": (1160, 1168), "trabajador": (1560, 1168),
 }
-_EY = 1816
+_EY = 1840
 FULL_ENUMS = pack_rows(ALL_ENUMS_ROWS, 64, _EY)
 
 PAGES = {
@@ -62,7 +62,7 @@ PAGES["acceso"] = area_page(
     "Acceso y auditoría", "acceso",
     {"permiso": (64, 96), "perfilPermiso": (360, 96), "perfil": (648, 96),
      "sesion": (64, 344), "registroEvento": (64, 592), "usuario": (488, 344)},
-    [["enumTipoEvento"], ["enumEstadoUsuario"]], 968, 968)
+    [["enumTipoEvento"], ["enumEstadoUsuario"]], 992, 992)
 PAGES["modelos"] = area_page(
     "Modelos y clasificación", "modelos",
     {"modelo": (64, 96), "clasificacion": (440, 96), "solicitud": (824, 96), "usuario": (824, 456),
