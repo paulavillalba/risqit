@@ -56,6 +56,9 @@ def test_permission_routes_map_to_the_approved_codes():
         ("PATCH", "/api/users/{user_id}"): {"gestionar_usuarios"},
         ("POST", "/api/users/{user_id}/recovery"): {"gestionar_usuarios"},
         ("POST", "/api/users/{user_id}/unlock"): {"gestionar_usuarios"},
+        # Contract 3.1.0: approval of self-registered accounts.
+        ("POST", "/api/users/{user_id}/approve"): {"gestionar_usuarios"},
+        ("POST", "/api/users/{user_id}/reject"): {"gestionar_usuarios"},
         ("GET", "/api/permissions"): {"gestionar_perfiles"},
         ("GET", "/api/profiles"): {"gestionar_perfiles", "gestionar_usuarios"},
         ("POST", "/api/profiles"): {"gestionar_perfiles"},
@@ -99,6 +102,7 @@ def test_permission_routes_map_to_the_approved_codes():
         ("DELETE", "/api/datasets/{dataset_id}"): datasets,
         ("POST", "/api/trainings"): train,
         ("GET", "/api/trainings"): results_view,
+        ("PATCH", "/api/trainings/{training_id}"): lab_view,  # and only the owner (3.1.0)
         ("GET", "/api/trainings/{training_id}"): results_view,
         ("GET", "/api/trainings/{training_id}/results"): results_view,
         ("GET", "/api/trainings/{training_id}/export.csv"): lab_view,
@@ -213,7 +217,8 @@ def test_every_setting_has_bounds():
     from app.api.config import SETTING_BOUNDS
     from app.db.enums import SettingKey
 
-    assert set(SETTING_BOUNDS) == set(SettingKey)
+    # registro_usuarios (0009) is a string, validated against RegistrationMode instead.
+    assert set(SETTING_BOUNDS) | {SettingKey.REGISTRATION_MODE} == set(SettingKey)
 
 
 def test_pending_password_change_blocks_every_route_but_three(db_url, db):
@@ -240,6 +245,6 @@ def test_pending_password_change_blocks_every_route_but_three(db_url, db):
         assert r.status_code == 403, (method, path, r.status_code)
         assert r.json()["code"] == PASSWORD_CHANGE_REQUIRED, (method, path)
         checked += 1
-    assert checked > 50  # 66 operations in contract 3.0.0
+    assert checked > 50  # 71 operations in contract 3.1.0
     assert c.get("/api/auth/me").status_code == 200
     assert c.post("/api/auth/logout").status_code == 204

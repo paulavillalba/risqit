@@ -27,7 +27,7 @@ from app.api import (
     profiles,
     users,
 )
-from app.api.deps import PasswordChangeRequiredError
+from app.api.deps import CodedHTTPError
 from app.api.errors import errors
 from app.config import get_settings
 from app.db.models import Model
@@ -142,7 +142,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="RisQit API",
-    version="3.0.0",  # frozen contract (docs/openapi.json)
+    version="3.1.0",  # frozen contract (docs/openapi.json)
     description=(
         "Plataforma de experimentación para comparar clasificadores clásicos y cuánticos "
         "simulados en la detección de intrusiones de red (CIC-IDS2017)."
@@ -166,8 +166,8 @@ ROUTERS = (
 origin.install(app)
 
 
-@app.exception_handler(PasswordChangeRequiredError)
-async def _password_change_required(_: Request, exc: PasswordChangeRequiredError) -> JSONResponse:
+@app.exception_handler(CodedHTTPError)
+async def _coded_error(_: Request, exc: CodedHTTPError) -> JSONResponse:
     return JSONResponse({"detail": exc.detail, "code": exc.code}, status_code=exc.status_code)
 
 

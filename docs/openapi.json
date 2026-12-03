@@ -3,7 +3,7 @@
   "info": {
     "title": "RisQit API",
     "description": "Plataforma de experimentación para comparar clasificadores clásicos y cuánticos simulados en la detección de intrusiones de red (CIC-IDS2017).",
-    "version": "3.0.0"
+    "version": "3.1.0"
   },
   "paths": {
     "/api/health": {
@@ -34,7 +34,7 @@
           "auth"
         ],
         "summary": "Login",
-        "description": "Inicio de sesión. Cualquier falla responde 401 con el mismo mensaje genérico.",
+        "description": "Inicio de sesión. Cualquier falla responde 401 con el mismo mensaje genérico; solo con la\ncontraseña correcta se informa que la cuenta espera aprobación o fue rechazada (403).",
         "operationId": "login_api_auth_login_post",
         "requestBody": {
           "content": {
@@ -61,7 +61,7 @@
             "description": "Usuario o contraseña incorrectos."
           },
           "403": {
-            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "description": "Contraseña correcta de una cuenta autorregistrada que no está activa: code = cuenta_pendiente («Tu cuenta está pendiente de aprobación.») o cuenta_rechazada.",
             "content": {
               "application/json": {
                 "schema": {
@@ -223,6 +223,130 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/registration": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Registration Info",
+        "description": "Cómo se crean las cuentas en esta instalación (parámetro `registro_usuarios`). Público:\nla pantalla de inicio de sesión lo usa para mostrar u ocultar «Crear cuenta».",
+        "operationId": "registration_info_api_auth_registration_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationInfo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Register",
+        "description": "«Crear cuenta»: usuario, correo, contraseña (misma política), nombre completo opcional y\npara qué va a usar la plataforma. Según `registro_usuarios`: con_aprobacion deja la cuenta\npendiente y avisa por correo a quienes gestionan usuarios; abierto la activa con el perfil\nInvestigador; cerrado responde 403. Quien se registra eligió su contraseña: no se le pide\ncambiarla. Límite: 10 intentos por dirección IP cada 15 minutos (429). Queda auditado\n(`solicitud_registro`).",
+        "operationId": "register_api_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual (nombre repetido o último gestor de perfiles).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Los datos no son válidos (el mensaje dice cuál).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiados pedidos en poco tiempo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
                 }
               }
             }
@@ -790,6 +914,192 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{user_id}/approve": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Approve User",
+        "description": "Aprueba una solicitud de cuenta (pendiente, o una rechazada antes) con el perfil elegido\n(Investigador si se omite): la cuenta queda activa y se le avisa por correo. Solo perfiles\ncon permisos que quien aprueba ya tiene. Queda auditado (`aprobacion_registro`).",
+        "operationId": "approve_user_api_users__user_id__approve_post",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual (nombre repetido o último gestor de perfiles).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Los datos no son válidos (el mensaje dice cuál).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{user_id}/reject": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Reject User",
+        "description": "Rechaza una solicitud pendiente, con un motivo opcional que se le envía por correo. La\ncuenta se conserva (el nombre y el correo siguen reservados) y puede aprobarse más tarde.\nQueda auditado (`rechazo_registro`).",
+        "operationId": "reject_user_api_users__user_id__reject_post",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual (nombre repetido o último gestor de perfiles).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Los datos no son válidos (el mensaje dice cuál).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
                 }
               }
             }
@@ -4326,50 +4636,6 @@
       }
     },
     "/api/trainings": {
-      "get": {
-        "tags": [
-          "lab"
-        ],
-        "summary": "List Trainings",
-        "description": "Entrenamientos visibles con su estado y su dueño: los propios (o de los conjuntos\nvisibles), o los de todos los usuarios con \"ver todos los experimentos\".",
-        "operationId": "list_trainings_api_trainings_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/TrainingOut"
-                  },
-                  "type": "array",
-                  "title": "Response List Trainings Api Trainings Get"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Sin sesión, o la sesión venció o fue revocada.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          }
-        }
-      },
       "post": {
         "tags": [
           "lab"
@@ -4378,14 +4644,14 @@
         "description": "Encola un entrenamiento de los 4 modelos con el pipeline y la búsqueda del experimento.\nResponde 409 si el usuario ya tiene el máximo de entrenamientos en cola o en curso\n(`entrenamientos_maximos_usuario`); el rechazo queda en la auditoría.",
         "operationId": "create_training_api_trainings_post",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TrainingCreate"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -4449,9 +4715,183 @@
             }
           }
         }
+      },
+      "get": {
+        "tags": [
+          "lab"
+        ],
+        "summary": "List Trainings",
+        "description": "Entrenamientos visibles con su estado y su dueño: los propios (o de los conjuntos\nvisibles), o los de todos los usuarios con \"ver todos los experimentos\". Se pueden filtrar\npor nombre (`q`) y por dueño (`user_id`); los filtros nunca amplían lo visible.",
+        "operationId": "list_trainings_api_trainings_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Texto a buscar en el nombre (sin distinguir mayúsculas).",
+              "title": "Q"
+            },
+            "description": "Texto a buscar en el nombre (sin distinguir mayúsculas)."
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Solo los de este dueño (útil con «ver todos los experimentos»).",
+              "title": "User Id"
+            },
+            "description": "Solo los de este dueño (útil con «ver todos los experimentos»)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrainingOut"
+                  },
+                  "title": "Response List Trainings Api Trainings Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/trainings/{training_id}": {
+      "patch": {
+        "tags": [
+          "lab"
+        ],
+        "summary": "Rename Training",
+        "description": "Cambia el nombre de un entrenamiento. Solo su dueño (403 para los demás, aunque lo vean).\nQueda auditado (`modificacion_entrenamiento`).",
+        "operationId": "rename_training_api_trainings__training_id__patch",
+        "parameters": [
+          {
+            "name": "training_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Training Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingRename"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El recurso no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Los datos no son válidos (el mensaje dice cuál).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      },
       "get": {
         "tags": [
           "lab"
@@ -5377,6 +5817,24 @@
           "unavailable_reason"
         ],
         "title": "ActiveModelOut"
+      },
+      "ApproveRequest": {
+        "properties": {
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id",
+            "description": "Perfil de la cuenta; si se omite, Investigador."
+          }
+        },
+        "type": "object",
+        "title": "ApproveRequest"
       },
       "AttributeList": {
         "properties": {
@@ -6691,7 +7149,7 @@
               }
             ],
             "title": "Code",
-            "description": "Código estable para la interfaz; hoy solo «cambio_contrasena_requerido» (403 mientras el usuario no eligió su contraseña)."
+            "description": "Código estable para la interfaz: «cambio_contrasena_requerido» (403 mientras el usuario no eligió su contraseña), «cuenta_pendiente» y «cuenta_rechazada» (403 del inicio de sesión con la contraseña correcta de una cuenta autorregistrada que no está activa)."
           }
         },
         "type": "object",
@@ -6757,7 +7215,11 @@
           "fallo_envio_correo",
           "cambio_contrasena_obligatorio",
           "desbloqueo_usuario",
-          "rechazo_entrenamiento"
+          "rechazo_entrenamiento",
+          "solicitud_registro",
+          "aprobacion_registro",
+          "rechazo_registro",
+          "modificacion_entrenamiento"
         ],
         "title": "EventType"
       },
@@ -8655,6 +9117,115 @@
         ],
         "title": "RecoverySent"
       },
+      "RegisterRequest": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Username"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 320,
+            "minLength": 1,
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "«¿Para qué vas a usar la plataforma?» (hasta 500 caracteres después de normalizar los espacios); se le muestra a quien aprueba."
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "email",
+          "password",
+          "reason"
+        ],
+        "title": "RegisterRequest"
+      },
+      "RegisterResult": {
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/UserState",
+            "description": "pendiente (espera aprobación) o activo."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "message"
+        ],
+        "title": "RegisterResult"
+      },
+      "RegistrationInfo": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/RegistrationMode",
+            "description": "con_aprobacion: la cuenta espera la aprobación de un administrador; abierto: queda activa con el perfil Investigador; cerrado: no hay registro (la pantalla de inicio de sesión oculta «Crear cuenta»)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "title": "RegistrationInfo"
+      },
+      "RegistrationMode": {
+        "type": "string",
+        "enum": [
+          "con_aprobacion",
+          "abierto",
+          "cerrado"
+        ],
+        "title": "RegistrationMode",
+        "description": "Values of the `registro_usuarios` setting."
+      },
+      "RejectRequest": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Motivo opcional (hasta 500 caracteres); va en el correo al solicitante."
+          }
+        },
+        "type": "object",
+        "title": "RejectRequest"
+      },
       "ResetRequest": {
         "properties": {
           "new_password": {
@@ -8815,8 +9386,16 @@
             "$ref": "#/components/schemas/SettingKey"
           },
           "value": {
-            "type": "integer",
-            "title": "Value"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value",
+            "description": "Un entero dentro del rango de la clave; para `registro_usuarios`, con_aprobacion, abierto o cerrado."
           }
         },
         "type": "object",
@@ -8839,7 +9418,8 @@
           "conjunto_filas_maximas_clasificacion",
           "conjunto_retencion_dias",
           "entrenamiento_tiempo_maximo_min",
-          "entrenamientos_maximos_usuario"
+          "entrenamientos_maximos_usuario",
+          "registro_usuarios"
         ],
         "title": "SettingKey"
       },
@@ -9220,6 +9800,19 @@
           "dataset_id": {
             "type": "integer",
             "title": "Dataset Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Nombre del entrenamiento (1 a 120 caracteres); si se omite, el nombre del conjunto y la fecha."
           }
         },
         "type": "object",
@@ -9233,6 +9826,11 @@
           "id": {
             "type": "integer",
             "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Nombre editable por su dueño (contrato 3.1.0)."
           },
           "dataset_id": {
             "type": "integer",
@@ -9303,6 +9901,11 @@
           "user": {
             "type": "string",
             "title": "User"
+          },
+          "user_id": {
+            "type": "integer",
+            "title": "User Id",
+            "description": "Id del dueño (para el filtro «Usuario»)."
           },
           "classical": {
             "items": {
@@ -9322,6 +9925,7 @@
         "type": "object",
         "required": [
           "id",
+          "name",
           "dataset_id",
           "dataset_name",
           "task",
@@ -9332,6 +9936,7 @@
           "started_at",
           "finished_at",
           "user",
+          "user_id",
           "classical",
           "quantum"
         ],
@@ -9343,6 +9948,11 @@
             "type": "integer",
             "title": "Id"
           },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Nombre editable por su dueño (contrato 3.1.0)."
+          },
           "dataset_id": {
             "type": "integer",
             "title": "Dataset Id"
@@ -9412,11 +10022,17 @@
           "user": {
             "type": "string",
             "title": "User"
+          },
+          "user_id": {
+            "type": "integer",
+            "title": "User Id",
+            "description": "Id del dueño (para el filtro «Usuario»)."
           }
         },
         "type": "object",
         "required": [
           "id",
+          "name",
           "dataset_id",
           "dataset_name",
           "task",
@@ -9426,15 +10042,37 @@
           "created_at",
           "started_at",
           "finished_at",
-          "user"
+          "user",
+          "user_id"
         ],
         "title": "TrainingOut"
+      },
+      "TrainingRename": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Nombre nuevo (1 a 120 caracteres)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "TrainingRename"
       },
       "TrainingResults": {
         "properties": {
           "id": {
             "type": "integer",
             "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Nombre editable por su dueño (contrato 3.1.0)."
           },
           "dataset_id": {
             "type": "integer",
@@ -9505,6 +10143,11 @@
           "user": {
             "type": "string",
             "title": "User"
+          },
+          "user_id": {
+            "type": "integer",
+            "title": "User Id",
+            "description": "Id del dueño (para el filtro «Usuario»)."
           },
           "models": {
             "items": {
@@ -9531,6 +10174,7 @@
         "type": "object",
         "required": [
           "id",
+          "name",
           "dataset_id",
           "dataset_name",
           "task",
@@ -9541,6 +10185,7 @@
           "started_at",
           "finished_at",
           "user",
+          "user_id",
           "models",
           "test",
           "labeled_classifications"
@@ -9669,6 +10314,35 @@
             "title": "Must Change Password",
             "description": "Tiene que elegir su contraseña en el próximo ingreso (la puso un administrador).",
             "default": false
+          },
+          "state": {
+            "$ref": "#/components/schemas/UserState",
+            "description": "pendiente (autorregistro que espera aprobación; pestaña «Solicitudes»), activo o rechazado. Solo una cuenta activa puede activarse e iniciar sesión.",
+            "default": "activo"
+          },
+          "registration_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration Reason",
+            "description": "Para qué va a usar la plataforma (solo cuentas autorregistradas)."
+          },
+          "rejection_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Reason",
+            "description": "Motivo del rechazo, si quien rechazó lo escribió."
           }
         },
         "type": "object",
@@ -9705,6 +10379,16 @@
           "active"
         ],
         "title": "UserProfile"
+      },
+      "UserState": {
+        "type": "string",
+        "enum": [
+          "pendiente",
+          "activo",
+          "rechazado"
+        ],
+        "title": "UserState",
+        "description": "Contract 3.1.0 (migration 0009): where an account stands in the registration flow.\n\n`activoUsuario` is still the administrator's on/off switch; only an `activo` account can be\nswitched on (a CHECK constraint), so pending and rejected accounts never log in."
       },
       "UserUpdate": {
         "properties": {

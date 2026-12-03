@@ -36,8 +36,10 @@ class ErrorOut(BaseModel):
     detail: str
     code: str | None = Field(
         default=None,
-        description="Código estable para la interfaz; hoy solo «cambio_contrasena_requerido» "
-        "(403 mientras el usuario no eligió su contraseña).",
+        description="Código estable para la interfaz: «cambio_contrasena_requerido» (403 mientras "
+        "el usuario no eligió su contraseña), «cuenta_pendiente» y «cuenta_rechazada» (403 del "
+        "inicio de sesión con la contraseña correcta de una cuenta autorregistrada que no está "
+        "activa).",
     )
 
 

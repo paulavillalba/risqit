@@ -26,6 +26,10 @@ PUBLIC_ROUTES = {
     # Password recovery (contract 2.4.0): generic answers, rate-limited, audited.
     ("POST", "/api/auth/recovery"),
     ("POST", "/api/auth/reset"),
+    # Self-registration (contract 3.1.0): the mode (to show "Crear cuenta") and the form;
+    # rate-limited per IP and audited, 403 when the installation closed it.
+    ("GET", "/api/auth/registration"),
+    ("POST", "/api/auth/register"),
 }
 GUARD_MARK = "__risqit_guard__"
 
@@ -40,13 +44,21 @@ ALLOWED_WHILE_FORCED = {
 }
 
 
-class PasswordChangeRequiredError(HTTPException):
-    """403 with `code` = cambio_contrasena_requerido (see app.main's handler)."""
+class CodedHTTPError(HTTPException):
+    """An error whose body carries a stable `code` for the interface (see app.main's handler)."""
 
-    code = PASSWORD_CHANGE_REQUIRED
+    def __init__(self, status_code: int, detail: str, code: str) -> None:
+        super().__init__(status_code, detail)
+        self.code = code
+
+
+class PasswordChangeRequiredError(CodedHTTPError):
+    """403 with `code` = cambio_contrasena_requerido."""
 
     def __init__(self) -> None:
-        super().__init__(status.HTTP_403_FORBIDDEN, PASSWORD_CHANGE_MESSAGE)
+        super().__init__(
+            status.HTTP_403_FORBIDDEN, PASSWORD_CHANGE_MESSAGE, PASSWORD_CHANGE_REQUIRED
+        )
 
 
 FORBIDDEN = "No tenés permiso para esta acción."

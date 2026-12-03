@@ -118,6 +118,12 @@ class EventType(StrEnum):
     USER_UNLOCKED = "desbloqueo_usuario"
     # Contract 3.0.0 (migration 0008): a training rejected by the per-user quota.
     TRAINING_REJECTED = "rechazo_entrenamiento"
+    # Contract 3.1.0 (migration 0009): self-registration, its approval or rejection, and the
+    # renaming of a training by its owner.
+    REGISTRATION_REQUESTED = "solicitud_registro"
+    REGISTRATION_APPROVED = "aprobacion_registro"
+    REGISTRATION_REJECTED = "rechazo_registro"
+    TRAINING_UPDATED = "modificacion_entrenamiento"
 
 
 class SettingKey(StrEnum):
@@ -133,6 +139,16 @@ class SettingKey(StrEnum):
     TRAINING_MAX_MINUTES = "entrenamiento_tiempo_maximo_min"
     # Contract 3.0.0 (migration 0008): queued + running trainings allowed per user.
     TRAINING_MAX_PER_USER = "entrenamientos_maximos_usuario"
+    # Contract 3.1.0 (migration 0009): how accounts are created (a string, not a number).
+    REGISTRATION_MODE = "registro_usuarios"
+
+
+class RegistrationMode(StrEnum):
+    """Values of the `registro_usuarios` setting."""
+
+    WITH_APPROVAL = "con_aprobacion"
+    OPEN = "abierto"
+    CLOSED = "cerrado"
 
 
 class Permission(StrEnum):
@@ -164,6 +180,17 @@ class DeletionReason(StrEnum):
     REQUEST = "pedido"
 
 
+class UserState(StrEnum):
+    """Contract 3.1.0 (migration 0009): where an account stands in the registration flow.
+
+    `activoUsuario` is still the administrator's on/off switch; only an `activo` account can be
+    switched on (a CHECK constraint), so pending and rejected accounts never log in."""
+
+    PENDING = "pendiente"
+    ACTIVE = "activo"
+    REJECTED = "rechazado"
+
+
 class WorkerType(StrEnum):
     QUANTUM = "cuantico"
     TRAINING = "entrenamiento"
@@ -183,4 +210,5 @@ PG_ENUM_NAMES: dict[type[StrEnum], str] = {
     DatasetPurpose: "enumPropositoConjunto",
     DeletionReason: "enumMotivoEliminacion",
     WorkerType: "enumTipoTrabajador",
+    UserState: "enumEstadoUsuario",
 }

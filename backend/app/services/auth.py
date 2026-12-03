@@ -7,7 +7,7 @@ from fastapi import Request
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.db.enums import EventType
+from app.db.enums import EventType, UserState
 from app.db.models import PermissionRow, Profile, ProfilePermission, User, UserSession
 from app.security import passwords, tokens
 from app.security.constants import LOCKOUT_DURATION, MAX_FAILED_LOGINS, SESSION_IDLE_TIMEOUT
@@ -20,6 +20,15 @@ def now() -> datetime:
 
 def normalize_username(username: str) -> str:
     return username.strip().lower()
+
+
+class AccountNotActiveError(Exception):
+    """Correct credentials of a self-registered account that is not active (contract 3.1.0):
+    the applicant may be told where the request stands, since they proved who they are."""
+
+    def __init__(self, state: UserState) -> None:
+        super().__init__(state.value)
+        self.state = state
 
 
 @dataclass(frozen=True)
@@ -41,9 +50,10 @@ def permissions_of(db: Session, profile_id: int) -> frozenset[str]:
 
 
 def authenticate(db: Session, username: str, password: str, request: Request) -> str | None:
-    """Return a new session token, or None with a generic failure (always audited).
+    """Return a new session token, or None with a generic failure (always audited); raises
+    AccountNotActiveError for the right password of a pending or rejected account.
 
-    The caller commits in both cases: failed attempts and lockouts must be persisted.
+    The caller commits in every case: failed attempts and lockouts must be persisted.
     """
     name = normalize_username(username)
     user = db.execute(
@@ -93,6 +103,23 @@ def authenticate(db: Session, username: str, password: str, request: Request) ->
                 detail={"bloqueadoHasta": user.locked_until.isoformat()},
             )
         return None
+
+    if user.state != UserState.ACTIVE:
+        # Only after the password was verified: wrong credentials keep the generic message, so
+        # the state of an account never shows without its password.
+        user.failed_attempts = 0
+        audit.record(
+            db,
+            EventType.LOGIN_FAILED,
+            user_id=user.id,
+            request=request,
+            detail={
+                "motivo": "pendiente_aprobacion"
+                if user.state == UserState.PENDING
+                else "registro_rechazado"
+            },
+        )
+        raise AccountNotActiveError(user.state)
 
     if not user.active:
         audit.record(

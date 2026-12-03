@@ -4,14 +4,17 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 
-from app.api.deps import DB, CurrentSession
-from app.api.errors import errors
+from app.api.deps import DB, CodedHTTPError, CurrentSession
+from app.api.errors import ErrorOut, errors
 from app.config import get_settings
-from app.db.enums import EventType
+from app.db.enums import EventType, RegistrationMode, UserState
 from app.security import passwords, tokens
 from app.security.constants import GENERIC_LOGIN_ERROR
-from app.services import audit, auth, emailaddr, fullname, recovery
+from app.services import audit, auth, emailaddr, fullname, recovery, registration
 from app.services.auth import AuthContext
+
+ACCOUNT_PENDING = "cuenta_pendiente"
+ACCOUNT_REJECTED = "cuenta_rechazada"
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -74,6 +77,32 @@ class ResetRequest(BaseModel):
     code: str | None = Field(default=None, max_length=20)
 
 
+class RegistrationInfo(BaseModel):
+    mode: RegistrationMode = Field(
+        description="con_aprobacion: la cuenta espera la aprobación de un administrador; "
+        "abierto: queda activa con el perfil Investigador; cerrado: no hay registro "
+        "(la pantalla de inicio de sesión oculta «Crear cuenta»)."
+    )
+
+
+class RegisterRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=100)
+    email: str = Field(min_length=1, max_length=320)
+    password: str = Field(min_length=1, max_length=passwords.MAX_LENGTH)
+    full_name: str | None = Field(default=None, max_length=200)
+    reason: str = Field(
+        min_length=1,
+        max_length=2000,
+        description="«¿Para qué vas a usar la plataforma?» (hasta 500 caracteres después de "
+        "normalizar los espacios); se le muestra a quien aprueba.",
+    )
+
+
+class RegisterResult(BaseModel):
+    state: UserState = Field(description="pendiente (espera aprobación) o activo.")
+    message: str
+
+
 class PasswordChange(BaseModel):
     current_password: str = Field(min_length=1, max_length=passwords.MAX_LENGTH)
     new_password: str = Field(min_length=1, max_length=passwords.MAX_LENGTH)
@@ -105,10 +134,32 @@ def _set_cookie(response: Response, token: str) -> None:
     )
 
 
-@router.post("/login", response_model=Me, responses={401: {"description": GENERIC_LOGIN_ERROR}})
+@router.post(
+    "/login",
+    response_model=Me,
+    responses={
+        401: {"description": GENERIC_LOGIN_ERROR},
+        403: {
+            "model": ErrorOut,
+            "description": "Contraseña correcta de una cuenta autorregistrada que no está activa: "
+            "code = cuenta_pendiente («Tu cuenta está pendiente de aprobación.») o "
+            "cuenta_rechazada.",
+        },
+    },
+)
 def login(body: LoginRequest, request: Request, response: Response, db: DB) -> Me:
-    """Inicio de sesión. Cualquier falla responde 401 con el mismo mensaje genérico."""
-    token = auth.authenticate(db, body.username, body.password, request)
+    """Inicio de sesión. Cualquier falla responde 401 con el mismo mensaje genérico; solo con la
+    contraseña correcta se informa que la cuenta espera aprobación o fue rechazada (403)."""
+    try:
+        token = auth.authenticate(db, body.username, body.password, request)
+    except auth.AccountNotActiveError as exc:
+        db.commit()
+        pending = exc.state == UserState.PENDING
+        raise CodedHTTPError(
+            status.HTTP_403_FORBIDDEN,
+            registration.PENDING_LOGIN if pending else registration.REJECTED_LOGIN,
+            ACCOUNT_PENDING if pending else ACCOUNT_REJECTED,
+        ) from None
     db.commit()
     if token is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, GENERIC_LOGIN_ERROR)
@@ -183,6 +234,41 @@ def update_me(body: MeUpdate, request: Request, ctx: CurrentSession, db: DB) -> 
             ) from exc
         db.refresh(user)
     return _me(replace(ctx, user=user))
+
+
+@router.get("/registration", response_model=RegistrationInfo)
+def registration_info(db: DB) -> RegistrationInfo:
+    """Cómo se crean las cuentas en esta instalación (parámetro `registro_usuarios`). Público:
+    la pantalla de inicio de sesión lo usa para mostrar u ocultar «Crear cuenta»."""
+    return RegistrationInfo(mode=registration.current_mode(db))
+
+
+@router.post(
+    "/register",
+    response_model=RegisterResult,
+    status_code=status.HTTP_201_CREATED,
+    responses=errors(403, 409, 422, 429),
+)
+def register(body: RegisterRequest, request: Request, db: DB) -> RegisterResult:
+    """«Crear cuenta»: usuario, correo, contraseña (misma política), nombre completo opcional y
+    para qué va a usar la plataforma. Según `registro_usuarios`: con_aprobacion deja la cuenta
+    pendiente y avisa por correo a quienes gestionan usuarios; abierto la activa con el perfil
+    Investigador; cerrado responde 403. Quien se registra eligió su contraseña: no se le pide
+    cambiarla. Límite: 10 intentos por dirección IP cada 15 minutos (429). Queda auditado
+    (`solicitud_registro`)."""
+    try:
+        result = registration.register(
+            db,
+            username=body.username,
+            email=body.email,
+            password=body.password,
+            full_name=body.full_name,
+            reason=body.reason,
+            request=request,
+        )
+    except registration.RegistrationError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+    return RegisterResult(state=result.user.state, message=result.message)
 
 
 @router.post("/recovery", response_model=RecoveryAccepted, status_code=status.HTTP_202_ACCEPTED)

@@ -49,6 +49,7 @@ from app.db.enums import (
     SettingKey,
     Task,
     TrafficClass,
+    UserState,
     WorkerType,
 )
 
@@ -167,6 +168,23 @@ class User(Base):
         CheckConstraint(
             '"intentosRecuperacionUsuario" BETWEEN 0 AND 5', name="intentos_recuperacion"
         ),
+        # Contract 3.1.0 (migration 0009): self-registration.
+        CheckConstraint('"estadoUsuario" = \'activo\' OR NOT "activoUsuario"', name="estado"),
+        CheckConstraint(
+            '"motivoRegistroUsuario" IS NULL OR (char_length("motivoRegistroUsuario") '
+            'BETWEEN 1 AND 500 AND "motivoRegistroUsuario" = btrim("motivoRegistroUsuario"))',
+            name="motivo_registro",
+        ),
+        CheckConstraint(
+            '"estadoUsuario" <> \'pendiente\' OR "motivoRegistroUsuario" IS NOT NULL',
+            name="pendiente_motivo",
+        ),
+        CheckConstraint(
+            '"motivoRechazoUsuario" IS NULL OR ("estadoUsuario" = \'rechazado\' '
+            'AND char_length("motivoRechazoUsuario") BETWEEN 1 AND 500 '
+            'AND "motivoRechazoUsuario" = btrim("motivoRechazoUsuario"))',
+            name="motivo_rechazo",
+        ),
     )
 
     id: Mapped[int] = pk("idUsuario")
@@ -206,6 +224,15 @@ class User(Base):
     must_change_password: Mapped[bool] = mapped_column(
         "debeCambiarContrasenaUsuario", Boolean, nullable=False, server_default=text("false")
     )
+    # Contract 3.1.0 (migration 0009): self-registration. `state` is where the account stands
+    # (pending approval, active or rejected); `registration_reason` answers "¿Para qué vas a usar
+    # la plataforma?" (only self-registered accounts have one); `rejection_reason` is the
+    # administrator's optional note when rejecting.
+    state: Mapped[UserState] = mapped_column(
+        "estadoUsuario", pg_enum(UserState), nullable=False, server_default=text("'activo'")
+    )
+    registration_reason: Mapped[str | None] = mapped_column("motivoRegistroUsuario", Text)
+    rejection_reason: Mapped[str | None] = mapped_column("motivoRechazoUsuario", Text)
 
     profile: Mapped[Profile] = relationship(lazy="joined", innerjoin=True)
 
@@ -615,6 +642,12 @@ class Training(Base):
     __table_args__ = (
         *_queue_checks("Entrenamiento"),
         CheckConstraint('"intentosEntrenamiento" BETWEEN 0 AND 2', name="intentos"),
+        # Contract 3.1.0 (migration 0009): a name the owner can edit.
+        CheckConstraint(
+            'char_length("nombreEntrenamiento") BETWEEN 1 AND 120'
+            ' AND "nombreEntrenamiento" = btrim("nombreEntrenamiento")',
+            name="nombre",
+        ),
         _queue_index("entrenamiento"),
     )
 
@@ -628,6 +661,8 @@ class Training(Base):
     user_id: Mapped[int] = mapped_column(
         "idUsuario", ForeignKey("usuario.idUsuario", ondelete="RESTRICT"), nullable=False
     )
+    # Default: the dataset's name and the creation date (app.api.lab.default_training_name).
+    name: Mapped[str] = mapped_column("nombreEntrenamiento", Text, nullable=False)
     state: Mapped[JobState] = mapped_column(
         "estadoEntrenamiento",
         pg_enum(JobState),

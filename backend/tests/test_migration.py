@@ -155,6 +155,7 @@ def test_seeds_match_p29(db):
         SettingKey.DATASET_RETENTION_DAYS.value: 30,
         SettingKey.TRAINING_MAX_MINUTES.value: 120,
         SettingKey.TRAINING_MAX_PER_USER.value: 2,
+        SettingKey.REGISTRATION_MODE.value: "con_aprobacion",  # migration 0009
     }
 
 
@@ -432,4 +433,65 @@ def test_0008_renames_profiles_drops_alerts_and_audits_an_existing_deployment(em
             ).scalar_one()
             == 0
         )
+    engine.dispose()
+
+
+def test_0009_registration_state_and_training_names(empty_db):
+    """0009 keeps every existing account active, names existing trainings after their dataset
+    and date, enforces the state rules, and goes back down when nothing uses it."""
+    cfg = alembic_config(empty_db)
+    command.upgrade(cfg, "0008")
+    engine = create_engine(empty_db)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                'INSERT INTO usuario ("idPerfil", "nombreUsuario", "hashContrasenaUsuario") '
+                "SELECT \"idPerfil\", 'synthetic-old', 'x' FROM perfil "
+                "WHERE \"nombrePerfil\" = 'Investigador'"
+            )
+        )
+        uid = conn.execute(text('SELECT "idUsuario" FROM usuario')).scalar_one()
+        conn.execute(
+            text(
+                'INSERT INTO "conjuntoDatos" ("idUsuario", "nombreConjuntoDatos", '
+                '"propositoConjuntoDatos", "hashOrigenConjuntoDatos", "hashConjuntoDatos", '
+                '"filasOrigenConjuntoDatos", "columnasOrigenConjuntoDatos", '
+                '"filasConjuntoDatos", "columnasConjuntoDatos", "informeConjuntoDatos", '
+                '"fechaVencimientoConjuntoDatos", "rutaConjuntoDatos", '
+                '"columnaEtiquetaConjuntoDatos") '
+                "VALUES (:u, 'Sintético', 'entrenamiento', :h, :h, 10, 3, 10, 3, '{}', "
+                "now() + interval '1 day', 'sintetico.parquet', 'clase')"
+            ),
+            {"u": uid, "h": "0" * 64},
+        )
+        conn.execute(
+            text(
+                'INSERT INTO entrenamiento ("idConjuntoDatos", "idUsuario", '
+                '"fechaCreacionEntrenamiento") SELECT "idConjuntoDatos", :u, '
+                "'2026-12-01 15:30:00+00' FROM \"conjuntoDatos\""
+            ),
+            {"u": uid},
+        )
+    command.upgrade(cfg, "0009")
+    with engine.begin() as conn:
+        assert conn.execute(
+            text('SELECT "estadoUsuario"::text, "activoUsuario" FROM usuario')
+        ).one() == ("activo", True)
+        name = conn.execute(text('SELECT "nombreEntrenamiento" FROM entrenamiento')).scalar_one()
+        assert name == "Sintético · 01/12/2026 12:30"  # Argentina time
+    for statement in (
+        # a pending account can never be switched on
+        "UPDATE usuario SET \"estadoUsuario\" = 'pendiente', \"motivoRegistroUsuario\" = 'x'",
+        # pending needs the reason
+        'UPDATE usuario SET "estadoUsuario" = \'pendiente\', "activoUsuario" = false',
+        # a rejection note only on a rejected account
+        "UPDATE usuario SET \"motivoRechazoUsuario\" = 'x'",
+        "UPDATE entrenamiento SET \"nombreEntrenamiento\" = ' x'",
+    ):
+        with pytest.raises(DBAPIError), engine.begin() as conn:
+            conn.execute(text(statement))
+    command.downgrade(cfg, "0008")
+    with engine.connect() as conn:
+        columns = {c["name"] for c in inspect(conn).get_columns("usuario")}
+        assert "estadoUsuario" not in columns
     engine.dispose()

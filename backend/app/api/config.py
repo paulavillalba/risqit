@@ -1,12 +1,12 @@
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from app.api.deps import DB, require_permission
 from app.api.errors import errors
-from app.db.enums import EventType, ModelType, Permission, SettingKey, Task
+from app.db.enums import EventType, ModelType, Permission, RegistrationMode, SettingKey, Task
 from app.db.models import Model, Setting
 from app.registry.loader import ArtifactIntegrityError, ArtifactMissingError
 from app.registry.store import CLASSIFYING_TYPES, ActiveModels, get_store
@@ -77,7 +77,10 @@ class SettingOut(BaseModel):
 
 class SettingChange(BaseModel):
     key: SettingKey
-    value: int
+    value: int | str = Field(
+        description="Un entero dentro del rango de la clave; para `registro_usuarios`, "
+        "con_aprobacion, abierto o cerrado."
+    )
 
 
 def _active(db, store: ActiveModels) -> list[ActiveModelOut]:
@@ -154,11 +157,22 @@ def get_settings_route(ctx: CanReadSettings, db: DB) -> list[SettingOut]:
 @router.put("/settings", response_model=SettingOut)
 def put_setting(body: SettingChange, request: Request, ctx: CanConfigure, db: DB) -> SettingOut:
     """Cambia un parámetro del sistema (validado por clave)."""
-    low, high = SETTING_BOUNDS[body.key]
-    if not low <= body.value <= high:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, f"El valor debe estar entre {low} y {high}."
-        )
+    if body.key == SettingKey.REGISTRATION_MODE:
+        if body.value not in {m.value for m in RegistrationMode}:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "El registro de usuarios tiene que ser con_aprobacion, abierto o cerrado.",
+            )
+    else:
+        if not isinstance(body.value, int) or isinstance(body.value, bool):
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "El valor tiene que ser un número entero."
+            )
+        low, high = SETTING_BOUNDS[body.key]
+        if not low <= body.value <= high:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, f"El valor debe estar entre {low} y {high}."
+            )
     row = db.execute(select(Setting).where(Setting.key == body.key)).scalar_one()
     before, row.value = row.value, body.value
     audit.record(

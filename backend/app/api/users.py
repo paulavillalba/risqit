@@ -10,10 +10,10 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import DB, require_permission
 from app.api.errors import errors, guarded_commit
-from app.db.enums import EventType, Permission
+from app.db.enums import EventType, Permission, UserState
 from app.db.models import Profile, User, UserSession
 from app.security import passwords
-from app.services import audit, auth, emailaddr, fullname, guard, recovery
+from app.services import audit, auth, emailaddr, fullname, guard, recovery, registration
 from app.services.auth import AuthContext
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -44,6 +44,32 @@ class UserOut(BaseModel):
         default=False,
         description="Tiene que elegir su contraseña en el próximo ingreso (la puso un "
         "administrador).",
+    )
+    state: UserState = Field(
+        default=UserState.ACTIVE,
+        description="pendiente (autorregistro que espera aprobación; pestaña «Solicitudes»), "
+        "activo o rechazado. Solo una cuenta activa puede activarse e iniciar sesión.",
+    )
+    registration_reason: str | None = Field(
+        default=None,
+        description="Para qué va a usar la plataforma (solo cuentas autorregistradas).",
+    )
+    rejection_reason: str | None = Field(
+        default=None, description="Motivo del rechazo, si quien rechazó lo escribió."
+    )
+
+
+class ApproveRequest(BaseModel):
+    profile_id: int | None = Field(
+        default=None, description="Perfil de la cuenta; si se omite, Investigador."
+    )
+
+
+class RejectRequest(BaseModel):
+    reason: str | None = Field(
+        default=None,
+        max_length=2000,
+        description="Motivo opcional (hasta 500 caracteres); va en el correo al solicitante.",
     )
 
 
@@ -95,6 +121,9 @@ def _out(user: User, last_login: datetime | None = None) -> UserOut:
         created_at=user.created_at,
         last_login_at=last_login,
         must_change_password=user.must_change_password,
+        state=user.state,
+        registration_reason=user.registration_reason,
+        rejection_reason=user.rejection_reason,
     )
 
 
@@ -262,6 +291,11 @@ def update_user(
                 raise HTTPException(status.HTTP_409_CONFLICT, "Ese correo ya lo usa otro usuario.")
             changes["correo"] = {"antes": user.email, "despues": new_email}
             user.email = new_email
+    if body.active and not user.active and user.state != UserState.ACTIVE:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "La cuenta no está aprobada: aprobala desde «Solicitudes» para activarla.",
+        )
     deactivated = body.active is False and user.active
     if body.active is not None and body.active != user.active:
         changes["activo"] = {"antes": user.active, "despues": body.active}
@@ -343,3 +377,53 @@ def send_recovery(user_id: int, request: Request, ctx: CanManageUsers, db: DB) -
         message=f"Se está enviando el correo de recuperación a {user.email}. "
         "El código y el enlace vencen en 30 minutos."
     )
+
+
+def _get_user(db: Session, user_id: int) -> User:
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "El usuario no existe.")
+    return user
+
+
+@router.post("/{user_id}/approve", response_model=UserOut, responses=errors(404, 409, 422))
+def approve_user(
+    user_id: int, body: ApproveRequest, request: Request, ctx: CanManageUsers, db: DB
+) -> UserOut:
+    """Aprueba una solicitud de cuenta (pendiente, o una rechazada antes) con el perfil elegido
+    (Investigador si se omite): la cuenta queda activa y se le avisa por correo. Solo perfiles
+    con permisos que quien aprueba ya tiene. Queda auditado (`aprobacion_registro`)."""
+    guard.lock(db)
+    user = _get_user(db, user_id)
+    if user.state == UserState.ACTIVE:
+        raise HTTPException(status.HTTP_409_CONFLICT, "La cuenta ya está aprobada.")
+    if body.profile_id is None:
+        default = registration.default_profile(db)
+        if default is None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "El perfil Investigador no existe o está desactivado: elegí otro perfil.",
+            )
+        profile_id = default.id
+    else:
+        profile_id = body.profile_id
+    profile = _assignable_profile(db, profile_id, ctx)
+    registration.approve(db, user, profile, actor=ctx.user.id, request=request)
+    return _out(user, _last_logins(db).get(user.id))
+
+
+@router.post("/{user_id}/reject", response_model=UserOut, responses=errors(404, 409, 422))
+def reject_user(
+    user_id: int, body: RejectRequest, request: Request, ctx: CanManageUsers, db: DB
+) -> UserOut:
+    """Rechaza una solicitud pendiente, con un motivo opcional que se le envía por correo. La
+    cuenta se conserva (el nombre y el correo siguen reservados) y puede aprobarse más tarde.
+    Queda auditado (`rechazo_registro`)."""
+    user = _get_user(db, user_id)
+    if user.state != UserState.PENDING:
+        raise HTTPException(status.HTTP_409_CONFLICT, "La cuenta no tiene una solicitud pendiente.")
+    try:
+        registration.reject(db, user, body.reason, actor=ctx.user.id, request=request)
+    except registration.RegistrationError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+    return _out(user, _last_logins(db).get(user.id))

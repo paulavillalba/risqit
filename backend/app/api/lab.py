@@ -16,13 +16,13 @@ multipart would spool large files to a temporary file on disk, and the raw uploa
 persisted. The browser sends the same file again on confirmation (the user picks it once).
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 from sqlalchemy import func, select
 
@@ -54,6 +54,7 @@ from app.services.export import (
     label,
     pdf_report,
 )
+from app.timefmt import local_time
 
 router = APIRouter(tags=["lab"])
 CanManage = Annotated[AuthContext, Depends(require_permission(Permission.MANAGE_DATASETS))]
@@ -180,8 +181,23 @@ class ConfirmFailure(BaseModel):
     report: DatasetReport
 
 
+TRAINING_NAME_MAX = 120
+
+
 class TrainingCreate(BaseModel):
     dataset_id: int
+    name: str | None = Field(
+        default=None,
+        max_length=500,
+        description="Nombre del entrenamiento (1 a 120 caracteres); si se omite, el nombre del "
+        "conjunto y la fecha.",
+    )
+
+
+class TrainingRename(BaseModel):
+    name: str = Field(
+        min_length=1, max_length=500, description="Nombre nuevo (1 a 120 caracteres)."
+    )
 
 
 class ModelSummary(BaseModel):
@@ -202,6 +218,7 @@ class ModelSummary(BaseModel):
 
 class TrainingOut(BaseModel):
     id: int
+    name: str = Field(description="Nombre editable por su dueño (contrato 3.1.0).")
     dataset_id: int
     dataset_name: str
     task: str | None
@@ -212,6 +229,7 @@ class TrainingOut(BaseModel):
     started_at: datetime | None
     finished_at: datetime | None
     user: str
+    user_id: int = Field(description="Id del dueño (para el filtro «Usuario»).")
 
 
 class TrainingDetail(TrainingOut):
@@ -569,9 +587,26 @@ def delete_dataset(dataset_id: int, request: Request, ctx: CanManage, db: DB) ->
 # --- trainings ------------------------------------------------------------------------------
 
 
+def default_training_name(dataset_name: str, created_at: datetime) -> str:
+    """Dataset name + creation date in Argentina time (same rule as migration 0009)."""
+    return f"{dataset_name[:98].strip()} · {local_time(created_at):%d/%m/%Y %H:%M}"
+
+
+def _training_name(value: str | None) -> str | None:
+    """Spaces collapsed; None when empty. 422 beyond the limit."""
+    text = " ".join((value or "").split())
+    if len(text) > TRAINING_NAME_MAX:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"El nombre puede tener hasta {TRAINING_NAME_MAX} caracteres.",
+        )
+    return text or None
+
+
 def _training_out(t: Training) -> dict:
     return dict(
         id=t.id,
+        name=t.name,
         dataset_id=t.dataset_id,
         dataset_name=t.dataset.name,
         task=_task(t.dataset),
@@ -582,6 +617,7 @@ def _training_out(t: Training) -> dict:
         started_at=t.started_at,
         finished_at=t.finished_at,
         user=t.user.username,
+        user_id=t.user_id,
     )
 
 
@@ -681,8 +717,15 @@ def create_training(body: TrainingCreate, request: Request, ctx: CanTrain, db: D
         )
     if d.deleted_at is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "El conjunto fue eliminado.")
+    name = _training_name(body.name)
     _check_quota(db, ctx, d, request)
-    t = Training(dataset_id=d.id, user_id=ctx.user.id)
+    created = datetime.now(UTC)
+    t = Training(
+        dataset_id=d.id,
+        user_id=ctx.user.id,
+        name=name or default_training_name(d.name, created),
+        created_at=created,
+    )
     db.add(t)
     db.flush()
     audit.record(
@@ -690,7 +733,7 @@ def create_training(body: TrainingCreate, request: Request, ctx: CanTrain, db: D
         EventType.TRAINING_CREATED,
         user_id=ctx.user.id,
         request=request,
-        detail={"idEntrenamiento": t.id, "idConjuntoDatos": d.id},
+        detail={"idEntrenamiento": t.id, "idConjuntoDatos": d.id, "nombre": t.name},
     )
     db.commit()
     db.refresh(t)
@@ -698,11 +741,63 @@ def create_training(body: TrainingCreate, request: Request, ctx: CanTrain, db: D
 
 
 @router.get("/trainings", response_model=list[TrainingOut])
-def list_trainings(ctx: CanViewResults, db: DB) -> list[TrainingOut]:
+def list_trainings(
+    ctx: CanViewResults,
+    db: DB,
+    q: Annotated[
+        str | None,
+        Query(
+            max_length=200, description="Texto a buscar en el nombre (sin distinguir mayúsculas)."
+        ),
+    ] = None,
+    user_id: Annotated[
+        int | None,
+        Query(description="Solo los de este dueño (útil con «ver todos los experimentos»)."),
+    ] = None,
+) -> list[TrainingOut]:
     """Entrenamientos visibles con su estado y su dueño: los propios (o de los conjuntos
-    visibles), o los de todos los usuarios con "ver todos los experimentos"."""
-    rows = db.execute(select(Training).order_by(Training.id.desc())).scalars().all()
+    visibles), o los de todos los usuarios con "ver todos los experimentos". Se pueden filtrar
+    por nombre (`q`) y por dueño (`user_id`); los filtros nunca amplían lo visible."""
+    stmt = select(Training).order_by(Training.id.desc())
+    needle = " ".join((q or "").split())
+    if needle:
+        escaped = needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        stmt = stmt.where(Training.name.ilike(f"%{escaped}%", escape="\\"))
+    if user_id is not None:
+        stmt = stmt.where(Training.user_id == user_id)
+    rows = db.execute(stmt).scalars().all()
     return [TrainingOut(**_training_out(t)) for t in rows if _can_see_training(ctx, t)]
+
+
+@router.patch("/trainings/{training_id}", response_model=TrainingOut, responses=errors(404, 422))
+def rename_training(
+    training_id: int, body: TrainingRename, request: Request, ctx: CanView, db: DB
+) -> TrainingOut:
+    """Cambia el nombre de un entrenamiento. Solo su dueño (403 para los demás, aunque lo vean).
+    Queda auditado (`modificacion_entrenamiento`)."""
+    t = _get_training(db, ctx, training_id)
+    if t.user_id != ctx.user.id:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Solo quien lanzó el entrenamiento puede cambiarle el nombre.",
+        )
+    name = _training_name(body.name)
+    if name is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "El nombre no puede quedar vacío."
+        )
+    if name != t.name:
+        audit.record(
+            db,
+            EventType.TRAINING_UPDATED,
+            user_id=ctx.user.id,
+            request=request,
+            detail={"idEntrenamiento": t.id, "nombre": {"antes": t.name, "despues": name}},
+        )
+        t.name = name
+        db.commit()
+        db.refresh(t)
+    return TrainingOut(**_training_out(t))
 
 
 @router.get("/trainings/{training_id}", response_model=TrainingDetail, responses=errors(404))
@@ -812,7 +907,7 @@ def _training_report(t: Training) -> Report:
     ]
     return Report(
         name=f"entrenamiento-{t.id}",
-        title=f"Experimentos: entrenamiento #{t.id} ({t.dataset.name})",
+        title=f"Experimentos: {t.name} (entrenamiento #{t.id})",
         columns=[
             "Modelo",
             "Rol",
@@ -826,7 +921,7 @@ def _training_report(t: Training) -> Report:
             "Hiperparámetros elegidos",
         ],
         rows=rows,
-        filters=[("Conjunto", t.dataset.name), ("Entrenamiento", f"#{t.id}")],
+        filters=[("Conjunto", t.dataset.name), ("Entrenamiento", f"#{t.id} · {t.name}")],
         audit_filters={"idEntrenamiento": t.id},
         decimals={3: 4, 4: 4, 5: 2, 6: 2, 7: 2},
         notes=[
