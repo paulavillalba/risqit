@@ -4,7 +4,7 @@ EXP := uv run --project experiment python -m risqit_exp
 COMPOSE := docker compose
 
 .DEFAULT_GOAL := help
-.PHONY: help up check down logs certs testset test test-exp test-backend test-frontend e2e preview prepare splits clipping pilot grid-smoke \
+.PHONY: help up check down logs certs testset test test-exp test-backend test-frontend e2e preview capturas prepare splits clipping pilot grid-smoke \
         create-admin reference-snapshot openapi smoke-real grid grid-detached grid-status grid-summary archive-original-kernel kernel-stages kernel-step \
         kernel-check imbalance-status reference stats report fmt lint lock env-check
 
@@ -87,6 +87,10 @@ e2e: ## Pruebas de punta a punta (Playwright: Chromium, Firefox y Edge) en un pr
 preview: ## Capturas de vista previa del diseño (ambos temas) en docs/design-preview/
 	mkdir -p docs/design-preview
 	PREVIEW=1 ./scripts/e2e.sh --project=setup --project=chromium -g "vista previa"
+
+capturas: ## Capturas de inicio de sesión, registro y un paso del recorrido en docs/capturas/ (usuarios sintéticos)
+	mkdir -p docs/capturas
+	CAPTURAS=1 ./scripts/e2e.sh --project=setup --project=chromium -g "capturas"
 
 prepare: ## Prepara el dataset (incremento 1)
 	$(EXP) prepare

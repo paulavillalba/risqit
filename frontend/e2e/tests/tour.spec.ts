@@ -3,7 +3,7 @@
 // button's visibility (RF-AUT-05; the e2e stack has no Google client, so it is hidden, and shown
 // when the registration info says it is configured). Synthetic users only.
 import { expect, test } from "@playwright/test";
-import { ADMIN, logout, sidebar } from "./users";
+import { ADMIN, NAMES, logout, sidebar } from "./users";
 
 const INITIAL = "inicial sintetica recorrido e2e";
 const OWN = "propia sintetica recorrido e2e";
@@ -20,7 +20,7 @@ test("primer ingreso → bienvenida → recorrido completo → no vuelve a apare
   const profiles = (await (await admin.get("/api/profiles")).json()) as { id: number; name: string }[];
   const username = `e2e-recorrido-${info.project.name}`.toLowerCase();
   const created = await admin.post("/api/users", {
-    data: { username, password: INITIAL, profile_id: profiles.find((p) => p.name === "Lector")!.id, email: `${username}@ejemplo.test` },
+    data: { username, ...NAMES, password: INITIAL, profile_id: profiles.find((p) => p.name === "Lector")!.id, email: `${username}@ejemplo.test` },
   });
   expect(created.status()).toBe(201);
   await admin.dispose();
@@ -40,12 +40,23 @@ test("primer ingreso → bienvenida → recorrido completo → no vuelve a apare
   await expect(welcome).toBeVisible();
   await expect(welcome).toContainText("plataforma de experimentación");
   await expect(welcome).toContainText("No es un sistema de detección de intrusiones para producción");
+  // The guide's own identity: «Guía» badge and the turning violet → cyan border.
+  await expect(welcome.locator(".guide-badge")).toHaveText(/Guía/);
+  expect(await welcome.evaluate((el) => getComputedStyle(el).animationName)).toContain("guide-spin");
 
   // 2. The tour: a spotlight on real elements, step by step, to the end.
   await welcome.getByRole("button", { name: "Hacer el recorrido" }).click();
   const tip = page.locator(".tour-tip");
   await expect(tip).toBeVisible();
   await expect(tip).toContainText(/Paso 1 de \d+/);
+  await expect(tip.locator(".guide-badge")).toBeVisible();
+  await expect(tip.locator("svg.tour-art")).toBeVisible(); // a small illustration per step
+  expect(await tip.evaluate((el) => getComputedStyle(el).animationName)).toContain("guide-spin");
+  expect(await tip.evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(370);
+  // the current step's progress mark uses the guide's cyan, not the app's violet accent
+  expect(await tip.locator(".dot.current").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+    "rgb(34, 211, 238)",
+  );
   const total = Number((await tip.locator(".tour-count").innerText()).match(/de (\d+)/)![1]);
   expect(total).toBeGreaterThanOrEqual(5);
   await tip.getByRole("button", { name: "Siguiente" }).click();
@@ -74,6 +85,7 @@ test("primer ingreso → bienvenida → recorrido completo → no vuelve a apare
   await page.getByRole("button", { name: "Ayuda" }).click();
   await page.getByRole("menuitem", { name: "Abrir la guía" }).click();
   await expect(page).toHaveURL(/\/ayuda$/);
+  await expect(page.locator(".guide-hero .guide-badge")).toBeVisible(); // the same identity in Ayuda
   await expect(page.getByRole("heading", { name: "Cómo leer las métricas" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Administración" })).toHaveCount(0);
   await page.getByRole("button", { name: "Ver recorrido de nuevo" }).click();
@@ -109,6 +121,8 @@ test("«Continuar con Google» oculto sin GOOGLE_CLIENT_ID/SECRET; visible cuand
   const google = page.getByRole("link", { name: "Continuar con Google" });
   await expect(google).toBeVisible();
   await expect(google).toHaveAttribute("href", "/api/auth/google/start");
+  // dark text on the white button (a later `.login-card a.button` rule used to paint it white)
+  expect(await google.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(31, 31, 31)");
   await page.goto("/login?google=pendiente");
   await expect(page.getByText(/Tu cuenta está pendiente de aprobación/)).toBeVisible();
 });

@@ -3,7 +3,7 @@
 // retired on 01/12).
 // The lab comparison uses a SYNTHETIC dataset (synthetic: true), created here through the API.
 import { expect, test, type Page } from "@playwright/test";
-import { ADMIN, RESEARCHER, login, logout } from "./users";
+import { ADMIN, NAMES, RESEARCHER, login, logout } from "./users";
 
 test.skip(!process.env.PREVIEW, "solo con PREVIEW=1 (make preview)");
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -191,7 +191,7 @@ test("captura de vista previa del inicio de sesión y de la recuperación", asyn
   const profiles = (await (await admin.get("/api/profiles")).json()) as { id: number; name: string }[];
   const initial = "frase inicial sintetica vista";
   await admin.post("/api/users", {
-    data: { username: "e2e-vista-nueva", password: initial, email: "e2e-vista-nueva@ejemplo.test", profile_id: profiles.find((p) => p.name === "Investigador")!.id },
+    data: { username: "e2e-vista-nueva", ...NAMES, password: initial, email: "e2e-vista-nueva@ejemplo.test", profile_id: profiles.find((p) => p.name === "Investigador")!.id },
   });
   await admin.dispose();
   for (const [suffix, theme] of THEMES) {

@@ -1,6 +1,8 @@
-// Contract 3.1.0 (RF-AUT-04), in the three browsers: self-registration with approval
-// (register → pending → an administrator approves → the user logs in, without a forced password
-// change) and the closed mode chosen in Configuración. Synthetic users only.
+// Contracts 3.1.0 and 4.0.0 (RF-AUT-01, RF-AUT-04), in the three browsers: self-registration
+// with approval (register with names, no username → pending → an administrator approves with the
+// proposed username, edited → the user logs in with their email, without a forced password
+// change), the closed mode chosen in Configuración, and the layout of the wide two-column card
+// and the animated background. Synthetic users only.
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { ADMIN, dismissWelcome, login, logout, requirement, sidebar } from "./users";
 
@@ -27,20 +29,23 @@ test("registro con aprobación: crear cuenta → pendiente → el administrador 
   test.setTimeout(120_000);
   const api = await adminApi(playwright, baseURL!);
   await setMode(api, "con_aprobacion");
-  const username = `e2e-registro-${info.project.name}`.toLowerCase();
+  const username = `e2e-registro-${info.project.name}`.toLowerCase(); // what the administrator assigns
+  const email = `${username}@ejemplo.test`;
+  const given = "Registro";
+  const surname = `Sintético${info.project.name}`; // the rule proposes "sintetico<browser>r"
+  const fullName = `${given} ${surname}`;
 
-  // 1. "Crear cuenta" from the login screen: the same live checklist as every new password.
+  // 1. "Crear cuenta" from the login screen: names instead of a username, the same live checklist.
   await page.goto("/login");
   await page.getByRole("link", { name: "Crear cuenta" }).click();
   await expect(page).toHaveURL(/\/registro$/);
-  await page.getByLabel("Usuario").fill(username);
-  await page.getByLabel("Correo").fill(`${username}@ejemplo.test`);
-  await page.getByLabel("Nombre completo (opcional)").fill("Registro Sintético");
-  await page.getByLabel("Contraseña", { exact: true }).fill(username);
-  await expect(requirement(page, "No es igual al nombre de usuario")).toHaveClass("check-fail");
+  await expect(page.getByLabel("Nombre de usuario")).toHaveCount(0);
+  await page.getByLabel("Nombre(s)").fill(given);
+  await page.getByLabel("Apellido(s)").fill(surname);
+  await page.getByLabel("Correo").fill(email);
   await page.getByLabel("Contraseña", { exact: true }).fill(OWN);
   await page.getByLabel("Repetí la contraseña nueva").fill(OWN);
-  await expect(requirement(page, "No es igual al nombre de usuario")).toHaveClass("check-ok");
+  await expect(requirement(page, "Las dos contraseñas coinciden")).toHaveClass("check-ok");
   const send = page.getByRole("button", { name: "Enviar solicitud" });
   await expect(send).toBeDisabled(); // the reason is required
   await page.getByLabel("¿Para qué vas a usar la plataforma?").fill(REASON);
@@ -50,7 +55,7 @@ test("registro con aprobación: crear cuenta → pendiente → el administrador 
 
   // 2. Pending: the right password gets its own message; a wrong one, the generic one.
   await page.getByRole("link", { name: "Volver a iniciar sesión" }).click();
-  await page.getByLabel("Usuario").fill(username);
+  await page.getByLabel("Usuario o correo").fill(email); // the email works as the identifier
   await page.getByLabel("Contraseña", { exact: true }).fill("otra frase cualquiera e2e");
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
   await expect(page.getByText("Usuario o contraseña incorrectos.")).toBeVisible();
@@ -67,20 +72,33 @@ test("registro con aprobación: crear cuenta → pendiente → el administrador 
   const tab = admin.getByRole("tab", { name: /Solicitudes/ });
   await expect(tab.locator(".tab-count")).toBeVisible();
   await tab.click();
-  const row = admin.getByRole("row", { name: new RegExp(username) });
+  const row = admin.getByRole("row", { name: new RegExp(email) });
   await expect(row).toContainText(REASON);
+  const proposed = `sintetico${info.project.name}r`.toLowerCase();
+  await expect(row).toContainText(proposed); // reserved at registration
   await row.getByRole("button", { name: "Aprobar" }).click();
-  const panel = admin.getByRole("dialog", { name: `Aprobar a ${username}` });
+  const panel = admin.getByRole("dialog", { name: `Aprobar a ${fullName}` });
   await expect(panel.getByLabel("Perfil").locator("option:checked")).toHaveText("Investigador");
+  const field = panel.getByLabel("Nombre de usuario");
+  await expect(field).toHaveValue(proposed);
+  await expect(panel.getByText("Disponible.")).toBeVisible();
+  // A taken name is refused live, next to the field.
+  await field.fill(ADMIN.username);
+  await expect(panel.getByText("Ese nombre de usuario ya está en uso.")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Aprobar" })).toBeDisabled();
+  await field.fill(username);
+  await expect(panel.getByText("Disponible.")).toBeVisible();
   await panel.getByRole("button", { name: "Aprobar" }).click();
-  await expect(admin.getByText(`${username} quedó aprobado con el perfil Investigador`)).toBeVisible();
-  await expect(admin.getByRole("row", { name: new RegExp(username) })).toHaveCount(0);
+  await expect(
+    admin.getByText(`${fullName} quedó aprobado con el usuario ${username} y el perfil Investigador`),
+  ).toBeVisible();
+  await expect(admin.getByRole("row", { name: new RegExp(email) })).toHaveCount(0);
   await admin.getByRole("tab", { name: "Usuarios" }).click();
   await expect(admin.getByRole("row", { name: new RegExp(username) }).getByText("Activo", { exact: true })).toBeVisible();
   await adminContext.close();
 
-  // 4. The user logs in with the password they chose: no forced change, and the welcome of the
-  // guided tour (first login).
+  // 4. The user logs in (with the email still typed) and the password they chose: no forced
+  // change, and the welcome of the guided tour (first login).
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
   await expect(sidebar(page)).toBeVisible();
   await expect(page).not.toHaveURL(/elegir-contrasena/);
@@ -111,4 +129,54 @@ test("registro cerrado desde Configuración: sin «Crear cuenta»", async ({ pag
     await setMode(api, "con_aprobacion");
     await api.dispose();
   }
+});
+
+test("crear cuenta: tarjeta ancha en dos columnas que entra sin desplazarse en 1920×1080; una columna en el teléfono", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/registro");
+  const card = page.getByRole("region", { name: "Crear cuenta" });
+  await expect(page.getByLabel("Nombre(s)")).toBeVisible();
+  const box = (await card.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(760);
+  expect(box.width).toBeLessThanOrEqual(880);
+  // nothing to scroll: the whole form, buttons included, is in the viewport
+  const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await expect(page.getByRole("button", { name: /Enviar solicitud|Crear cuenta/ })).toBeInViewport();
+  const [names, password] = await page.locator(".register-column").all();
+  const left = (await names.boundingBox())!;
+  const right = (await password.boundingBox())!;
+  expect(right.x).toBeGreaterThan(left.x + left.width - 1); // side by side
+  // Tab order follows the reading order: names, email, password, confirmation, reason.
+  await page.getByLabel("Nombre(s)").focus();
+  for (const next of ["Apellido(s)", "Correo"]) {
+    await page.keyboard.press("Tab");
+    await expect(page.getByLabel(next, { exact: true })).toBeFocused();
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const narrowLeft = (await names.boundingBox())!;
+  const narrowRight = (await password.boundingBox())!;
+  expect(narrowRight.y).toBeGreaterThan(narrowLeft.y + narrowLeft.height - 1); // stacked
+});
+
+test("fondo animado de las pantallas públicas: se mueve; quieto con «reducir movimiento»", async ({ page }) => {
+  for (const path of ["/login", "/registro", "/recuperar", "/restablecer"]) {
+    await page.goto(path);
+    await expect(page.getByTestId("fondo-animado")).toHaveAttribute("data-animated", "true");
+  }
+  // the canvas is behind the card: it takes no space and no clicks
+  const canvas = page.getByTestId("fondo-animado");
+  expect(await canvas.evaluate((el) => getComputedStyle(el).position)).toBe("fixed");
+  expect(await canvas.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/login");
+  await expect(page.getByTestId("fondo-animado")).toHaveAttribute("data-animated", "false");
+  // still frame: two captures a moment apart are identical
+  const first = await canvas.screenshot();
+  await page.mouse.move(400, 300);
+  await page.waitForTimeout(600);
+  expect((await canvas.screenshot()).equals(first)).toBe(true);
 });

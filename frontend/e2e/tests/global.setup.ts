@@ -1,5 +1,5 @@
 import { expect, test as setup } from "@playwright/test";
-import { ADMIN, RESEARCHER, READER, INITIAL_PASSWORD } from "./users";
+import { ADMIN, NAMES, RESEARCHER, READER, INITIAL_PASSWORD } from "./users";
 
 // Creates the synthetic Investigador and Lector through the API, as the bootstrap admin. Since
 // contract 2.5.0 an account created by an administrator must choose its own password on the
@@ -21,7 +21,7 @@ setup("crear usuarios sintéticos", async ({ playwright, baseURL }) => {
     [READER, "Lector"],
   ] as const) {
     const r = await api.post("/api/users", {
-      data: { ...user, password: INITIAL_PASSWORD, profile_id: id(profile), email: `${user.username}@ejemplo.test` },
+      data: { ...user, ...NAMES, password: INITIAL_PASSWORD, profile_id: id(profile), email: `${user.username}@ejemplo.test` },
     });
     expect([201, 409]).toContain(r.status()); // 409: already created by a previous browser run
     if (r.status() !== 201) continue;

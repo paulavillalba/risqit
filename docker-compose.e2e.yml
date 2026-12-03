@@ -13,6 +13,10 @@ services:
       # e2e always sends mail to Mailpit, whatever .env says (never a real inbox).
       MAIL_MODE: mailpit
       MAIL_RETRY_DELAYS: "[0.5, 0.5]"
+      # Never the installation's real Google client: the suite checks the button hidden without
+      # it (and simulates the configured answer in the browser).
+      GOOGLE_CLIENT_ID: ""
+      GOOGLE_CLIENT_SECRET: ""
 
   mailpit:
     environment:
@@ -32,6 +36,7 @@ services:
       E2E_ADMIN_USER: ${E2E_ADMIN_USER:-e2e-admin}
       E2E_ADMIN_PASSWORD: ${E2E_ADMIN_PASSWORD:?}
       PREVIEW: ${PREVIEW:-}
+      CAPTURAS: ${CAPTURAS:-}
       MAILPIT_URL: http://mailpit:8025/mailpit
       MAILPIT_AUTH: e2e:e2e-mailpit-sintetico
     volumes:
@@ -40,6 +45,7 @@ services:
       - ./frontend/e2e/report:/e2e/report
       - ./frontend/e2e/test-results:/e2e/test-results
       - ./docs/design-preview:/e2e/preview
+      - ./docs/capturas:/e2e/capturas
     ipc: host
     depends_on:
       web:

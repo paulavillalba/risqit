@@ -4,7 +4,7 @@
 // tab titles, and a smoke test that visits every screen per profile. Data are synthetic.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { ADMIN, RESEARCHER, READER, PASSWORD, expandNav, login, requirement, sidebar } from "./users";
+import { ADMIN, NAMES, RESEARCHER, READER, PASSWORD, expandNav, login, requirement, sidebar } from "./users";
 
 const MAILPIT = process.env.MAILPIT_URL ?? "http://mailpit:8025/mailpit";
 const MAILPIT_AUTH = "Basic " + Buffer.from(process.env.MAILPIT_AUTH ?? "e2e:e2e-mailpit-sintetico").toString("base64");
@@ -60,7 +60,7 @@ async function userWithEmail(playwright: typeof import("@playwright/test"), base
   const username = `e2e-${tag}-${info.project.name}`.toLowerCase();
   const email = `${username}@ejemplo.test`;
   const r = await admin.post("/api/users", {
-    data: { username, password: PASSWORD, profile_id: profiles.find((p) => p.name === "Investigador")!.id, email },
+    data: { username, ...NAMES, password: PASSWORD, profile_id: profiles.find((p) => p.name === "Investigador")!.id, email },
   });
   expect([201, 409]).toContain(r.status());
   await admin.dispose();
@@ -172,8 +172,12 @@ test("usuarios: panel de alta con correo, menú ⋯ y envío del correo de recup
   const panel = page.getByRole("dialog", { name: "Nuevo usuario" });
   const username = `e2e-alta-${info.project.name}`.toLowerCase();
   const email = `${username}@ejemplo.test`;
-  await panel.getByLabel("Usuario").fill(username);
-  await panel.getByLabel("Nombre completo (opcional)").fill("Persona Sintética");
+  await panel.getByLabel("Nombre(s)").fill("Persona");
+  await panel.getByLabel("Apellido(s)").fill("Sintética");
+  // the rule proposes one (surname + initial); the administrator may change it
+  await expect(panel.getByLabel("Nombre de usuario")).toHaveValue(/^sinteticap\d*$/);
+  await panel.getByLabel("Nombre de usuario").fill(username);
+  await expect(panel.getByText("Disponible.")).toBeVisible();
   await panel.getByLabel(/^Correo/).fill(email);
   await panel.getByLabel("Perfil").selectOption({ label: "Investigador" });
   await panel.getByLabel("Contraseña inicial").fill(PASSWORD);
