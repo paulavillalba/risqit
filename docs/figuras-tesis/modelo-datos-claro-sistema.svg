@@ -3,7 +3,7 @@
 <rect width="100%" height="100%" fill="#ffffff"/>
 <rect x="40" y="48" width="392" height="432" rx="12" fill="#fafafa" stroke="#e2e2e6" stroke-width="1"/>
 <text x="60" y="76" font-size="12" font-weight="600" letter-spacing="0.8" fill="#6b6b73">SISTEMA (SIN CLAVES FORÁNEAS)</text>
-<rect x="480" y="48" width="528" height="360" rx="12" fill="#fafafa" stroke="#e2e2e6" stroke-width="1"/>
+<rect x="480" y="48" width="528" height="384" rx="12" fill="#fafafa" stroke="#e2e2e6" stroke-width="1"/>
 <text x="500" y="76" font-size="12" font-weight="600" letter-spacing="0.8" fill="#6b6b73">TIPOS ENUMERADOS</text>
 <g>
 <rect x="64" y="96" width="344" height="136" rx="7" fill="#ffffff" stroke="#cfcfd5" stroke-width="1"/>
@@ -57,7 +57,7 @@
 <text x="110" y="444.2" font-size="12.0" font-weight="400" fill="#1f1f23">fechaLatidoTrabajador</text>
 <text x="324" y="443.8" font-size="10.5" text-anchor="end" fill="#6b6b73">timestamptz</text>
 </g>
-<rect x="504" y="96" width="272" height="288" rx="7" fill="#ffffff" stroke="#cfcfd5"/>
+<rect x="504" y="96" width="272" height="312" rx="7" fill="#ffffff" stroke="#cfcfd5"/>
 <path d="M504,132 V103 Q504,96 511,96 H769 Q776,96 776,103 V132 Z" fill="#f2f2f4"/>
 <line x1="504" y1="132" x2="776" y2="132" stroke="#cfcfd5"/>
 <text x="518" y="119" font-size="13.0" font-weight="600" fill="#111114">enumClaveConfiguracion</text>
@@ -84,6 +84,8 @@
 <text x="530" y="349" font-size="12.0" fill="#1f1f23">entrenamiento_tiempo_maximo_min</text>
 <circle cx="520" cy="367" r="2" fill="#55555c"/>
 <text x="530" y="371" font-size="12.0" fill="#1f1f23">entrenamientos_maximos_usuario</text>
+<circle cx="520" cy="389" r="2" fill="#55555c"/>
+<text x="530" y="393" font-size="12.0" fill="#1f1f23">registro_usuarios</text>
 <rect x="784" y="96" width="200" height="88" rx="7" fill="#ffffff" stroke="#cfcfd5"/>
 <path d="M784,132 V103 Q784,96 791,96 H977 Q984,96 984,103 V132 Z" fill="#f2f2f4"/>
 <line x1="784" y1="132" x2="984" y2="132" stroke="#cfcfd5"/>

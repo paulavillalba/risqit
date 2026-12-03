@@ -21,6 +21,7 @@ FULL = {
     # acceso y auditoría
     "Permiso": (64, 128), "Perfil": (456, 128), "PerfilPermiso": (264, 320),
     "Usuario": (760, 320), "Sesion": (64, 472), "RegistroEvento": (64, 704), "enumTipoEvento": (360, 704),
+    "enumEstadoUsuario": (1000, 784),  # 0009
     # laboratorio
     "ConjuntoDatos": (1232, 128), "Entrenamiento": (1720, 128), "ModeloEntrenado": (2088, 128),
     "ClasificacionConjunto": (1720, 432), "ClaseConjunto": (1232, 584),
@@ -40,7 +41,8 @@ PAGES = {
     "completo": dict(title="Completo", layout=FULL, size=(2488, 2400), legend=(64, 2264)),
     "acceso": dict(title="Acceso y auditoría", packages=["acceso"], size=(1240, 1240), legend=(64, 1112), layout={
         "Permiso": (64, 128), "Perfil": (456, 128), "PerfilPermiso": (264, 320),
-        "Usuario": (760, 320), "Sesion": (64, 472), "RegistroEvento": (64, 704), "enumTipoEvento": (360, 704)}),
+        "Usuario": (760, 320), "Sesion": (64, 472), "RegistroEvento": (64, 704), "enumTipoEvento": (360, 704),
+        "enumEstadoUsuario": (1000, 784)}),
     "modelos": dict(title="Modelos y clasificación", packages=["modelos", "compartidas"], size=(1240, 1320), legend=(64, 1192), layout={
         "Modelo": (64, 128), "Clasificacion": (392, 128), "Solicitud": (752, 128), "Usuario": (1096, 160),
         "MetricaModelo": (64, 512), "enumAlcanceMetrica": (392, 512), "enumMetrica": (608, 512),

@@ -3,7 +3,7 @@
 ALL_ENUMS_ROWS = [
     ["enumTipoEvento", "enumMetrica", "enumClaveConfiguracion", "enumClase", "enumAlcanceMetrica", "enumTipoModelo"],
     ["enumTarea", "enumOrigenFlujo", "enumEstadoTrabajo", "enumPropositoConjunto", "enumMotivoEliminacion",
-     "enumTipoTrabajador"],
+     "enumTipoTrabajador", "enumEstadoUsuario"],
 ]
 
 # widths/heights filled in at import by build (see pack_enums)
@@ -37,11 +37,12 @@ FULL_TABLES = {
     "entrenamiento": (1160, 96), "modeloEntrenado": (1560, 96),
     "conjuntoDatos": (1160, 432), "claseConjunto": (1640, 432), "clasificacionConjunto": (1640, 680),
     # modelos y clasificación
-    "modelo": (64, 912), "clasificacion": (432, 912), "solicitud": (808, 912), "metricaModelo": (64, 1352),
+    # (32 lower since 0009: usuario has 3 more columns)
+    "modelo": (64, 944), "clasificacion": (432, 944), "solicitud": (808, 944), "metricaModelo": (64, 1384),
     # sistema (alerta, comentarioAlerta y retroalimentacion: eliminadas por la migración 0008)
     "configuracion": (1160, 1168), "trabajador": (1560, 1168),
 }
-_EY = 1736
+_EY = 1768
 FULL_ENUMS = pack_rows(ALL_ENUMS_ROWS, 64, _EY)
 
 PAGES = {
@@ -61,7 +62,7 @@ PAGES["acceso"] = area_page(
     "Acceso y auditoría", "acceso",
     {"permiso": (64, 96), "perfilPermiso": (360, 96), "perfil": (648, 96),
      "sesion": (64, 344), "registroEvento": (64, 592), "usuario": (488, 344)},
-    [["enumTipoEvento"]], 872, 968)
+    [["enumTipoEvento"], ["enumEstadoUsuario"]], 904, 968)
 PAGES["modelos"] = area_page(
     "Modelos y clasificación", "modelos",
     {"modelo": (64, 96), "clasificacion": (440, 96), "solicitud": (824, 96), "usuario": (824, 456),

@@ -1262,6 +1262,16 @@
      ]
     },
     {
+     "py": "name",
+     "db": "nombreEntrenamiento",
+     "pytype": "<class 'str'>",
+     "enum": null,
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
      "py": "state",
      "db": "estadoEntrenamiento",
      "pytype": "<enum 'JobState'>",
@@ -1480,6 +1490,36 @@
      "pytype": "<class 'bool'>",
      "enum": null,
      "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "state",
+     "db": "estadoUsuario",
+     "pytype": "<enum 'UserState'>",
+     "enum": "enumEstadoUsuario",
+     "nullable": false,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "registration_reason",
+     "db": "motivoRegistroUsuario",
+     "pytype": "str | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "rejection_reason",
+     "db": "motivoRechazoUsuario",
+     "pytype": "str | None",
+     "enum": null,
+     "nullable": true,
      "pk": false,
      "fk": [],
      "ondelete": []
@@ -1753,7 +1793,11 @@
     "fallo_envio_correo",
     "cambio_contrasena_obligatorio",
     "desbloqueo_usuario",
-    "rechazo_entrenamiento"
+    "rechazo_entrenamiento",
+    "solicitud_registro",
+    "aprobacion_registro",
+    "rechazo_registro",
+    "modificacion_entrenamiento"
    ],
    "mapped": true
   },
@@ -1771,7 +1815,8 @@
     "conjunto_filas_maximas_clasificacion",
     "conjunto_retencion_dias",
     "entrenamiento_tiempo_maximo_min",
-    "entrenamientos_maximos_usuario"
+    "entrenamientos_maximos_usuario",
+    "registro_usuarios"
    ],
    "mapped": true
   },
@@ -1799,6 +1844,16 @@
    "values": [
     "cuantico",
     "entrenamiento"
+   ],
+   "mapped": true
+  },
+  {
+   "py": "UserState",
+   "pg": "enumEstadoUsuario",
+   "values": [
+    "pendiente",
+    "activo",
+    "rechazado"
    ],
    "mapped": true
   }
@@ -2102,6 +2157,7 @@
   }
  ],
  "other_enums": [
+  "RegistrationMode",
   "Permission"
  ]
 }

@@ -1,6 +1,6 @@
 # Esquema de la base de datos (incrementos 4–6 y ampliación 6B)
 
-**Fecha:** 23/11/2026, actualizado el 01/12/2026 · **Estado:** contrato **3.0.0** (sección 22, migración `0008`: replanteo como plataforma de experimentación; **17 tablas**: se eliminaron `alerta`, `comentarioAlerta` y `retroalimentacion`). Contratos anteriores: secciones 17 a 21, migraciones `0003` a `0007`. Partes 1–7 **aprobadas el 23/11/2026** e implementadas (incrementos 4–6). **La parte II (ampliación 6B) fue aprobada el 23/11** con las respuestas de la sección 16; se implementa en el incremento 6B. Partes 1–7: aprobadas con tres cambios (tabla `flujo` → `solicitud`, columnas de fecha con prefijo `fecha`, sección de excepciones a la 1FN) y las respuestas de la sección 7. Se implementa en el incremento 4.
+**Fecha:** 23/11/2026, actualizado el 02/12/2026 · **Estado:** contrato **3.1.0** (sección 23, migración `0009`: autorregistro con aprobación y nombre editable de los entrenamientos; siguen siendo **17 tablas**). Contrato 3.0.0: sección 22, migración `0008` (replanteo como plataforma de experimentación; se eliminaron `alerta`, `comentarioAlerta` y `retroalimentacion`). Contratos anteriores: secciones 17 a 21, migraciones `0003` a `0007`. Partes 1–7 **aprobadas el 23/11/2026** e implementadas (incrementos 4–6). **La parte II (ampliación 6B) fue aprobada el 23/11** con las respuestas de la sección 16; se implementa en el incremento 6B. Partes 1–7: aprobadas con tres cambios (tabla `flujo` → `solicitud`, columnas de fecha con prefijo `fecha`, sección de excepciones a la 1FN) y las respuestas de la sección 7. Se implementa en el incremento 4.
 
 PostgreSQL 16 · SQLAlchemy 2 · Alembic. Reemplaza la lista de 10 tablas de la especificación (`usuarios`, `sesiones`, `auditoria`, `versiones_modelo`, `modelo_activo`, `metricas`, `predicciones_prueba`, `lotes`, `clasificaciones`, `resultados_clasificacion`) por **11 tablas**: las del punto de partida del 23/11, sin agregar ninguna. Dónde quedó cada tabla vieja: sección 6.
 
@@ -579,6 +579,7 @@ La severidad (`alta`, `media`, `baja`) es un enum **solo de la API**, porque no 
 | `idEntrenamiento` | bigint | ✓ | **PK** (orden de la cola) |
 | `idConjuntoDatos` | bigint | ✓ | **FK** → `conjuntoDatos` `RESTRICT` (de propósito `entrenamiento`, controlado por el servicio) |
 | `idUsuario` | bigint | ✓ | **FK** → `usuario` `RESTRICT` (quien lo pidió) |
+| `nombreEntrenamiento` | text | ✓ | 1 a 120 caracteres, sin espacios en los extremos; por defecto, el nombre del conjunto y la fecha (`0009`, sección 23) |
 | `estadoEntrenamiento` | enumEstadoTrabajo | ✓ | `pendiente` |
 | `intentosEntrenamiento` | smallint | ✓ | 0; `ck` entre 0 y 2 |
 | `errorEntrenamiento` | text |  | |
@@ -742,7 +743,7 @@ La severidad (`alta`, `media`, `baja`) es un enum **solo de la API**, porque no 
 
 **Recomiendo A.** Descartada: guardar las etiquetas solo como texto dentro de `informeConjuntoDatos` (sin integridad ni validación en la base).
 
-## 15. Diagrama entidad-relación completo (partes I y II, después de `0008`)
+## 15. Diagrama entidad-relación completo (partes I y II, después de `0009`)
 
 ```mermaid
 erDiagram
@@ -793,6 +794,7 @@ erDiagram
         bigint idEntrenamiento PK
         bigint idConjuntoDatos FK
         bigint idUsuario FK
+        text nombreEntrenamiento
         enumEstadoTrabajo estadoEntrenamiento
         smallint intentosEntrenamiento
         text errorEntrenamiento
@@ -833,7 +835,7 @@ erDiagram
     }
 ```
 
-Las entidades de la parte I conservan los atributos del diagrama de la sección 5 (no se repiten), más `modelo.artefactoVerificadoModelo` (`0008`). `trabajador` no se relaciona con nada. Las figuras generadas desde la base real están en `docs/figuras-tesis/` (sección 22).
+Las entidades de la parte I conservan los atributos del diagrama de la sección 5 (no se repiten), más las columnas que sumaron los contratos posteriores (secciones 18 a 21), `modelo.artefactoVerificadoModelo` (`0008`) y, en `usuario`, `estadoUsuario`, `motivoRegistroUsuario` y `motivoRechazoUsuario` (`0009`, sección 23). `trabajador` no se relaciona con nada. Las figuras generadas desde la base real están en `docs/figuras-tesis/` (sección 22).
 
 ## 16. Decisiones de la revisión (23/11)
 
@@ -1009,3 +1011,61 @@ referencia**. Decisiones y motivos: `docs/decisiones-replanteo.md`. Resultado: *
 `GET /api/trainings/{training_id}/results` (Panel con selector de experimento). `ClassificationOut`
 pierde `verdict` y `alert`; `SystemStatus` pierde `simulation_running`; `ModelOut` suma
 `artifact_verified`; `ScanOut` suma `results_only` y `verified`.
+
+## 23. Cambios del contrato 3.1.0 (02/12/2026): autorregistro con aprobación y nombre de los entrenamientos
+
+Migración `0009`. Los usuarios se registran solos y un administrador solo aprueba; cada instalación
+elige su modo de registro. Los entrenamientos tienen un nombre que su dueño puede cambiar, para
+buscarlos en el Panel y en Entrenamientos. Decisiones y motivos: `docs/decisiones-replanteo.md`
+(sección «Autorregistro», 02/12). Resultado: **17 tablas** (sin tablas nuevas), **71 operaciones**
+(eran 66), **14 parámetros** de configuración. Requisitos: RF-AUT-04 y RF-LAB-06
+(`docs/TRAZABILIDAD.md`, sección 3g).
+
+1. **`enumEstadoUsuario`** (nuevo): `pendiente`, `activo`, `rechazado`.
+2. **`usuario`** suma tres columnas:
+
+| Columna | Tipo | NN | Por defecto / restricción |
+|---|---|:---:|---|
+| `estadoUsuario` | enumEstadoUsuario | ✓ | `activo` (toda cuenta existente o creada por un administrador sigue igual) |
+| `motivoRegistroUsuario` | text |  | «¿Para qué vas a usar la plataforma?»; 1 a 500 caracteres, sin espacios en los extremos; solo en cuentas autorregistradas |
+| `motivoRechazoUsuario` | text |  | nota opcional de quien rechaza; 1 a 500 caracteres; solo si `estadoUsuario = 'rechazado'` |
+
+   - `ck_usuario_estado`: `estadoUsuario = 'activo' OR NOT activoUsuario`. `activoUsuario` conserva su
+     significado (el interruptor del administrador); una cuenta pendiente o rechazada nunca está
+     activa, así que no inicia sesión, no recupera la contraseña y no cuenta para la salvaguarda del
+     último gestor de perfiles (sección 4), sin tocar ninguna de esas consultas.
+   - `ck_usuario_pendiente_motivo`: una cuenta pendiente tiene motivo de registro.
+   - `ck_usuario_motivo_registro` y `ck_usuario_motivo_rechazo`: largos y espacios.
+   - **Por qué una columna de estado y no reutilizar `activoUsuario`:** «pendiente», «rechazada» y
+     «desactivada por un administrador» son situaciones distintas (mensajes distintos al iniciar
+     sesión, pestañas distintas, la aprobación solo aplica a las dos primeras). Con un solo booleano
+     no se distinguen. El perfil de una cuenta pendiente es provisorio (Investigador, o el perfil con
+     menos permisos si no existe) y no da nada mientras la cuenta no esté activa; quien aprueba elige
+     el definitivo.
+   - **3FN:** todo depende de `idUsuario`. Quién aprobó o rechazó y cuándo está en la auditoría (no
+     se duplica en columnas); la fecha de la solicitud es `fechaAltaUsuario`.
+3. **`entrenamiento.nombreEntrenamiento`** (text, no nulo, `ck_entrenamiento_nombre`: 1 a 120
+   caracteres, sin espacios en los extremos). La migración lo completa para los entrenamientos
+   existentes con «nombre del conjunto (hasta 98 caracteres) · DD/MM/AAAA HH:MM» en hora de
+   Argentina, la misma regla que usa el servicio para los nuevos. No es único: dos entrenamientos
+   pueden llamarse igual (el número los distingue).
+4. **`configuracion`:** **`registro_usuarios`** = `"con_aprobacion"` (también `"abierto"` o
+   `"cerrado"`). Es el primer parámetro cuyo valor JSONB es un texto y no un número; el servicio lo
+   valida contra los tres valores. `enumClaveConfiguracion` suma el valor con `ADD VALUE` en un bloque
+   autocommit (antes de insertar la fila).
+5. **`enumTipoEvento`** suma `solicitud_registro` (cada intento, con `exito`, `motivo` si falló y el
+   `estado` de la cuenta si se creó), `aprobacion_registro` (perfil asignado y estado anterior),
+   `rechazo_registro` (motivo, si lo hay) y `modificacion_entrenamiento` (nombre antes y después).
+   El límite de 10 intentos por IP cada 15 minutos se calcula sobre `solicitud_registro`, como la
+   recuperación de contraseña (sin columnas nuevas).
+6. **`downgrade`:** se niega si la auditoría ya usa alguno de los 4 eventos o si hay cuentas
+   pendientes o rechazadas; si no, quita las columnas, el parámetro y los valores de los enums.
+
+**Contrato 3.1.0:** `GET /api/auth/registration` (público: el modo) y `POST /api/auth/register`
+(público; 403 si está cerrado, 409 nombre o correo en uso, 422, 429); `POST /api/users/{id}/approve`
+(perfil opcional, Investigador por defecto) y `POST /api/users/{id}/reject` (motivo opcional), con
+`gestionar_usuarios`; `PATCH /api/trainings/{id}` (nombre, solo el dueño). `POST /api/auth/login`
+responde **403** con `code` = `cuenta_pendiente` o `cuenta_rechazada` solo con la contraseña correcta
+(con una incorrecta, el 401 genérico de siempre). `UserOut` suma `state`, `registration_reason` y
+`rejection_reason`; `TrainingOut` suma `name` y `user_id`; `GET /api/trainings` acepta `q` (nombre,
+sin distinguir mayúsculas) y `user_id`; `SettingChange.value` acepta un entero o un texto.

@@ -7,9 +7,9 @@
 <path d="M1224,72 H1416 V96 H1432 V592 H1224 Z" fill="#fbfbfb" stroke="#9a9a9a"/>
 <line x1="1224" y1="96" x2="1416" y2="96" stroke="#9a9a9a"/>
 <text x="1236" y="88.5" font-weight="700" fill="#333">Enumeraciones compartidas</text>
-<path d="M976,312 L976,440" fill="none" stroke="#000000" stroke-width="1"/>
-<polygon points="976,312 971.0,320.0 976,328 981.0,320.0" fill="#ffffff" stroke="#000000" stroke-width="1"/>
-<text x="982" y="348" font-size="11" text-anchor="start">1</text>
+<path d="M976,328 L976,440" fill="none" stroke="#000000" stroke-width="1"/>
+<polygon points="976,328 971.0,336.0 976,344 981.0,336.0" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+<text x="982" y="364" font-size="11" text-anchor="start">1</text>
 <text x="982" y="428" font-size="11" text-anchor="start">0..4</text>
 <path d="M448,472 L448,584" fill="none" stroke="#000000" stroke-width="1"/>
 <polygon points="448,472 443.0,480.0 448,488 453.0,480.0" fill="#ffffff" stroke="#000000" stroke-width="1"/>
@@ -18,11 +18,11 @@
 <path d="M224,152 L360,152" fill="none" stroke="#000000" stroke-width="1"/>
 <text x="234" y="146" font-size="11" text-anchor="start">1</text>
 <text x="350" y="146" font-size="11" text-anchor="end">0..*</text>
-<path d="M728,224 L848,224" fill="none" stroke="#000000" stroke-width="1"/>
-<text x="738" y="218" font-size="11" text-anchor="start">1</text>
-<text x="838" y="218" font-size="11" text-anchor="end">0..*</text>
-<path d="M848,296 L832,296 L832,688 L848,688" fill="none" stroke="#000000" stroke-width="1"/>
-<text x="838" y="290" font-size="11" text-anchor="end">1</text>
+<path d="M728,232 L848,232" fill="none" stroke="#000000" stroke-width="1"/>
+<text x="738" y="226" font-size="11" text-anchor="start">1</text>
+<text x="838" y="226" font-size="11" text-anchor="end">0..*</text>
+<path d="M848,312 L832,312 L832,688 L848,688" fill="none" stroke="#000000" stroke-width="1"/>
+<text x="838" y="306" font-size="11" text-anchor="end">1</text>
 <text x="838" y="682" font-size="11" text-anchor="end">0..*</text>
 <path d="M208,128 L208,112 L864,112 L864,128" fill="none" stroke="#000000" stroke-width="1"/>
 <text x="214" y="116" font-size="11" text-anchor="start">1</text>
@@ -66,17 +66,18 @@
 <text x="368" y="427">- fechaEliminacionConjuntoDatos: datetime [0..1]</text>
 <text x="368" y="445">- motivoEliminacionConjuntoDatos: enumMotivoEliminacion [0..1]</text>
 <line x1="360" y1="456" x2="728" y2="456" stroke="#000000"/>
-<rect x="848" y="128" width="256" height="184" fill="#ffffff" stroke="#000000"/>
+<rect x="848" y="128" width="256" height="200" fill="#ffffff" stroke="#000000"/>
 <text x="976.0" y="146.5" text-anchor="middle" font-weight="700" font-size="13.0">Entrenamiento</text>
 <line x1="848" y1="156" x2="1104" y2="156" stroke="#000000"/>
 <text x="856" y="175">- idEntrenamiento: int {id}</text>
-<text x="856" y="193">- estadoEntrenamiento: enumEstadoTrabajo</text>
-<text x="856" y="211">- intentosEntrenamiento: int</text>
-<text x="856" y="229">- errorEntrenamiento: str [0..1]</text>
-<text x="856" y="247">- fechaCreacionEntrenamiento: datetime</text>
-<text x="856" y="265">- fechaInicioEntrenamiento: datetime [0..1]</text>
-<text x="856" y="283">- fechaFinEntrenamiento: datetime [0..1]</text>
-<line x1="848" y1="296" x2="1104" y2="296" stroke="#000000"/>
+<text x="856" y="193">- nombreEntrenamiento: str</text>
+<text x="856" y="211">- estadoEntrenamiento: enumEstadoTrabajo</text>
+<text x="856" y="229">- intentosEntrenamiento: int</text>
+<text x="856" y="247">- errorEntrenamiento: str [0..1]</text>
+<text x="856" y="265">- fechaCreacionEntrenamiento: datetime</text>
+<text x="856" y="283">- fechaInicioEntrenamiento: datetime [0..1]</text>
+<text x="856" y="301">- fechaFinEntrenamiento: datetime [0..1]</text>
+<line x1="848" y1="312" x2="1104" y2="312" stroke="#000000"/>
 <rect x="848" y="440" width="296" height="160" fill="#ffffff" stroke="#000000"/>
 <text x="996.0" y="458.5" text-anchor="middle" font-weight="700" font-size="13.0">ModeloEntrenado</text>
 <line x1="848" y1="468" x2="1144" y2="468" stroke="#000000"/>

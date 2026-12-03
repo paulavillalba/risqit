@@ -20,7 +20,7 @@ vector de estado, sin ruido), con un **SVM clásico (control)** que separa "mét
 
 Documentación: plan y decisiones en `docs/PLAN.md`; replanteo como plataforma de experimentación
 (01/12/2026) en `docs/decisiones-replanteo.md`; esquema de la base en `docs/db-schema.md`; contrato
-de la API en `docs/openapi.json` (3.0.0); versiones en `docs/VERSIONES.md`; trazabilidad de
+de la API en `docs/openapi.json` (3.1.0); versiones en `docs/VERSIONES.md`; trazabilidad de
 requisitos en `docs/TRAZABILIDAD.md`; puntos de control de cada incremento en `docs/checkpoints/`.
 
 ---
@@ -35,6 +35,29 @@ requisitos en `docs/TRAZABILIDAD.md`; puntos de control de cada incremento en `d
 | El frontend fuera de Docker (opcional) | Node 22.12 o posterior. |
 
 En WSL, trabajá dentro del sistema de archivos de Linux (`~/risqit`), no en `/mnt/c`.
+
+## Instalar tu propia RisQit
+
+Cualquiera puede levantar su propia instalación (un investigador solo, un curso, un equipo):
+
+1. **Un comando.** Con Docker, `make` y `openssl`: `cp .env.example .env` (completá los
+   `CHANGE_ME`), y después `make certs && make up`. Queda en `https://localhost`.
+2. **El primer administrador.** En una instalación sin usuarios, `make create-admin` crea la
+   primera cuenta con el perfil Administrador (pide la contraseña por la terminal). No hay otra
+   forma de crearla: el registro desde la web nunca da el perfil Administrador.
+3. **Cómo se crean las cuentas.** Entrá con ese usuario y elegí el modo en **Administración →
+   Configuración → Registro de usuarios** (parámetro `registro_usuarios`):
+
+| Modo | Qué pasa con «Crear cuenta» |
+|---|---|
+| **Con aprobación** (por defecto) | Cualquiera pide una cuenta (usuario, correo, contraseña propia, nombre opcional y para qué va a usar la plataforma). Queda **pendiente** y no puede iniciar sesión hasta que alguien con «gestionar usuarios» la apruebe (eligiendo el perfil; Investigador por defecto) o la rechace, en **Usuarios → Solicitudes**. Les llega un correo a quienes aprueban, y al solicitante cuando se resuelve. |
+| **Abierto** | La cuenta queda activa apenas se crea, con el perfil Investigador. |
+| **Cerrado** | No aparece «Crear cuenta»: solo los administradores dan de alta usuarios. |
+
+Para un investigador solo: «Cerrado» si nadie más va a usar la instalación, o «Abierto» si la
+comparte con gente de confianza. Quien se registra elige su contraseña (misma política), así que no
+se le pide cambiarla en el primer ingreso; las cuentas creadas por un administrador sí. El
+formulario admite 10 intentos por dirección IP cada 15 minutos y todo queda en la auditoría.
 
 ## 2. Puesta en marcha (un solo comando)
 

@@ -3,10 +3,15 @@
 Generadas el 30/11/2026 desde el código y la base reales, no desde la documentación.
 **Regeneradas el 01/12/2026 después de la migración `0008`** (replanteo como plataforma de
 experimentación: sin `alerta`, `comentarioAlerta` ni `retroalimentacion`; vista «Alertas» eliminada).
+**Regeneradas otra vez el 02/12/2026 después de la migración `0009`** (autorregistro: `usuario`
+suma `estadoUsuario`, `motivoRegistroUsuario` y `motivoRechazoUsuario` y aparece
+`enumEstadoUsuario`; `entrenamiento` suma `nombreEntrenamiento`). Para que entraran las columnas
+nuevas se bajaron 32 unidades las tablas de «Modelos y clasificación» y los enums del diagrama ER
+completo, y en las vistas de acceso se agregó `enumEstadoUsuario`.
 
 | Figura | Fuente |
 |---|---|
-| Modelo de datos (ER) | Catálogo de PostgreSQL (`pg_class`, `pg_attribute`, `pg_constraint`, `pg_index`, `pg_enum`) de una base PostgreSQL 16 descartable (misma imagen que el `docker compose`) migrada con Alembic hasta `0008` (la última migración): la base de la aplicación no se migró para no tocar sus datos. Consulta: `fuente/schema.sql`; volcado: `fuente/schema.json`. |
+| Modelo de datos (ER) | Catálogo de PostgreSQL (`pg_class`, `pg_attribute`, `pg_constraint`, `pg_index`, `pg_enum`) de una base PostgreSQL 16 descartable (misma imagen que el `docker compose`) migrada con Alembic hasta `0009` (la última migración): la base de la aplicación no se migró para no tocar sus datos. Consulta: `fuente/schema.sql`; volcado: `fuente/schema.json`. |
 | Diagrama de clases | Introspección de los mappers de SQLAlchemy (`backend/app/db/models.py` y `enums.py`) en el entorno del backend: columnas, tipos de Python, relaciones, cascadas y métodos. Script: `fuente/introspect.py`; volcado: `fuente/domain.json`. Las restricciones únicas para las multiplicidades salen de `schema.json`. |
 
 ## Archivos
@@ -23,13 +28,13 @@ El diagrama completo sirve de panorama: impreso en una A4 la letra queda por deb
 
 ## Contenido
 
-**Modelo de datos:** 17 tablas (se excluye `alembic_version`, que es de Alembic), 140 columnas, 17 claves primarias, 17 claves foráneas (17 conectores), 15 restricciones `UNIQUE` (10 de una columna, marcadas `UQ`; 5 compuestas, al pie de cada tabla), 2 índices únicos (parcial `uq_modelo_activo`, por expresión `uq_perfil_nombrePerfil_lower`, también al pie) y 12 tipos enumerados con sus 95 valores.
+**Modelo de datos:** 17 tablas (se excluye `alembic_version`, que es de Alembic), 144 columnas, 17 claves primarias, 17 claves foráneas (17 conectores), 15 restricciones `UNIQUE` (10 de una columna, marcadas `UQ`; 5 compuestas, al pie de cada tabla), 2 índices únicos (parcial `uq_modelo_activo`, por expresión `uq_perfil_nombrePerfil_lower`, también al pie) y 13 tipos enumerados con sus 103 valores.
 
 - Íconos: llave = PK; eslabón = FK; rombo lleno = `NOT NULL`; rombo vacío = admite `NULL`; `UQ` = única.
 - Áreas: las cuatro pedidas más **Sistema** (`configuracion` y `trabajador`), porque esas dos tablas no tienen claves foráneas ni pertenecen a ninguna de las cuatro.
 - Vistas por área: las tablas de otra área a las que apunta una FK aparecen como tarjeta de referencia (borde punteado, solo la PK y el área donde está completa).
 
-**Diagrama de clases:** 17 clases, 12 enumeraciones y 34 relaciones: 10 asociaciones, 3 composiciones, 2 agregaciones, 1 asociación con clase de asociación (`PerfilPermiso`) y 18 dependencias.
+**Diagrama de clases:** 17 clases, 13 enumeraciones y 35 relaciones: 10 asociaciones, 3 composiciones, 2 agregaciones, 1 asociación con clase de asociación (`PerfilPermiso`) y 19 dependencias.
 
 Reglas de derivación (todas automáticas):
 
@@ -53,16 +58,16 @@ Se informan, no se corrigieron.
 
 1. **Tipo de `clasificacion.estadoClasificacion`.** La base usa `enumEstadoTrabajo`. La tabla 3.9, la sección 2, los ejemplos de las secciones 1 y 1.1 y el diagrama de la sección 5 siguen diciendo `enumEstadoClasificacion`. La sección 9 documenta el cambio de nombre, pero no se actualizaron las secciones anteriores.
 2. **Falta `usuario.debeCambiarContrasenaUsuario` en la tabla 3.4.** La columna existe (boolean, NOT NULL, `false` por defecto, migración `0006`) y solo se describe en la sección 20.
-3. **Diagrama ER de la sección 5 (que la sección 15 reutiliza para la parte I):** a `usuario` le faltan 6 columnas: `correoUsuario`, `hashTokenRecuperacionUsuario`, `hashCodigoRecuperacionUsuario`, `fechaVencimientoRecuperacionUsuario`, `intentosRecuperacionUsuario` y `debeCambiarContrasenaUsuario`.
+3. **Diagrama ER de la sección 5 (que la sección 15 reutiliza para la parte I):** a `usuario` le faltan 6 columnas (más las 3 de `0009`, que la sección 15 nombra en el texto): `correoUsuario`, `hashTokenRecuperacionUsuario`, `hashCodigoRecuperacionUsuario`, `fechaVencimientoRecuperacionUsuario`, `intentosRecuperacionUsuario` y `debeCambiarContrasenaUsuario`.
 4. ~~**Encabezado del documento**~~ (corregido el 01/12: ahora dice contrato 3.0.0 y migración `0008`).
 5. **Nombres de índices.** La convención fija `ix_<tabla>_<columnas>` para los índices y `uq_` para las restricciones únicas. Los dos índices únicos se llaman `uq_modelo_activo` y `uq_perfil_nombrePerfil_lower`: llevan prefijo `uq_` aunque no son restricciones. El segundo, además, no aparece por nombre en el documento. Otros 13 índices usan nombres abreviados en lugar de las columnas (p. ej., `ix_clasificacion_cola`, `ix_modelo_condicion`, `ix_registroEvento_tipo_fecha`). Doce figuran con ese nombre en el documento, así que son desvíos documentados. `ix_clasificacionConjunto_cola` se describe en 11.5 («igual que `entrenamiento`»), pero sin nombre.
 6. **Multiplicidad `solicitud`–`clasificacion`:** el diagrama del documento la marca 1..* (`||--|{`). La base admite una solicitud sin clasificaciones (0..*), y así se dibujó. El 1..* lo garantiza el servicio, no el esquema.
 
-Lo demás coincide (revisado el 30/11 sobre `0007`; el 01/12 se volvieron a contar las cifras sobre `0008`). Las tablas, columnas y tipos cumplen la convención de la sección 1 (nombres de tabla, PK `id<Tabla>`, FK con el nombre de la PK referenciada, demás columnas terminadas en el nombre de la tabla, fechas `timestamptz` con prefijo `fecha`, prefijo `enum`). Las PK se llaman `pk_<tabla>`, las FK `fk_<tabla>_<columna>` y las restricciones únicas `uq_<tabla>_<columnas>`. La única excepción es `uq_metricaModelo_clave`, que el documento declara como nombre corto explícito. Las `CHECK` siguen `ck_<tabla>_<regla>`. Coinciden también los tipos, la nulabilidad y el `ON DELETE` de cada FK. Todos los valores de los enums aparecen en el documento (los agregados después de la sección 2 están en las secciones 9, 19, 20, 21 y 22).
+Lo demás coincide (revisado el 30/11 sobre `0007`; las cifras se volvieron a contar el 01/12 sobre `0008` y el 02/12 sobre `0009`). Las tablas, columnas y tipos cumplen la convención de la sección 1 (nombres de tabla, PK `id<Tabla>`, FK con el nombre de la PK referenciada, demás columnas terminadas en el nombre de la tabla, fechas `timestamptz` con prefijo `fecha`, prefijo `enum`). Las PK se llaman `pk_<tabla>`, las FK `fk_<tabla>_<columna>` y las restricciones únicas `uq_<tabla>_<columnas>`. La única excepción es `uq_metricaModelo_clave`, que el documento declara como nombre corto explícito. Las `CHECK` siguen `ck_<tabla>_<regla>`. Coinciden también los tipos, la nulabilidad y el `ON DELETE` de cada FK. Todos los valores de los enums aparecen en el documento (los agregados después de la sección 2 están en las secciones 9, 19, 20, 21, 22 y 23).
 
 ## Cómo regenerarlas
 
-Requiere la base levantada (`make up`) y las fuentes Inter y Arimo (OFL) en una carpeta. Los scripts no forman parte de la aplicación.
+Requiere una base PostgreSQL 16 migrada hasta la última migración (el 02/12 se usó un contenedor `postgres:16-alpine` descartable, sin tocar la base de la aplicación) y las fuentes Inter y Arimo (OFL) en una carpeta. Los scripts no forman parte de la aplicación.
 
 ```bash
 cd docs/figuras-tesis/fuente

@@ -24,7 +24,7 @@ CLASS_PKG = {
     "ConjuntoDatos": "laboratorio", "ClaseConjunto": "laboratorio", "Entrenamiento": "laboratorio",
     "ModeloEntrenado": "laboratorio", "ClasificacionConjunto": "laboratorio",
     "Configuracion": "sistema", "Trabajador": "sistema",
-    "enumTipoEvento": "acceso", "enumTarea": "modelos", "enumAlcanceMetrica": "modelos", "enumMetrica": "modelos",
+    "enumTipoEvento": "acceso", "enumEstadoUsuario": "acceso", "enumTarea": "modelos", "enumAlcanceMetrica": "modelos", "enumMetrica": "modelos",
     "enumOrigenFlujo": "modelos",
     "enumPropositoConjunto": "laboratorio", "enumMotivoEliminacion": "laboratorio",
     "enumClaveConfiguracion": "sistema", "enumTipoTrabajador": "sistema",

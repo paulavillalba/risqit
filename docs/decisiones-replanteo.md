@@ -223,3 +223,149 @@ desde el Panel.
   interfaz, clon limpio sin `artifacts/` (`make up` → «modo solo resultados»).
 - Se borraron las capturas de Alertas y Simulación de `docs/design-preview/`; las demás capturas
   son del 27/11 (sin el selector de experimento): `make preview` las regenera (no se corrió).
+
+---
+
+# Autorregistro con aprobación y nombre de los entrenamientos (02/12/2026)
+
+Pedido: pantalla «Crear cuenta», modo de registro configurable, pestaña «Solicitudes» en
+Usuarios, migración `0009`, búsqueda y filtro por usuario de los experimentos y nombre editable de
+los entrenamientos. Se implementó de punta a punta sin pausas de revisión; cada decisión tomada
+sin consultar queda abajo. Contrato **3.1.0** (cambio compatible: solo agrega).
+
+## Decisiones
+
+### D11. Estado de la cuenta en una columna propia
+
+`usuario.estadoUsuario` (`enumEstadoUsuario`: `pendiente`, `activo`, `rechazado`, por defecto
+`activo`) en lugar de reutilizar `activoUsuario`. «Desactivado» (decisión del administrador sobre
+una cuenta aprobada) y «pendiente» (todavía nadie la aprobó) son cosas distintas y la interfaz las
+muestra distinto. Una restricción `CHECK` impide que una cuenta no aprobada quede activa
+(`estadoUsuario = 'activo' OR NOT activoUsuario`). Las cuentas existentes y las que crea un
+administrador quedan `activo`: no cambia nada para ellas. `PATCH /api/users/{id}` con
+`active=true` sobre una cuenta pendiente o rechazada devuelve 409 y remite a «Solicitudes».
+
+### D12. Motivos
+
+`motivoRegistroUsuario` (obligatorio en la solicitud, 1 a 500 caracteres, espacios colapsados) y
+`motivoRechazoUsuario` (opcional, solo con `rechazado`), ambos con `CHECK`. Las cuentas pendientes
+tienen perfil asignado (la FK es obligatoria): se les asigna Investigador, o el primer perfil
+activo si no existe, y el perfil definitivo se elige al aprobar. No importa cuál: una cuenta
+pendiente no puede iniciar sesión.
+
+### D13. Modo de registro (`registro_usuarios`)
+
+Nuevo valor de `enumClaveConfiguracion`, sembrado en `con_aprobacion`, editable desde
+Configuración con un selector (Con aprobación / Abierto / Cerrado). Es el único ajuste de texto:
+`PUT /api/config/settings` acepta `int | str` y valida cada clave (el modo, contra los tres
+valores; los numéricos siguen exigiendo un entero, sin aceptar booleanos). En el modo **abierto**
+la cuenta queda activa con Investigador; si ese perfil no existe o está inactivo, la solicitud
+queda **pendiente** (no se inventa un perfil) y la auditoría lo indica (`motivoModo`). En el modo
+**cerrado** el enlace no aparece y `POST /api/auth/register` responde 403; la pantalla
+`/registro` lo explica. `GET /api/auth/registration` (público) informa el modo.
+
+### D14. Inicio de sesión de una cuenta no activa
+
+Solo después de verificar la contraseña: con la contraseña correcta, 403 con código
+`cuenta_pendiente` («Tu cuenta está pendiente de aprobación.») o `cuenta_rechazada` («Tu
+solicitud de cuenta fue rechazada.»; el motivo va solo por correo); con una incorrecta, el mensaje
+genérico de siempre y el conteo de fallos de siempre. Así no se revela el estado a quien no sabe
+la contraseña. Se audita como `inicio_sesion_fallido` con el motivo. Para estos códigos se agregó
+una clase común (`CodedHTTPError`) que ya usaba el cambio obligatorio de contraseña.
+
+### D15. Rechazo
+
+La cuenta rechazada se conserva (no se borra): el nombre y el correo quedan reservados y se
+puede aprobar más tarde desde Usuarios (acción «Aprobar la solicitud»). Rechazar revoca sesiones
+(no debería haber) y envía un correo con el motivo si se escribió.
+
+### D16. Aprobación y correos
+
+`POST /api/users/{id}/approve` (perfil opcional, Investigador por defecto; la misma regla
+contra la escalada que al crear usuarios) y `POST /api/users/{id}/reject` (motivo opcional), ambos
+con `gestionar_usuarios`. Correo a cada usuario activo con `gestionar_usuarios` y correo cargado
+cuando llega una solicitud **pendiente** (en el modo abierto no hay nada que aprobar), con enlace
+a `/admin/usuarios?pestana=solicitudes`; correo al solicitante al aprobar o rechazar. Los envíos
+van por la cola de correo existente (con su propia auditoría). Eventos nuevos:
+`solicitud_registro`, `aprobacion_registro`, `rechazo_registro`.
+
+### D17. Límite y lo que revela el registro
+
+10 solicitudes por IP cada 15 minutos (la misma ventana que la recuperación), contadas desde la
+auditoría; se cuentan **todos** los intentos, también los rechazados por validación. El registro
+responde 409 si el usuario o el correo ya existen: revela su existencia, pero no hay forma
+razonable de evitarlo sin un flujo de confirmación por correo, y el límite por IP lo acota. Las
+cuentas autorregistradas **no** quedan marcadas para el cambio obligatorio de contraseña (la
+eligieron ellas, con la misma política y la misma lista de requisitos en vivo).
+
+### D18. Nombre de los entrenamientos
+
+`entrenamiento.nombreEntrenamiento` (obligatorio, 1 a 120 caracteres, sin espacios en los
+extremos; **no único**). Por defecto «conjunto · DD/MM/AAAA HH:MM» (hora de Argentina); la
+migración completa los existentes igual. Solo el dueño lo cambia (`PATCH /api/trainings/{id}`:
+403 para el administrador, 404 para quien no lo ve); se audita `modificacion_entrenamiento`
+con el antes y el después, y no se audita un cambio que no cambia nada. El informe PDF usa el
+nombre.
+
+### D19. Búsqueda y filtro por usuario
+
+Visibilidad sin cambios (cada uno ve lo suyo; `ver_todos_los_conjuntos` ve todo). La interfaz
+filtra en el cliente (la lista ya está cargada): búsqueda por nombre en el selector del Panel y
+en Entrenamientos, y filtro «Usuario» solo para quien ve todos. La API ofrece lo mismo
+(`GET /api/trainings?q=&user_id=`; `%` y `_` literales) y nunca amplía lo visible. El experimento
+de referencia no es un entrenamiento: va siempre primero en el selector y como fila fija en
+Entrenamientos, sin importar los filtros.
+
+### D20. Identificadores y documentación
+
+**RF-AUT-04** (autorregistro) y **RF-LAB-06** (nombre y filtros de los entrenamientos), en
+`docs/TRAZABILIDAD.md`, sección 3g (propuesta). `docs/db-schema.md`, sección 23; figuras de
+`docs/figuras-tesis/` regeneradas desde una base descartable migrada a `0009`. README: sección
+«Instalar tu propia RisQit» (el primer administrador se sigue creando con `make create-admin`).
+
+## Resumen (02/12/2026, autorregistro)
+
+### Qué se hizo
+
+1. **Servicio:** migración `0009` (`enumEstadoUsuario`; `usuario.estadoUsuario`,
+   `motivoRegistroUsuario`, `motivoRechazoUsuario`; `entrenamiento.nombreEntrenamiento` con los
+   existentes completados; 4 eventos y la clave `registro_usuarios`, sembrada en
+   `con_aprobacion`). `app/services/registration.py` (registro, aprobación, rechazo, correos,
+   límite por IP); `GET /api/auth/registration`, `POST /api/auth/register`,
+   `POST /api/users/{id}/approve`, `POST /api/users/{id}/reject`, `PATCH /api/trainings/{id}`;
+   filtros `q` y `user_id` en `GET /api/trainings`; códigos `cuenta_pendiente` y
+   `cuenta_rechazada` en el inicio de sesión.
+2. **Interfaz:** «Crear cuenta» (`/registro`), aviso de cuenta pendiente o rechazada, pestaña
+   «Solicitudes» con conteo en Usuarios (aprobar con perfil, rechazar con motivo), modo de
+   registro en Configuración, búsqueda y filtro «Usuario» en el Panel y en Entrenamientos (la
+   referencia siempre primero), nombre del entrenamiento y «Cambiar el nombre» para el dueño.
+3. **Documentación:** `docs/db-schema.md` (sección 23), `docs/TRAZABILIDAD.md` (sección 3g),
+   `README.md` («Instalar tu propia RisQit»), `CLAUDE.md`, `docs/openapi.json` y figuras de
+   `docs/figuras-tesis/` regeneradas sobre `0009`. La base de la aplicación **no** se migró:
+   `0009` se aplica en el próximo `make up`.
+
+### Cifras
+
+- **Tablas:** **17** (sin cambios). Columnas 140 → **144** (`usuario` +3, `entrenamiento` +1);
+  enums 12 → **13** (95 → 103 valores); FK 17.
+- **Contrato:** 3.0.0 → **3.1.0**; operaciones 66 → **71**.
+- **Requisitos nuevos (propuesta):** **RF-AUT-04** (autorregistro) y **RF-LAB-06** (nombre y
+  filtros de los entrenamientos).
+
+| Suite | Antes (01/12) | Ahora |
+|---|---|---|
+| Experimental (pytest) | 150 | **150** ✓ |
+| Servicio (pytest) | 283 | **305** ✓ |
+| Vitest | 68 | **78** ✓ |
+| Playwright (Chromium, Firefox, Edge) | 124 (+6 omitidas) | **133** ✓ (+6 omitidas: capturas) |
+
+En la corrida completa de Playwright falló una prueba nueva en los tres navegadores (el
+selector del filtro «Usuario» se buscaba por etiqueta y la etiqueta envuelve el `<select>`); se
+cambió a la búsqueda por rol y se volvió a correr solo ese archivo (7 de 7).
+
+### Pendiente (para la autora)
+
+- Revisar el contrato 3.1.0 y la migración `0009` (además de los pendientes de 3.0.0).
+- Los identificadores RF-AUT-04 y RF-LAB-06 son una propuesta.
+- Verificación manual: correo de aviso a quienes aprueban con la configuración SMTP real (en las
+  pruebas se usa Mailpit).

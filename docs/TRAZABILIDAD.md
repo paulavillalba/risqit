@@ -1,7 +1,8 @@
 # Trazabilidad de requisitos → pruebas
 
 **Fecha:** 24/11/2026, actualizada el 01/12/2026 (replanteo como plataforma de experimentación,
-contrato 3.0.0: sección 3f) · Cada requisito funcional (RF) y no funcional (RNF) de la
+contrato 3.0.0: sección 3f) y el 02/12/2026 (autorregistro y nombre de los entrenamientos,
+contrato 3.1.0: sección 3g) · Cada requisito funcional (RF) y no funcional (RNF) de la
 especificación, y cada requisito del alcance ampliado del 23/11 (incremento 6B y contrato 2.1.0),
 con la prueba que lo verifica. Los requisitos **retirados** el 01/12 quedan tachados con el motivo
 y sin pruebas (sus pruebas se eliminaron con la funcionalidad). Todos los datos de prueba son sintéticos salvo donde se indica "artefactos reales"
@@ -152,6 +153,19 @@ propuesta para el capítulo de requisitos.
 | Lector: resultados de todos los experimentos, nunca los conjuntos ni los resultados fila por fila; sin auditoría, historial, clasificación ni entrenamiento | `srv/test_lab_api.py::test_listing_detail_and_permissions`, `::test_analysts_see_only_their_own_datasets_trainings_and_classifications`; `srv/test_authorization.py::test_reader_is_read_only`; `ui/screens.test.tsx` ("entrenamiento ajeno: el Lector no tiene enlace al conjunto…"); `e2e/must.spec.ts` ("lector: …"); `e2e/extended.spec.ts` ("lector: …") |
 | Migración `0008`: elimina las 3 tablas y los 2 enums, renombra los perfiles, fija sus permisos, audita en una base con usuarios y vuelve atrás | `srv/test_migration.py::test_0008_renames_profiles_drops_alerts_and_audits_an_existing_deployment`, `::test_upgrade_downgrade_round_trip`, `::test_seeds_match_p29`, `::test_tables_and_naming_convention`, `::test_enum_types_match_python` |
 | Barra lateral: Experimentos (Panel, Conjuntos de datos, Entrenamientos, Comparación), Análisis, Administración | `ui/nav.test.tsx` (3 perfiles × 2 + grupos); `e2e/must.spec.ts`; `e2e/round.spec.ts` ("recorrido: …" × 3 perfiles) |
+
+## 3g. Autorregistro y nombre de los entrenamientos (02/12, contrato 3.1.0)
+
+Decisiones en `docs/decisiones-replanteo.md` (sección «Autorregistro con aprobación», D11 a D20);
+esquema en `docs/db-schema.md`, sección 23 (migración `0009`). Los identificadores son una
+propuesta para el capítulo de requisitos (RF-AUT-03 queda libre: se respetó el RF-AUT-04 pedido).
+
+| Requisito | Pruebas |
+|---|---|
+| **RF-AUT-04** *(nuevo)* Autorregistro: «Crear cuenta» con usuario, correo, contraseña (misma política y lista de requisitos en vivo), nombre opcional y «¿Para qué vas a usar la plataforma?»; modo por instalación (`registro_usuarios`: con aprobación, abierto o cerrado); cuenta pendiente que no inicia sesión («Tu cuenta está pendiente de aprobación.» solo con la contraseña correcta; con una incorrecta, el mensaje genérico); aprobación (perfil a elegir, Investigador por defecto, sin escalada) o rechazo (motivo opcional) en Usuarios › Solicitudes con `gestionar_usuarios`; correo a quienes aprueban y al solicitante; límite por IP; sin cambio obligatorio de contraseña; todo auditado | `srv/test_registration.py` (20 casos: los tres modos y el modo abierto sin Investigador, inicio de sesión pendiente y rechazado, aprobar con el perfil por defecto o elegido, rechazar con y sin motivo, permisos con Investigador y Lector, escalada, límite por IP, correos en Mailpit, auditoría, validaciones, usuarios creados por un administrador sin cambios); `srv/test_authorization.py::test_permission_routes_map_to_the_approved_codes`, `::test_every_setting_has_bounds`; `ui/registration.test.tsx` (formulario, motivo obligatorio y máximo, error del servicio, modo cerrado, enlace «Crear cuenta», mensaje de cuenta pendiente, pestaña Solicitudes con conteo, aprobar y rechazar, modo en Configuración); `e2e/registration.spec.ts` (registro → pendiente → el administrador aprueba → inicia sesión; registro cerrado desde Configuración) × 3 navegadores |
+| **RF-LAB-06** *(nuevo)* Nombre editable de cada entrenamiento (por defecto, conjunto + fecha; solo el dueño lo cambia, auditado) y filtros: búsqueda por nombre en el selector del Panel y en Entrenamientos, filtro «Usuario» para quien ve todos los experimentos; el experimento de referencia siempre primero y nunca filtrado | `srv/test_training_names.py` (2: nombre por defecto, explícito y cambio por el dueño, 403 para el administrador, 404 para quien no lo ve, auditoría; filtros `q` y `user_id` que nunca amplían lo visible, `%` y `_` literales); `ui/screens.test.tsx` (selector del Panel con nombres, sin filtro «Usuario» para el Investigador); `ui/registration.test.tsx` (filtro por nombre y dueño); `e2e/investigador.spec.ts` (cambio de nombre y búsqueda en el Panel) y «administrador: busca entrenamientos…» × 3 navegadores |
+| Migración `0009`: cuentas existentes activas, nombres de los entrenamientos existentes, restricciones de estado y vuelta atrás | `srv/test_migration.py::test_0009_registration_state_and_training_names`, `::test_upgrade_downgrade_round_trip`, `::test_orm_models_match_migration`, `::test_enum_types_match_python`, `::test_seeds_match_p29` |
+| Contrato 3.1.0 (71 operaciones) | `srv/test_contract.py`; `npm run lint` (tipos generados desde `docs/openapi.json`) |
 
 ## 4. Verificación de RNF-05 (clon limpio)
 
