@@ -13,6 +13,9 @@ setup("crear usuarios sintéticos", async ({ playwright, baseURL }) => {
   expect((await api.post("/api/auth/login", { data: ADMIN })).status()).toBe(200);
   const profiles = (await (await api.get("/api/profiles")).json()) as { id: number; name: string }[];
   const id = (name: string) => profiles.find((p) => p.name === name)!.id;
+  // The bootstrap admin has done the guided tour (contract 3.2.0): the tests that are not about
+  // the tour never see the welcome (tour.spec.ts uses its own fresh users).
+  expect((await api.put("/api/auth/me/tour", { data: { completed: true } })).status()).toBe(200);
   for (const [user, profile] of [
     [RESEARCHER, "Investigador"],
     [READER, "Lector"],
@@ -29,6 +32,7 @@ setup("crear usuarios sintéticos", async ({ playwright, baseURL }) => {
       data: { current_password: INITIAL_PASSWORD, new_password: user.password },
     });
     expect(changed.status()).toBe(204);
+    expect((await own.put("/api/auth/me/tour", { data: { completed: true } })).status()).toBe(200);
     await own.dispose();
   }
   await api.dispose();

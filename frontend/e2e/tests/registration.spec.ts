@@ -2,7 +2,7 @@
 // (register → pending → an administrator approves → the user logs in, without a forced password
 // change) and the closed mode chosen in Configuración. Synthetic users only.
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { ADMIN, login, logout, requirement, sidebar } from "./users";
+import { ADMIN, dismissWelcome, login, logout, requirement, sidebar } from "./users";
 
 const OWN = "frase propia sintetica registro e2e";
 const REASON = "Comparar clasificadores para un trabajo práctico (texto sintético).";
@@ -79,10 +79,12 @@ test("registro con aprobación: crear cuenta → pendiente → el administrador 
   await expect(admin.getByRole("row", { name: new RegExp(username) }).getByText("Activo", { exact: true })).toBeVisible();
   await adminContext.close();
 
-  // 4. The user logs in with the password they chose: no forced change.
+  // 4. The user logs in with the password they chose: no forced change, and the welcome of the
+  // guided tour (first login).
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
   await expect(sidebar(page)).toBeVisible();
   await expect(page).not.toHaveURL(/elegir-contrasena/);
+  await dismissWelcome(page);
   await logout(page);
   await api.dispose();
 });

@@ -14,6 +14,18 @@ export async function login(page: Page, user: { username: string; password: stri
   await page.getByLabel("Contraseña", { exact: true }).fill(user.password);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
   await expect(page.getByRole("complementary", { name: "Navegación principal" })).toBeVisible();
+  await dismissWelcome(page);
+}
+
+/** The welcome of the guided tour (contract 3.2.0) appears on the first login of an account
+ * that has not done it; tests that are not about the tour answer «Más tarde». It is rendered in
+ * the same commit as the sidebar, so checking right after the sidebar is visible is enough. */
+export async function dismissWelcome(page: Page) {
+  const welcome = page.getByRole("dialog", { name: "Te damos la bienvenida a RisQit" });
+  if (await welcome.isVisible()) {
+    await welcome.getByRole("button", { name: "Más tarde" }).click();
+    await expect(welcome).toHaveCount(0);
+  }
 }
 
 export function sidebar(page: Page) {
@@ -52,4 +64,5 @@ export async function chooseOwnPassword(page: Page, current: string, next: strin
   await page.getByLabel("Repetí la contraseña nueva", { exact: true }).fill(next);
   await page.getByRole("button", { name: "Guardar y continuar" }).click();
   await expect(page.getByRole("complementary", { name: "Navegación principal" })).toBeVisible();
+  await dismissWelcome(page);
 }
