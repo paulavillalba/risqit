@@ -84,7 +84,7 @@ export interface paths {
         head?: never;
         /**
          * Update Me
-         * @description Cambia los datos propios (nombre completo y correo). Queda auditado.
+         * @description Cambia los datos propios (nombre(s), apellido(s) y correo). Queda auditado.
          */
         patch: operations["update_me_api_auth_me_patch"];
         trace?: never;
@@ -121,8 +121,9 @@ export interface paths {
         put?: never;
         /**
          * Register
-         * @description «Crear cuenta»: usuario, correo, contraseña (misma política), nombre completo opcional y
-         *     para qué va a usar la plataforma. Según `registro_usuarios`: con_aprobacion deja la cuenta
+         * @description «Crear cuenta»: nombre(s), apellido(s), correo, contraseña (misma política) y para qué va a
+         *     usar la plataforma. El nombre de usuario lo asigna RisQit (apellido + inicial del nombre; ver
+         *     `GET /api/users/username-suggestion`). Según `registro_usuarios`: con_aprobacion deja la cuenta
          *     pendiente y avisa por correo a quienes gestionan usuarios; abierto la activa con el perfil
          *     Investigador; cerrado responde 403. Quien se registra eligió su contraseña: no se le pide
          *     cambiarla. Límite: 10 intentos por dirección IP cada 15 minutos (429). Queda auditado
@@ -300,10 +301,12 @@ export interface paths {
         put?: never;
         /**
          * Google Register
-         * @description Cuenta nueva con Google: solo pide para qué va a usar la plataforma. Sigue
+         * @description Cuenta nueva con Google: pide para qué va a usar la plataforma y confirma el nombre y el
+         *     apellido (vienen del perfil de Google y se pueden corregir). Sigue
          *     `registro_usuarios` (con_aprobacion: pendiente; abierto: activa con Investigador y con la
-         *     sesión ya iniciada; cerrado: 403). Sin contraseña local; el nombre de usuario sale del
-         *     correo. Mismo límite por IP y misma auditoría que el registro con formulario.
+         *     sesión ya iniciada; cerrado: 403). Sin contraseña local; el nombre de usuario sigue
+         *     la regla de siempre (apellido + inicial). Mismo límite por IP y misma auditoría que el
+         *     registro con formulario.
          */
         post: operations["google_register_api_auth_google_register_post"];
         delete?: never;
@@ -336,6 +339,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/users/username-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Username Suggestion
+         * @description Nombre de usuario que propone la regla (contrato 4.0.0): primer apellido + inicial del
+         *     primer nombre; si está en uso, + inicial del segundo nombre; si sigue en uso, 2, 3… Sin
+         *     tildes ni espacios. `exclude_id`: la cuenta que se aprueba (su nombre reservado no cuenta).
+         */
+        get: operations["username_suggestion_api_users_username_suggestion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/username-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Username Check
+         * @description Validación en vivo de un nombre de usuario: formato (3 a 50 caracteres: minúsculas,
+         *     números, punto, guion o guion bajo) y que nadie más lo use (`exclude_id`: la propia cuenta).
+         */
+        get: operations["username_check_api_users_username_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/{user_id}": {
         parameters: {
             query?: never;
@@ -351,7 +397,8 @@ export interface paths {
         head?: never;
         /**
          * Update User
-         * @description Activa/desactiva, cambia el perfil o el nombre completo, o restablece la contraseña.
+         * @description Activa/desactiva, cambia el perfil, el nombre, el apellido o el correo, o restablece la
+         *     contraseña.
          */
         patch: operations["update_user_api_users__user_id__patch"];
         trace?: never;
@@ -410,7 +457,9 @@ export interface paths {
         /**
          * Approve User
          * @description Aprueba una solicitud de cuenta (pendiente, o una rechazada antes) con el perfil elegido
-         *     (Investigador si se omite): la cuenta queda activa y se le avisa por correo. Solo perfiles
+         *     (Investigador si se omite) y el nombre de usuario que confirma quien aprueba (el propuesto,
+         *     o uno editado: mismo formato y único, si no 422/409): la cuenta queda activa y se le avisa
+         *     por correo con su usuario y que puede entrar con él o con su correo. Solo perfiles
          *     con permisos que quien aprueba ya tiene. Queda auditado (`aprobacion_registro`).
          */
         post: operations["approve_user_api_users__user_id__approve_post"];
@@ -1470,6 +1519,11 @@ export interface components {
              * @description Perfil de la cuenta; si se omite, Investigador.
              */
             profile_id?: number | null;
+            /**
+             * Username
+             * @description Nombre de usuario que confirma quien aprueba (contrato 4.0.0); si se omite, queda el reservado al registrarse. Mismo formato y único.
+             */
+            username?: string | null;
         };
         /** AttributeList */
         AttributeList: {
@@ -1980,6 +2034,16 @@ export interface components {
         /** GoogleRegisterRequest */
         GoogleRegisterRequest: {
             /**
+             * Given Names
+             * @description Nombre(s).
+             */
+            given_names: string;
+            /**
+             * Surnames
+             * @description Apellido(s).
+             */
+            surnames: string;
+            /**
              * Reason
              * @description «¿Para qué vas a usar la plataforma?» (hasta 500 caracteres).
              */
@@ -1994,8 +2058,16 @@ export interface components {
             purpose: string;
             /** Email */
             email: string;
-            /** Full Name */
-            full_name: string | null;
+            /**
+             * Given Names
+             * @description Nombre(s) del perfil de Google, si lo tiene.
+             */
+            given_names: string | null;
+            /**
+             * Surnames
+             * @description Apellido(s) del perfil de Google, si lo tiene.
+             */
+            surnames: string | null;
         };
         /** GridPoint */
         GridPoint: {
@@ -2162,7 +2234,10 @@ export interface components {
         };
         /** LoginRequest */
         LoginRequest: {
-            /** Username */
+            /**
+             * Username
+             * @description Nombre de usuario o correo (contrato 4.0.0). El bloqueo cuenta por cuenta, se haya usado uno u otro.
+             */
             username: string;
             /** Password */
             password: string;
@@ -2218,8 +2293,27 @@ export interface components {
             id: number;
             /** Username */
             username: string;
-            /** Full Name */
+            /**
+             * Given Names
+             * @description Nombre(s).
+             */
+            given_names: string | null;
+            /**
+             * Surnames
+             * @description Apellido(s).
+             */
+            surnames: string | null;
+            /**
+             * Full Name
+             * @description Nombre(s) y apellido(s), para mostrar.
+             */
             full_name: string | null;
+            /**
+             * Name Missing
+             * @description Falta el nombre o el apellido (cuentas creadas antes del contrato 4.0.0): la interfaz los pide al entrar.
+             * @default false
+             */
+            name_missing: boolean;
             /** Email */
             email?: string | null;
             profile: components["schemas"]["ProfileRef"];
@@ -2253,10 +2347,15 @@ export interface components {
         /** MeUpdate */
         MeUpdate: {
             /**
-             * Full Name
-             * @description Nombre completo; null o vacío lo borra; si se omite, no cambia.
+             * Given Names
+             * @description Nombre(s): si se omite, no cambia; no se borra.
              */
-            full_name?: string | null;
+            given_names?: string | null;
+            /**
+             * Surnames
+             * @description Apellido(s): si se omite, no cambia; no se borra.
+             */
+            surnames?: string | null;
             /**
              * Email
              * @description Correo (para recuperar la contraseña): si se omite, no cambia. Se puede cambiar por otro, pero no borrar (null o vacío responde 422 si ya hay uno).
@@ -2644,16 +2743,26 @@ export interface components {
             /** Message */
             message: string;
         };
-        /** RegisterRequest */
+        /**
+         * RegisterRequest
+         * @description Contrato 4.0.0: sin nombre de usuario (lo asigna RisQit); nombre(s) y apellido(s)
+         *     obligatorios.
+         */
         RegisterRequest: {
-            /** Username */
-            username: string;
+            /**
+             * Given Names
+             * @description Nombre(s).
+             */
+            given_names: string;
+            /**
+             * Surnames
+             * @description Apellido(s).
+             */
+            surnames: string;
             /** Email */
             email: string;
             /** Password */
             password: string;
-            /** Full Name */
-            full_name?: string | null;
             /**
              * Reason
              * @description «¿Para qué vas a usar la plataforma?» (hasta 500 caracteres después de normalizar los espacios); se le muestra a quien aprueba.
@@ -2666,6 +2775,11 @@ export interface components {
             state: components["schemas"]["UserState"];
             /** Message */
             message: string;
+            /**
+             * Username
+             * @description Nombre de usuario asignado, solo si la cuenta quedó activa (modo abierto); si espera aprobación, lo confirma quien aprueba y llega por correo.
+             */
+            username?: string | null;
         };
         /** RegistrationInfo */
         RegistrationInfo: {
@@ -3016,14 +3130,25 @@ export interface components {
         };
         /** UserCreate */
         UserCreate: {
-            /** Username */
+            /**
+             * Username
+             * @description La interfaz lo propone con `GET /api/users/username-suggestion`.
+             */
             username: string;
             /** Password */
             password: string;
             /** Profile Id */
             profile_id: number;
-            /** Full Name */
-            full_name?: string | null;
+            /**
+             * Given Names
+             * @description Nombre(s).
+             */
+            given_names: string;
+            /**
+             * Surnames
+             * @description Apellido(s).
+             */
+            surnames: string;
             /**
              * Email
              * @description Obligatorio desde el contrato 2.5.0 (lo necesita la recuperación).
@@ -3034,9 +3159,25 @@ export interface components {
         UserOut: {
             /** Id */
             id: number;
-            /** Username */
+            /**
+             * Username
+             * @description Nombre de usuario. En una solicitud pendiente es el propuesto por la regla (apellido + inicial), reservado hasta que se apruebe.
+             */
             username: string;
-            /** Full Name */
+            /**
+             * Given Names
+             * @description Nombre(s).
+             */
+            given_names: string | null;
+            /**
+             * Surnames
+             * @description Apellido(s).
+             */
+            surnames: string | null;
+            /**
+             * Full Name
+             * @description Nombre(s) y apellido(s), para mostrar.
+             */
             full_name: string | null;
             /** Email */
             email?: string | null;
@@ -3116,15 +3257,43 @@ export interface components {
             /** Password */
             password?: string | null;
             /**
-             * Full Name
-             * @description Nombre completo: null o vacío lo borra; si se omite, no cambia.
+             * Given Names
+             * @description Nombre(s): si se omite, no cambia; no se borra.
              */
-            full_name?: string | null;
+            given_names?: string | null;
+            /**
+             * Surnames
+             * @description Apellido(s): si se omite, no cambia; no se borra.
+             */
+            surnames?: string | null;
             /**
              * Email
              * @description Correo: si se omite, no cambia. Se puede cambiar por otro, pero no borrar (null o vacío responde 422 si el usuario ya tiene uno): lo necesita la recuperación de contraseña.
              */
             email?: string | null;
+        };
+        /** UsernameCheck */
+        UsernameCheck: {
+            /**
+             * Username
+             * @description El nombre normalizado (minúsculas, sin espacios).
+             */
+            username: string;
+            /** Ok */
+            ok: boolean;
+            /**
+             * Message
+             * @description Por qué no se puede usar.
+             */
+            message?: string | null;
+        };
+        /** UsernameSuggestion */
+        UsernameSuggestion: {
+            /**
+             * Username
+             * @description Primer nombre de usuario libre según la regla.
+             */
+            username: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -4019,6 +4188,107 @@ export interface operations {
             };
             /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    username_suggestion_api_users_username_suggestion_get: {
+        parameters: {
+            query: {
+                given_names: string;
+                surnames: string;
+                exclude_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsernameSuggestion"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Los datos no son válidos (el mensaje dice cuál). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    username_check_api_users_username_check_get: {
+        parameters: {
+            query: {
+                username: string;
+                exclude_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsernameCheck"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

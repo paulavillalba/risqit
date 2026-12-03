@@ -542,3 +542,60 @@ def test_0010_google_subject_optional_password_and_tour(empty_db):
         columns = {c["name"] for c in inspect(conn).get_columns("usuario")}
         assert "sujetoGoogleUsuario" not in columns and "fechaRecorridoUsuario" not in columns
     engine.dispose()
+
+
+def test_0011_splits_full_names_into_given_names_and_surnames(empty_db):
+    """0011 splits each existing full name at the first space (one word: given name only; no
+    name: both empty, asked at the next login), refuses blank or untrimmed parts, and goes back
+    down joining them again. Synthetic data."""
+    cfg = alembic_config(empty_db)
+    command.upgrade(cfg, "0010")
+    engine = create_engine(empty_db)
+    insert = (
+        'INSERT INTO usuario ("idPerfil", "nombreUsuario", "hashContrasenaUsuario", '
+        '"nombreCompletoUsuario") SELECT "idPerfil", :n, \'x\', :f FROM perfil '
+        "WHERE \"nombrePerfil\" = 'Investigador'"
+    )
+    with engine.begin() as conn:
+        for name, full in (
+            ("sint-dos", "Paula Villalba"),
+            ("sint-tres", "Ana María Sintética"),
+            ("sint-uno", "Madonna"),
+            ("sint-nada", None),
+        ):
+            conn.execute(text(insert), {"n": name, "f": full})
+    command.upgrade(cfg, "0011")
+    select_names = (
+        'SELECT "nombreUsuario", "nombresUsuario", "apellidosUsuario" FROM usuario '
+        'ORDER BY "nombreUsuario"'
+    )
+    with engine.begin() as conn:
+        assert conn.execute(text(select_names)).all() == [
+            ("sint-dos", "Paula", "Villalba"),
+            ("sint-nada", None, None),
+            ("sint-tres", "Ana", "María Sintética"),
+            ("sint-uno", "Madonna", None),
+        ]
+        columns = {c["name"] for c in inspect(conn).get_columns("usuario")}
+        assert "nombreCompletoUsuario" not in columns
+    for bad in ("", " Ana", "x" * 101):
+        with pytest.raises(DBAPIError), engine.begin() as conn:
+            conn.execute(
+                text(
+                    'UPDATE usuario SET "apellidosUsuario" = :v '
+                    "WHERE \"nombreUsuario\" = 'sint-uno'"
+                ),
+                {"v": bad},
+            )
+    command.downgrade(cfg, "0010")
+    with engine.begin() as conn:
+        rows = conn.execute(
+            text('SELECT "nombreUsuario", "nombreCompletoUsuario" FROM usuario ORDER BY 1')
+        ).all()
+        assert rows == [
+            ("sint-dos", "Paula Villalba"),
+            ("sint-nada", None),
+            ("sint-tres", "Ana María Sintética"),
+            ("sint-uno", "Madonna"),
+        ]
+    engine.dispose()

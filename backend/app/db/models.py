@@ -137,10 +137,17 @@ class User(Base):
     __table_args__ = (
         CheckConstraint("\"nombreUsuario\" ~ '^[a-z0-9._-]{3,50}$'", name="nombre"),
         CheckConstraint('"intentosFallidosUsuario" >= 0', name="intentos"),
+        # Contract 4.0.0 (migration 0011): given names and surnames, required for every new
+        # account; NULL only in accounts created before 0011 without them (asked on login).
         CheckConstraint(
-            '"nombreCompletoUsuario" IS NULL OR (char_length("nombreCompletoUsuario") BETWEEN 1 '
-            'AND 100 AND "nombreCompletoUsuario" = btrim("nombreCompletoUsuario"))',
-            name="nombre_completo",
+            '"nombresUsuario" IS NULL OR (char_length("nombresUsuario") BETWEEN 1 '
+            'AND 100 AND "nombresUsuario" = btrim("nombresUsuario"))',
+            name="nombres",
+        ),
+        CheckConstraint(
+            '"apellidosUsuario" IS NULL OR (char_length("apellidosUsuario") BETWEEN 1 '
+            'AND 100 AND "apellidosUsuario" = btrim("apellidosUsuario"))',
+            name="apellidos",
         ),
         # Contract 2.4.0 (migration 0005): email, stored lower-cased (case-insensitive unique).
         CheckConstraint(
@@ -201,8 +208,9 @@ class User(Base):
         "idPerfil", ForeignKey("perfil.idPerfil", ondelete="RESTRICT"), nullable=False, index=True
     )
     username: Mapped[str] = mapped_column("nombreUsuario", Text, nullable=False, unique=True)
-    # Optional display name (contract 2.3.0); the username stays the login identifier.
-    full_name: Mapped[str | None] = mapped_column("nombreCompletoUsuario", Text)
+    # Contract 4.0.0 (migration 0011): given names and surnames (the full name is derived).
+    given_names: Mapped[str | None] = mapped_column("nombresUsuario", Text)
+    surnames: Mapped[str | None] = mapped_column("apellidosUsuario", Text)
     # NULL only for an account created with "Continuar con Google" (contract 3.2.0).
     password_hash: Mapped[str | None] = mapped_column("hashContrasenaUsuario", Text)
     active: Mapped[bool] = mapped_column(
@@ -250,6 +258,16 @@ class User(Base):
     tour_completed_at: Mapped[datetime | None] = mapped_column("fechaRecorridoUsuario", TS)
 
     profile: Mapped[Profile] = relationship(lazy="joined", innerjoin=True)
+
+    @property
+    def full_name(self) -> str | None:
+        """ "Nombres Apellidos" (what the interface, emails and reports show), or None."""
+        parts = [p for p in (self.given_names, self.surnames) if p]
+        return " ".join(parts) or None
+
+    @property
+    def name_missing(self) -> bool:
+        return not self.given_names or not self.surnames
 
 
 class UserSession(Base):

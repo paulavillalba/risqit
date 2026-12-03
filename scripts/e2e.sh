@@ -15,6 +15,6 @@ make -s testset  # the common test set (read-only mount of the api)
 # The suite classifies through this stack: it must have loaded the 6 active models.
 "${DC[@]}" exec -T api python -m app.cli selfcheck
 printf '%s\n' "$E2E_ADMIN_PASSWORD" | "${DC[@]}" exec -T api \
-  python -m app.cli create-admin --username "$E2E_ADMIN_USER" --password-stdin
+  python -m app.cli create-admin --username "$E2E_ADMIN_USER" --nombres "Admin" --apellidos "Sintético E2E" --password-stdin
 mkdir -p frontend/e2e/report frontend/e2e/test-results
 "${DC[@]}" --profile e2e run --rm --build e2e npx playwright test "$@"

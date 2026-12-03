@@ -10,6 +10,11 @@ Each installation chooses how accounts are created with the `registro_usuarios` 
   profile, which could grant more than intended).
 - cerrado: only administrators create accounts; the endpoint answers 403.
 
+Since contract 4.0.0 applicants give their given names and surnames, not a username: RisQit
+assigns it (`usernames.suggest`, surname + initials) when the account is created, so it stays
+reserved; whoever approves sees the rule's proposal and may change it. In "abierto" mode the
+username is shown on the success screen and in the welcome email.
+
 Applicants choose their own password, so they are never flagged for the forced change. Every
 attempt is audited (`solicitud_registro`, with its outcome) and, like password recovery, at most
 10 attempts per IP address are accepted in 15 minutes (counted from the audit log).
@@ -25,7 +30,7 @@ from sqlalchemy.orm import Session
 from app.db.enums import EventType, Permission, RegistrationMode, SettingKey, UserState
 from app.db.models import AuditEvent, PermissionRow, Profile, ProfilePermission, Setting, User
 from app.security import passwords
-from app.services import audit, auth, emailaddr, fullname
+from app.services import audit, auth, emailaddr, fullname, usernames
 from app.services.mail import OUTBOX, MailJob
 from app.services.recovery import WINDOW, _esc, _layout, link_origin
 
@@ -46,7 +51,13 @@ CREATED_PENDING = (
     "Recibimos tu solicitud. Un administrador la va a revisar y te vamos a avisar por correo "
     "cuando la apruebe."
 )
-CREATED_ACTIVE = "Tu cuenta quedó creada. Ya podés iniciar sesión."
+
+
+def created_active(username: str) -> str:
+    return (
+        f"Tu cuenta quedó creada con el usuario {username}. Ya podés iniciar sesión con ese "
+        "usuario o con tu correo."
+    )
 
 
 class RegistrationError(ValueError):
@@ -136,19 +147,16 @@ def _refuse(
 def register(
     db: Session,
     *,
-    username: str,
+    given_names: str,
+    surnames: str,
     email: str,
     password: str,
-    full_name: str | None,
     reason: str | None,
     request: Request | None,
 ) -> Registered:
     """Create the account according to the mode, audit it and send the notifications.
     Raises RegistrationError (403 closed, 409 taken, 422 invalid, 429 rate limit)."""
-    from app.api.users import USERNAME_RE  # one definition of the username rule
-
-    name = auth.normalize_username(username)
-    detail: dict = {"nombreUsuario": name[:100]}
+    detail: dict = {"correo": (email or "").strip().lower()[:254]}
     ip = audit.client_ip(request)
     if ip is not None and _recent_from_ip(db, ip) >= MAX_PER_IP:
         raise _refuse(db, request, detail, "limite_ip", RegistrationError(429, RATE_LIMITED))
@@ -157,17 +165,10 @@ def register(
     if mode == RegistrationMode.CLOSED:
         raise _refuse(db, request, detail, "registro_cerrado", RegistrationError(403, CLOSED))
     try:
-        if not USERNAME_RE.match(name):
-            raise RegistrationError(
-                422,
-                "El nombre de usuario debe tener entre 3 y 50 caracteres: letras minúsculas, "
-                "números, punto, guion o guion bajo.",
-            )
         try:
+            given, family = fullname.normalize_names(given_names, surnames)
             address = emailaddr.normalize(email)
-            display = fullname.normalize(full_name)
-            passwords.check_policy(password, name)
-        except (emailaddr.EmailError, fullname.FullNameError, passwords.PasswordPolicyError) as exc:
+        except (emailaddr.EmailError, fullname.FullNameError) as exc:
             raise RegistrationError(422, str(exc)) from exc
         if address is None:
             raise RegistrationError(
@@ -175,18 +176,15 @@ def register(
                 "El correo es obligatorio: lo necesitan el aviso de aprobación y la "
                 "recuperación de contraseña.",
             )
+        username = usernames.suggest(db, given, family)
+        try:
+            passwords.check_policy(password, username)
+        except passwords.PasswordPolicyError as exc:
+            raise RegistrationError(422, str(exc)) from exc
         motive = normalize_reason(reason, required=True)
     except RegistrationError as exc:
         raise _refuse(db, request, detail, "datos_invalidos", exc) from None
 
-    if db.execute(select(User.id).where(User.username == name)).first():
-        raise _refuse(
-            db,
-            request,
-            detail,
-            "nombre_en_uso",
-            RegistrationError(409, "Ese nombre de usuario ya está en uso. Elegí otro."),
-        )
     if db.execute(select(User.id).where(User.email == address)).first():
         raise _refuse(
             db,
@@ -199,15 +197,16 @@ def register(
                 "contraseña.",
             ),
         )
-
+    detail["nombreUsuario"] = username
     return _create(
         db,
         request,
         detail,
         mode,
-        username=name,
+        username=username,
         email=address,
-        full_name=display,
+        given_names=given,
+        surnames=family,
         password_hash=passwords.hash_password(password),
         google_subject=None,
         motive=motive,
@@ -222,7 +221,8 @@ def _create(
     *,
     username: str,
     email: str,
-    full_name: str | None,
+    given_names: str,
+    surnames: str,
     password_hash: str | None,
     google_subject: str | None,
     motive: str | None,
@@ -234,7 +234,8 @@ def _create(
         profile = _placeholder_profile(db)
     user = User(
         username=username,
-        full_name=full_name,
+        given_names=given_names,
+        surnames=surnames,
         email=email,
         password_hash=password_hash,
         google_subject=google_subject,
@@ -254,7 +255,11 @@ def _create(
             request,
             detail,
             "nombre_o_correo_en_uso",
-            RegistrationError(409, "Ese nombre de usuario o ese correo ya está en uso."),
+            RegistrationError(
+                409,
+                "Ese correo ya está registrado, o hubo otro registro al mismo tiempo: volvé a "
+                "intentar.",
+            ),
         ) from None
     audit.record(
         db,
@@ -280,8 +285,24 @@ def _create(
     )
     db.commit()
     db.refresh(user)
-    mails = notify_admins(db, user, request) if state == UserState.PENDING else []
-    return Registered(user, CREATED_ACTIVE if state == UserState.ACTIVE else CREATED_PENDING, mails)
+    if state == UserState.PENDING:
+        return Registered(user, CREATED_PENDING, notify_admins(db, user, request))
+    return Registered(user, created_active(user.username), [welcome(user, profile.name, request)])
+
+
+def welcome(user: User, profile_name: str, request: Request | None) -> MailJob:
+    """The email of an account that is active at once ("abierto"): same content as the
+    approval (the assigned username and how to sign in)."""
+    subject, text, html = approved_email(user, profile_name, link_origin(request), welcome=True)
+    return OUTBOX.send(
+        kind="aprobacion_registro",
+        to=user.email,
+        subject=subject,
+        text=text,
+        html=html,
+        actor_id=user.id,
+        audit_detail={"idUsuario": user.id, "modo": "abierto"},
+    )
 
 
 def register_google(
@@ -289,13 +310,15 @@ def register_google(
     *,
     subject: str,
     email: str,
-    full_name: str | None,
+    given_names: str | None,
+    surnames: str | None,
     reason: str | None,
     request: Request | None,
 ) -> Registered:
     """ "Continuar con Google" for a new person (contract 3.2.0): the same modes, limit and
-    audit as the form, with the verified Google email, no local password and a username taken
-    from the email. Raises RegistrationError like `register`."""
+    audit as the form, with the verified Google email and no local password. The given names
+    and surnames come from the Google profile and can be edited in the form (contract 4.0.0);
+    the username follows the same rule. Raises RegistrationError like `register`."""
     detail: dict = {"metodo": "google", "correo": email}
     ip = audit.client_ip(request)
     if ip is not None and _recent_from_ip(db, ip) >= MAX_PER_IP:
@@ -305,6 +328,10 @@ def register_google(
     if mode == RegistrationMode.CLOSED:
         raise _refuse(db, request, detail, "registro_cerrado", RegistrationError(403, CLOSED))
     try:
+        try:
+            given, family = fullname.normalize_names(given_names, surnames)
+        except fullname.FullNameError as exc:
+            raise RegistrationError(422, str(exc)) from exc
         motive = normalize_reason(reason, required=True)
     except RegistrationError as exc:
         raise _refuse(db, request, detail, "datos_invalidos", exc) from None
@@ -321,11 +348,7 @@ def register_google(
                 "Ya hay una cuenta con esa cuenta de Google o con ese correo: iniciá sesión.",
             ),
         )
-    try:
-        display = fullname.normalize(full_name)
-    except fullname.FullNameError:
-        display = None  # Google's display name is a convenience, never a reason to refuse
-    username = username_for(db, email)
+    username = usernames.suggest(db, given, family)
     detail["nombreUsuario"] = username
     return _create(
         db,
@@ -334,26 +357,12 @@ def register_google(
         mode,
         username=username,
         email=email,
-        full_name=display,
+        given_names=given,
+        surnames=family,
         password_hash=None,
         google_subject=subject,
         motive=motive,
     )
-
-
-def username_for(db: Session, email: str) -> str:
-    """A free username from the email's local part: lower case, only the allowed characters
-    (letters, digits, dot, hyphen, underscore), 3 to 50 long, with -2, -3… if it is taken."""
-    local = email.split("@", 1)[0].lower()
-    base = "".join(c if c.isascii() and (c.isalnum() or c in "._-") else "." for c in local)
-    base = ".".join(part for part in base.split(".") if part).strip("._-")[:44] or "usuario"
-    if len(base) < 3:
-        base = f"{base}.usuario"
-    candidate, n = base, 1
-    while db.execute(select(User.id).where(User.username == candidate)).first():
-        n += 1
-        candidate = f"{base}-{n}"
-    return candidate
 
 
 def approver_addresses(db: Session) -> list[tuple[int, str, str]]:
@@ -395,11 +404,21 @@ def notify_admins(db: Session, applicant: User, request: Request | None) -> list
 
 
 def approve(
-    db: Session, user: User, profile: Profile, *, actor: int, request: Request
+    db: Session,
+    user: User,
+    profile: Profile,
+    *,
+    actor: int,
+    request: Request,
+    username: str | None = None,
 ) -> MailJob | None:
-    """Activate a pending (or previously rejected) account with `profile`. The caller has
-    already checked the profile can be assigned by the actor. Commits and emails the user."""
+    """Activate a pending (or previously rejected) account with `profile` and, if given, the
+    username the approver confirmed (already validated by the caller, like the profile).
+    Commits and emails the user the assigned username."""
     before = user.state
+    previous_username = user.username
+    if username is not None:
+        user.username = username
     user.state = UserState.ACTIVE
     user.active = True
     user.rejection_reason = None
@@ -414,6 +433,11 @@ def approve(
         detail={
             "idUsuario": user.id,
             "nombreUsuario": user.username,
+            **(
+                {"nombreUsuarioAnterior": previous_username}
+                if previous_username != user.username
+                else {}
+            ),
             "estadoAnterior": before.value,
             "idPerfil": profile.id,
             "nombrePerfil": profile.name,
@@ -473,21 +497,40 @@ def reject(
 FOOTER = "RisQit — Plataforma de experimentación clásico-cuántica\n"
 
 
+def _signin_lines(user: User) -> tuple[str, str]:
+    """How the person signs in (text, html): with the username or the email and the password,
+    or with Google if the account has no local password."""
+    if user.password_hash is None:
+        text = "Entrá con «Continuar con Google», con la misma cuenta de Google."
+        return text, _esc(text)
+    text = (
+        f"Podés iniciar sesión con tu usuario ({user.username}) o con tu correo ({user.email}), "
+        "y la contraseña que elegiste."
+    )
+    html = (
+        f"Podés iniciar sesión con tu usuario (<strong>{_esc(user.username)}</strong>) o con tu "
+        f"correo ({_esc(user.email or '')}), y la contraseña que elegiste."
+    )
+    return text, html
+
+
 def request_email(admin_name: str, applicant: User, origin: str) -> tuple[str, str, str]:
     link = f"{origin}/admin/usuarios?pestana=solicitudes"
     who = applicant.full_name or applicant.username
-    subject = f"RisQit: {applicant.username} pidió una cuenta"
+    subject = f"RisQit: {who} pidió una cuenta"
     text = (
         f"Hola, {admin_name}:\n\n"
-        f"{who} (usuario {applicant.username}, {applicant.email}) pidió una cuenta en RisQit.\n\n"
+        f"{who} ({applicant.email}) pidió una cuenta en RisQit. Usuario propuesto: "
+        f"{applicant.username} (lo podés cambiar al aprobar).\n\n"
         f"Para qué la va a usar:\n{applicant.registration_reason}\n\n"
         f"Aprobala o rechazala en Administración › Usuarios › Solicitudes:\n{link}\n\n"
         "Te llega este correo porque podés gestionar usuarios.\n\n" + FOOTER
     )
     html = _layout(
         f"""<p style="margin:0 0 12px">Hola, {_esc(admin_name)}:</p>
-<p style="margin:0 0 16px"><strong>{_esc(who)}</strong> (usuario
-<strong>{_esc(applicant.username)}</strong>, {_esc(applicant.email or "")}) pidió una cuenta.</p>
+<p style="margin:0 0 16px"><strong>{_esc(who)}</strong> ({_esc(applicant.email or "")}) pidió
+una cuenta. Usuario propuesto: <strong>{_esc(applicant.username)}</strong> (lo podés cambiar al
+aprobar).</p>
 <p style="margin:0 0 6px;color:#464c6e;font-size:13px">Para qué la va a usar</p>
 <p style="margin:0 0 20px;padding:12px;background:#f6f5ff;border-radius:8px">
 {_esc(applicant.registration_reason or "")}</p>
@@ -500,21 +543,30 @@ usuarios.</p>"""
     return subject, text, html
 
 
-def approved_email(user: User, profile_name: str, origin: str) -> tuple[str, str, str]:
+def approved_email(
+    user: User, profile_name: str, origin: str, *, welcome: bool = False
+) -> tuple[str, str, str]:
+    """Approval (or, with `welcome`, the account created at once in "abierto" mode): the
+    assigned username and how to sign in."""
     link = f"{origin}/login"
     name = user.full_name or user.username
-    subject = "RisQit: tu cuenta fue aprobada"
+    subject = "RisQit: tu cuenta está lista" if welcome else "RisQit: tu cuenta fue aprobada"
+    what = "quedó creada" if welcome else "fue aprobada"
+    signin_text, signin_html = _signin_lines(user)
     text = (
         f"Hola, {name}:\n\n"
-        f"Tu cuenta de RisQit (usuario {user.username}) fue aprobada con el perfil "
-        f"{profile_name}. Ya podés iniciar sesión con la contraseña que elegiste:\n{link}\n\n"
-        + FOOTER
+        f"Tu cuenta de RisQit {what} con el perfil {profile_name}.\n\n"
+        f"Tu usuario es: {user.username}\n\n"
+        f"{signin_text}\n{link}\n\n" + FOOTER
     )
     html = _layout(
         f"""<p style="margin:0 0 12px">Hola, {_esc(name)}:</p>
-<p style="margin:0 0 20px">Tu cuenta (usuario <strong>{_esc(user.username)}</strong>) fue
-aprobada con el perfil <strong>{_esc(profile_name)}</strong>. Ya podés iniciar sesión con la
-contraseña que elegiste.</p>
+<p style="margin:0 0 16px">Tu cuenta {what} con el perfil
+<strong>{_esc(profile_name)}</strong>.</p>
+<p style="margin:0 0 6px;color:#464c6e;font-size:13px">Tu usuario</p>
+<p style="margin:0 0 20px;font:700 24px/1.2 'Courier New',monospace;color:#0b1024">
+{_esc(user.username)}</p>
+<p style="margin:0 0 20px">{signin_html}</p>
 <p style="margin:0"><a href="{_esc(link)}" style="display:inline-block;background:#6d28d9;
 color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600">
 Iniciar sesión</a></p>"""

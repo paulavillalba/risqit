@@ -17,7 +17,7 @@ from sqlalchemy import select, update
 from app.config import get_settings
 from app.db.enums import EventType, UserState
 from app.db.models import User
-from app.services import google, registration
+from app.services import google
 from tests.conftest import ORIGIN, PASSWORD, logged_in, login, make_user, new_client
 from tests.test_recovery_mail import events, synthetic_address
 from tests.test_registration import REASON, set_mode
@@ -57,6 +57,10 @@ def fake(db_url, monkeypatch) -> FakeGoogle:
     get_settings.cache_clear()
 
 
+# The sign-up form (contract 4.0.0): the names come prefilled from Google and can be edited.
+SIGNUP = {"reason": REASON, "given_names": "Persona", "surnames": "Sintética"}
+
+
 def start(client) -> dict[str, str]:
     r = client.get("/api/auth/google/start", follow_redirects=False)
     assert r.status_code == 302, r.text
@@ -74,6 +78,8 @@ def claims_for(params: dict, sub: str, email: str, **overrides) -> dict:
         "email": email,
         "email_verified": True,
         "name": "Persona Sintética",
+        "given_name": "Persona",
+        "family_name": "Sintética",
         "nonce": params["nonce"],
         "iat": now,
         "exp": now + 300,
@@ -112,7 +118,7 @@ def test_disabled_without_both_variables(client, db):
     }
     for path in ("start", "callback", "pending"):
         assert client.get(f"/api/auth/google/{path}", follow_redirects=False).status_code == 404
-    assert client.post("/api/auth/google/register", json={"reason": REASON}).status_code == 404
+    assert client.post("/api/auth/google/register", json=SIGNUP).status_code == 404
 
 
 def test_start_uses_pkce_state_and_nonce_in_a_signed_cookie(client, fake):
@@ -205,16 +211,19 @@ def test_with_approval_google_account_is_pending_until_approved(client, fake, db
     assert waiting.json() == {
         "purpose": "registro",
         "email": address,
-        "full_name": "Persona Sintética",
+        "given_names": "Persona",
+        "surnames": "Sintética",
     }
-    assert client.post("/api/auth/google/register", json={"reason": " "}).status_code == 422
-    created = client.post("/api/auth/google/register", json={"reason": REASON})
+    assert (
+        client.post("/api/auth/google/register", json={**SIGNUP, "reason": " "}).status_code == 422
+    )
+    created = client.post("/api/auth/google/register", json=SIGNUP)
     assert created.status_code == 201 and created.json()["state"] == "pendiente"
     assert client.get("/api/auth/google/pending").status_code == 404  # consumed
     account = get_user(db, google_subject="sub-ana")
     assert account.state == UserState.PENDING and not account.active
     assert account.password_hash is None and not account.must_change_password
-    assert account.email == address and account.username == address.split("@")[0]
+    assert account.email == address and account.username == "sinteticap"  # same rule as the form
     assert account.full_name == "Persona Sintética" and account.registration_reason == REASON
     invalid, event = events(db, EventType.REGISTRATION_REQUESTED)  # the blank reason too
     assert invalid.detail["motivo"] == "datos_invalidos" and invalid.detail["metodo"] == "google"
@@ -240,8 +249,10 @@ def test_open_mode_creates_an_active_account_and_logs_in(client, fake, db):
     set_mode(db, "abierto")
     address = synthetic_address()
     assert location(google_login(client, fake, "sub-beto", address)) == "/registro/google"
-    r = client.post("/api/auth/google/register", json={"reason": REASON})
+    edited = {**SIGNUP, "given_names": " Beto  Ramón ", "surnames": "Núñez de la Sierra"}
+    r = client.post("/api/auth/google/register", json=edited)
     assert r.status_code == 201 and r.json()["state"] == "activo"
+    assert r.json()["username"] == "nunezb"  # the names as edited in the form
     assert "risqit_session=" in r.headers["set-cookie"]
     me = client.get("/api/auth/me").json()
     assert me["profile"]["name"] == "Investigador" and me["google"] is True
@@ -261,24 +272,24 @@ def test_closed_mode_refuses_new_google_accounts(client, fake, db):
         "/registro/google"
     )
     set_mode(db, "cerrado")
-    r = client.post("/api/auth/google/register", json={"reason": REASON})
+    r = client.post("/api/auth/google/register", json=SIGNUP)
     assert r.status_code == 403
     assert client.get("/api/auth/google/pending").status_code == 404
     assert db.execute(select(User.id).where(User.google_subject == "sub-c")).first() is None
 
 
 def test_register_needs_the_identity_from_this_browser(client, fake):
-    r = client.post("/api/auth/google/register", json={"reason": REASON})
+    r = client.post("/api/auth/google/register", json=SIGNUP)
     assert r.status_code == 400
 
 
-def test_usernames_from_the_email_are_valid_and_free(db, fake):
-    make_user(db, "maria.lopez")
-    assert registration.username_for(db, "Maria.Lopez@ejemplo.test") == "maria.lopez-2"
-    assert registration.username_for(db, "jo+ñandú@ejemplo.test") == "jo.and"
-    assert registration.username_for(db, "a@ejemplo.test") == "a.usuario"
-    long = registration.username_for(db, "x" * 64 + "@ejemplo.test")
-    assert len(long) <= 50
+def test_google_names_are_required_in_the_form(client, fake, db):
+    google_login(client, fake, "sub-nn", synthetic_address(), given_name=None, family_name=None)
+    waiting = client.get("/api/auth/google/pending").json()
+    assert waiting["given_names"] is None and waiting["surnames"] is None
+    r = client.post("/api/auth/google/register", json={**SIGNUP, "surnames": "  "})
+    assert r.status_code == 422 and "apellido" in r.json()["detail"]
+    assert client.post("/api/auth/google/register", json=SIGNUP).status_code == 201
 
 
 # --- linking an existing account ----------------------------------------------------------------
@@ -331,7 +342,7 @@ def test_an_account_linked_to_another_google_account_is_not_taken_over(client, f
 def test_deactivated_google_account_cannot_log_in(client, fake, db):
     set_mode(db, "abierto")
     google_login(client, fake, "sub-off", synthetic_address())
-    client.post("/api/auth/google/register", json={"reason": REASON})
+    client.post("/api/auth/google/register", json=SIGNUP)
     client.post("/api/auth/logout")
     account = get_user(db, google_subject="sub-off")
     db.execute(update(User).where(User.id == account.id).values(active=False))
@@ -346,7 +357,7 @@ def test_google_accounts_have_no_password_to_use_change_or_recover(client, fake,
     set_mode(db, "abierto")
     address = synthetic_address()
     google_login(client, fake, "sub-np", address)
-    client.post("/api/auth/google/register", json={"reason": REASON})
+    client.post("/api/auth/google/register", json=SIGNUP)
     account = get_user(db, google_subject="sub-np")
     r = client.post(
         "/api/auth/password",

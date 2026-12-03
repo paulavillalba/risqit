@@ -76,6 +76,8 @@ def test_email_is_required_on_create_unique_case_insensitive_and_audited(db):
     r = admin.post(
         "/api/users",
         json={
+            "given_names": "Prueba",
+            "surnames": "Sintética",
             "username": "synthetic-ana",
             "password": PASSWORD,
             "profile_id": 2,
@@ -86,6 +88,8 @@ def test_email_is_required_on_create_unique_case_insensitive_and_audited(db):
     clash = admin.post(
         "/api/users",
         json={
+            "given_names": "Prueba",
+            "surnames": "Sintética",
             "username": "synthetic-otra",
             "password": PASSWORD,
             "profile_id": 2,
@@ -96,7 +100,14 @@ def test_email_is_required_on_create_unique_case_insensitive_and_audited(db):
     for bad in ("sin-arroba", "a@b", "dos@@arrobas.com", "con espacio@x.com"):
         r = admin.post(
             "/api/users",
-            json={"username": "synthetic-mal", "password": PASSWORD, "profile_id": 2, "email": bad},
+            json={
+                "given_names": "Prueba",
+                "surnames": "Sintética",
+                "username": "synthetic-mal",
+                "password": PASSWORD,
+                "profile_id": 2,
+                "email": bad,
+            },
         )
         assert r.status_code == 422, bad
     uid = db.execute(select(User.id).where(User.username == "synthetic-ana")).scalar_one()
@@ -126,15 +137,18 @@ def test_administrator_changes_the_email_but_cannot_clear_it(db):
     assert db.get(User, user.id).email == address
     assert not [e for e in events(db, EventType.USER_UPDATED) if "correo" in e.detail["cambios"]]
     # Rejected as a whole: the other fields of the same request are not applied either.
-    r = admin.patch(f"/api/users/{user.id}", json={"full_name": "Otro Nombre", "email": None})
+    r = admin.patch(f"/api/users/{user.id}", json={"given_names": "Otro", "email": None})
     assert r.status_code == 422
     db.expire_all()
-    assert db.get(User, user.id).full_name is None
+    assert db.get(User, user.id).given_names is None
 
     # A user without an email keeps working: other edits (sending the empty field again) succeed.
     legacy = make_user(db, "synthetic-sin-correo", "Investigador")
     assert legacy.email is None
-    r = admin.patch(f"/api/users/{legacy.id}", json={"full_name": "Usuario Viejo", "email": None})
+    r = admin.patch(
+        f"/api/users/{legacy.id}",
+        json={"given_names": "Usuario", "surnames": "Viejo", "email": None},
+    )
     assert r.status_code == 200 and r.json()["email"] is None
     assert r.json()["full_name"] == "Usuario Viejo"
     assert login(new_client(), "synthetic-sin-correo").status_code == 200
@@ -154,8 +168,8 @@ def test_own_email_in_my_account(db):
     r = me.patch("/api/auth/me", json={"email": address})
     assert r.status_code == 200 and r.json()["email"] == address
     assert me.get("/api/auth/me").json()["email"] == address
-    # Omitting a field leaves it unchanged; the full name and the email are independent.
-    r = me.patch("/api/auth/me", json={"full_name": "Nombre Sintético"})
+    # Omitting a field leaves it unchanged; the names and the email are independent.
+    r = me.patch("/api/auth/me", json={"given_names": "Nombre", "surnames": "Sintético"})
     assert r.json()["email"] == address and r.json()["full_name"] == "Nombre Sintético"
     assert me.patch("/api/auth/me", json={"email": taken_address}).status_code == 409
     assert me.patch("/api/auth/me", json={"email": "no-es-correo"}).status_code == 422
@@ -175,15 +189,17 @@ def test_own_email_can_be_changed_but_not_cleared_in_my_account(db):
         r = me.patch("/api/auth/me", json={"email": cleared})
         assert r.status_code == 422, cleared
         assert r.json()["detail"].startswith("No podés borrar tu correo")
-    r = me.patch("/api/auth/me", json={"full_name": "Otro Nombre", "email": None})
+    r = me.patch("/api/auth/me", json={"given_names": "Otro", "email": None})
     assert r.status_code == 422  # rejected as a whole
     current = me.get("/api/auth/me").json()
-    assert current["email"] == address and current["full_name"] is None
+    assert current["email"] == address and current["given_names"] is None
     other = synthetic_address()
     assert me.patch("/api/auth/me", json={"email": other}).json()["email"] == other
     # A user that never had an email can still edit the rest (sending the empty field again).
     legacy = logged_in(db, "synthetic-sin-correo", "Investigador")
-    r = legacy.patch("/api/auth/me", json={"full_name": "Usuario Viejo", "email": None})
+    r = legacy.patch(
+        "/api/auth/me", json={"given_names": "Usuario", "surnames": "Viejo", "email": None}
+    )
     assert r.status_code == 200 and r.json()["email"] is None
 
 

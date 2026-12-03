@@ -89,8 +89,9 @@ def test_permission_catalog_is_listed(db_url, db):
 # --- users ----------------------------------------------------------------------------------
 
 
-def test_full_name_is_optional_editable_and_audited(db_url, db):
-    """Contract 2.3.0: optional full name, set by an admin or by the user; changes audited."""
+def test_names_are_required_editable_and_audited(db_url, db):
+    """Contract 4.0.0 (before: 2.3.0 optional full name): given names and surnames, set by an
+    admin or by the user, never cleared; changes audited; full_name is derived."""
     admin = logged_in(db, "synthetic-admin")
     analyst_profile = profile_id(db, "Investigador")
     created = admin.post(
@@ -99,31 +100,36 @@ def test_full_name_is_optional_editable_and_audited(db_url, db):
             "username": "synthetic.named",
             "password": PASSWORD,
             "profile_id": analyst_profile,
-            "full_name": "  Ana   Sintética ",
+            "given_names": "  Ana  ",
+            "surnames": " Sintética   Prueba ",
             "email": "synthetic.named@example.test",
         },
     ).json()
-    assert created["full_name"] == "Ana Sintética"  # trimmed, inner spaces collapsed
+    # trimmed, inner spaces collapsed
+    assert (created["given_names"], created["surnames"]) == ("Ana", "Sintética Prueba")
+    assert created["full_name"] == "Ana Sintética Prueba"
     uid = created["id"]
     # omitted → unchanged; another field changes without touching it
     r = admin.patch(f"/api/users/{uid}", json={"active": True}).json()
-    assert r["full_name"] == "Ana Sintética"
-    r = admin.patch(f"/api/users/{uid}", json={"full_name": "Ana María Sintética"}).json()
-    assert r["full_name"] == "Ana María Sintética"
-    assert admin.patch(f"/api/users/{uid}", json={"full_name": "x" * 101}).status_code == 422
-    assert admin.patch(f"/api/users/{uid}", json={"full_name": "a\tb\x07"}).status_code == 422
+    assert r["full_name"] == "Ana Sintética Prueba"
+    r = admin.patch(f"/api/users/{uid}", json={"given_names": "Ana María"}).json()
+    assert r["full_name"] == "Ana María Sintética Prueba"
+    assert admin.patch(f"/api/users/{uid}", json={"given_names": "x" * 101}).status_code == 422
+    assert admin.patch(f"/api/users/{uid}", json={"surnames": "a\tb\x07"}).status_code == 422
+    assert admin.patch(f"/api/users/{uid}", json={"surnames": "  "}).status_code == 422
 
     # the user edits their own name in "Mi cuenta"; the menu reads it from /api/auth/me
     # (after choosing their own password: an admin-created account must change it first)
     me = new_client()
     assert login(me, "synthetic.named").status_code == 200
-    assert me.patch("/api/auth/me", json={"full_name": "Ana S."}).status_code == 403
+    assert me.patch("/api/auth/me", json={"surnames": "S."}).status_code == 403
     changed = {"current_password": PASSWORD, "new_password": "frase propia sintetica 9"}
     assert me.post("/api/auth/password", json=changed).status_code == 204
-    assert me.get("/api/auth/me").json()["full_name"] == "Ana María Sintética"
-    assert me.patch("/api/auth/me", json={"full_name": "Ana S."}).json()["full_name"] == "Ana S."
-    assert me.patch("/api/auth/me", json={"full_name": ""}).json()["full_name"] is None  # cleared
-    assert me.get("/api/auth/me").json()["full_name"] is None
+    assert me.get("/api/auth/me").json()["full_name"] == "Ana María Sintética Prueba"
+    assert me.patch("/api/auth/me", json={"surnames": "S."}).json()["full_name"] == "Ana María S."
+    assert me.patch("/api/auth/me", json={"given_names": ""}).status_code == 422  # never cleared
+    current = me.get("/api/auth/me").json()
+    assert current["full_name"] == "Ana María S." and current["name_missing"] is False
     events = (
         db.execute(
             select(AuditEvent)
@@ -133,25 +139,32 @@ def test_full_name_is_optional_editable_and_audited(db_url, db):
         .scalars()
         .all()
     )
-    changes = [
-        e.detail["cambios"]["nombreCompleto"]
-        for e in events
-        if "nombreCompleto" in e.detail["cambios"]
-    ]
+    changes = [c for e in events for k, c in e.detail["cambios"].items() if k != "activo"]
     assert changes == [
-        {"antes": "Ana Sintética", "despues": "Ana María Sintética"},
-        {"antes": "Ana María Sintética", "despues": "Ana S."},
-        {"antes": "Ana S.", "despues": None},
+        {"antes": "Ana", "despues": "Ana María"},
+        {"antes": "Sintética Prueba", "despues": "S."},
     ]
     assert events[-1].user_id == uid and events[-1].detail["propio"] is True
     # the database also refuses untrimmed or too long names
-    for bad in (" Ana", "x" * 101, ""):
-        with pytest.raises(DBAPIError):
-            db.execute(
-                text('UPDATE usuario SET "nombreCompletoUsuario" = :v WHERE "idUsuario" = :i'),
-                {"v": bad, "i": uid},
-            )
-        db.rollback()
+    for column in ("nombresUsuario", "apellidosUsuario"):
+        for bad in (" Ana", "x" * 101, ""):
+            with pytest.raises(DBAPIError):
+                db.execute(
+                    text(f'UPDATE usuario SET "{column}" = :v WHERE "idUsuario" = :i'),
+                    {"v": bad, "i": uid},
+                )
+            db.rollback()
+
+
+def test_accounts_without_names_are_asked_for_them(db):
+    """Accounts created before 0011 without a name (here: the synthetic helper) report
+    name_missing until both parts are set."""
+    me = logged_in(db, "synthetic-legacy", "Investigador")
+    current = me.get("/api/auth/me").json()
+    assert current["name_missing"] is True and current["full_name"] is None
+    assert me.patch("/api/auth/me", json={"given_names": "Leo"}).json()["name_missing"] is True
+    done = me.patch("/api/auth/me", json={"surnames": "Sintético"}).json()
+    assert done["name_missing"] is False and done["full_name"] == "Leo Sintético"
 
 
 def test_create_user_validates_and_audits(db_url, db):
@@ -160,6 +173,8 @@ def test_create_user_validates_and_audits(db_url, db):
     ok = admin.post(
         "/api/users",
         json={
+            "given_names": "Prueba",
+            "surnames": "Sintética",
             "username": "Synthetic.New",
             "password": PASSWORD,
             "profile_id": analyst,
@@ -171,6 +186,8 @@ def test_create_user_validates_and_audits(db_url, db):
         admin.post(
             "/api/users",
             json={
+                "given_names": "Prueba",
+                "surnames": "Sintética",
                 "username": "synthetic.new",
                 "password": PASSWORD,
                 "profile_id": analyst,
@@ -183,6 +200,8 @@ def test_create_user_validates_and_audits(db_url, db):
         admin.post(
             "/api/users",
             json={
+                "given_names": "Prueba",
+                "surnames": "Sintética",
                 "username": "ab",
                 "password": PASSWORD,
                 "profile_id": analyst,
@@ -195,6 +214,8 @@ def test_create_user_validates_and_audits(db_url, db):
         admin.post(
             "/api/users",
             json={
+                "given_names": "Prueba",
+                "surnames": "Sintética",
                 "username": "synthetic-weak",
                 "password": "qwerty123456",
                 "profile_id": analyst,
@@ -207,7 +228,13 @@ def test_create_user_validates_and_audits(db_url, db):
     for missing in ({}, {"email": ""}, {"email": "   "}):
         r = admin.post(
             "/api/users",
-            json={"username": "synthetic-nomail", "password": PASSWORD, "profile_id": analyst}
+            json={
+                "given_names": "Prueba",
+                "surnames": "Sintética",
+                "username": "synthetic-nomail",
+                "password": PASSWORD,
+                "profile_id": analyst,
+            }
             | missing,
         )
         assert r.status_code == 422, missing
@@ -254,6 +281,8 @@ def test_user_manager_cannot_escalate_privileges(db_url, db):
         helpdesk.post(
             "/api/users",
             json={
+                "given_names": "Prueba",
+                "surnames": "Sintética",
                 "username": "synthetic-evil",
                 "password": PASSWORD,
                 "profile_id": profile_id(db, "Administrador"),

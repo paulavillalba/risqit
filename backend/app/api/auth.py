@@ -21,7 +21,12 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 class LoginRequest(BaseModel):
-    username: str = Field(min_length=1, max_length=100)
+    username: str = Field(
+        min_length=1,
+        max_length=320,
+        description="Nombre de usuario o correo (contrato 4.0.0). El bloqueo cuenta por cuenta, "
+        "se haya usado uno u otro.",
+    )
     password: str = Field(min_length=1, max_length=passwords.MAX_LENGTH)
 
 
@@ -34,7 +39,14 @@ class ProfileRef(BaseModel):
 class Me(BaseModel):
     id: int
     username: str
-    full_name: str | None
+    given_names: str | None = Field(description="Nombre(s).")
+    surnames: str | None = Field(description="Apellido(s).")
+    full_name: str | None = Field(description="Nombre(s) y apellido(s), para mostrar.")
+    name_missing: bool = Field(
+        default=False,
+        description="Falta el nombre o el apellido (cuentas creadas antes del contrato 4.0.0): "
+        "la interfaz los pide al entrar.",
+    )
     email: str | None = None
     profile: ProfileRef
     permissions: list[str]
@@ -70,10 +82,13 @@ class GoogleWaiting(BaseModel):
         "con su contraseña; registro: cuenta nueva, falta «¿Para qué vas a usar la plataforma?»."
     )
     email: str
-    full_name: str | None
+    given_names: str | None = Field(description="Nombre(s) del perfil de Google, si lo tiene.")
+    surnames: str | None = Field(description="Apellido(s) del perfil de Google, si lo tiene.")
 
 
 class GoogleRegisterRequest(BaseModel):
+    given_names: str = Field(min_length=1, max_length=200, description="Nombre(s).")
+    surnames: str = Field(min_length=1, max_length=200, description="Apellido(s).")
     reason: str = Field(
         min_length=1,
         max_length=2000,
@@ -82,10 +97,13 @@ class GoogleRegisterRequest(BaseModel):
 
 
 class MeUpdate(BaseModel):
-    full_name: str | None = Field(
+    given_names: str | None = Field(
+        default=None, max_length=200, description="Nombre(s): si se omite, no cambia; no se borra."
+    )
+    surnames: str | None = Field(
         default=None,
         max_length=200,
-        description="Nombre completo; null o vacío lo borra; si se omite, no cambia.",
+        description="Apellido(s): si se omite, no cambia; no se borra.",
     )
     email: str | None = Field(
         default=None,
@@ -128,10 +146,13 @@ class RegistrationInfo(BaseModel):
 
 
 class RegisterRequest(BaseModel):
-    username: str = Field(min_length=1, max_length=100)
+    """Contrato 4.0.0: sin nombre de usuario (lo asigna RisQit); nombre(s) y apellido(s)
+    obligatorios."""
+
+    given_names: str = Field(min_length=1, max_length=200, description="Nombre(s).")
+    surnames: str = Field(min_length=1, max_length=200, description="Apellido(s).")
     email: str = Field(min_length=1, max_length=320)
     password: str = Field(min_length=1, max_length=passwords.MAX_LENGTH)
-    full_name: str | None = Field(default=None, max_length=200)
     reason: str = Field(
         min_length=1,
         max_length=2000,
@@ -143,6 +164,11 @@ class RegisterRequest(BaseModel):
 class RegisterResult(BaseModel):
     state: UserState = Field(description="pendiente (espera aprobación) o activo.")
     message: str
+    username: str | None = Field(
+        default=None,
+        description="Nombre de usuario asignado, solo si la cuenta quedó activa (modo abierto); "
+        "si espera aprobación, lo confirma quien aprueba y llega por correo.",
+    )
 
 
 class PasswordChange(BaseModel):
@@ -155,7 +181,10 @@ def _me(ctx: AuthContext) -> Me:
     return Me(
         id=ctx.user.id,
         username=ctx.user.username,
+        given_names=ctx.user.given_names,
+        surnames=ctx.user.surnames,
         full_name=ctx.user.full_name,
+        name_missing=ctx.user.name_missing,
         email=ctx.user.email,
         profile=ProfileRef(id=profile.id, name=profile.name, active=profile.active),
         permissions=sorted(ctx.permissions),
@@ -250,15 +279,20 @@ def me(ctx: CurrentSession) -> Me:
 
 @router.patch("/me", response_model=Me, responses=errors(409))
 def update_me(body: MeUpdate, request: Request, ctx: CurrentSession, db: DB) -> Me:
-    """Cambia los datos propios (nombre completo y correo). Queda auditado."""
+    """Cambia los datos propios (nombre(s), apellido(s) y correo). Queda auditado."""
     user = db.merge(ctx.user)
     changes: dict[str, object] = {}
     try:
-        if "full_name" in body.model_fields_set:
-            new_name = fullname.normalize(body.full_name)
-            if new_name != user.full_name:
-                changes["nombreCompleto"] = {"antes": user.full_name, "despues": new_name}
-                user.full_name = new_name
+        if "given_names" in body.model_fields_set:
+            new = fullname.normalize_part(body.given_names, "nombre")
+            if new != user.given_names:
+                changes["nombres"] = {"antes": user.given_names, "despues": new}
+                user.given_names = new
+        if "surnames" in body.model_fields_set:
+            new = fullname.normalize_part(body.surnames, "apellido")
+            if new != user.surnames:
+                changes["apellidos"] = {"antes": user.surnames, "despues": new}
+                user.surnames = new
         if "email" in body.model_fields_set:
             new_email = emailaddr.normalize(body.email)
             if new_email is None and user.email is not None:
@@ -313,8 +347,9 @@ def registration_info(db: DB) -> RegistrationInfo:
     responses=errors(403, 409, 422, 429),
 )
 def register(body: RegisterRequest, request: Request, db: DB) -> RegisterResult:
-    """«Crear cuenta»: usuario, correo, contraseña (misma política), nombre completo opcional y
-    para qué va a usar la plataforma. Según `registro_usuarios`: con_aprobacion deja la cuenta
+    """«Crear cuenta»: nombre(s), apellido(s), correo, contraseña (misma política) y para qué va a
+    usar la plataforma. El nombre de usuario lo asigna RisQit (apellido + inicial del nombre; ver
+    `GET /api/users/username-suggestion`). Según `registro_usuarios`: con_aprobacion deja la cuenta
     pendiente y avisa por correo a quienes gestionan usuarios; abierto la activa con el perfil
     Investigador; cerrado responde 403. Quien se registra eligió su contraseña: no se le pide
     cambiarla. Límite: 10 intentos por dirección IP cada 15 minutos (429). Queda auditado
@@ -322,16 +357,21 @@ def register(body: RegisterRequest, request: Request, db: DB) -> RegisterResult:
     try:
         result = registration.register(
             db,
-            username=body.username,
+            given_names=body.given_names,
+            surnames=body.surnames,
             email=body.email,
             password=body.password,
-            full_name=body.full_name,
             reason=body.reason,
             request=request,
         )
     except registration.RegistrationError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
-    return RegisterResult(state=result.user.state, message=result.message)
+    active = result.user.state == UserState.ACTIVE
+    return RegisterResult(
+        state=result.user.state,
+        message=result.message,
+        username=result.user.username if active else None,
+    )
 
 
 @router.post("/recovery", response_model=RecoveryAccepted, status_code=status.HTTP_202_ACCEPTED)
@@ -577,7 +617,12 @@ def google_pending(request: Request) -> GoogleWaiting:
     if waiting is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No hay ningún inicio con Google en curso.")
     identity, purpose = waiting
-    return GoogleWaiting(purpose=purpose, email=identity.email, full_name=identity.name)
+    return GoogleWaiting(
+        purpose=purpose,
+        email=identity.email,
+        given_names=identity.given_name,
+        surnames=identity.family_name,
+    )
 
 
 @router.post(
@@ -589,10 +634,12 @@ def google_pending(request: Request) -> GoogleWaiting:
 def google_register(
     body: GoogleRegisterRequest, request: Request, response: Response, db: DB
 ) -> RegisterResult:
-    """Cuenta nueva con Google: solo pide para qué va a usar la plataforma. Sigue
+    """Cuenta nueva con Google: pide para qué va a usar la plataforma y confirma el nombre y el
+    apellido (vienen del perfil de Google y se pueden corregir). Sigue
     `registro_usuarios` (con_aprobacion: pendiente; abierto: activa con Investigador y con la
-    sesión ya iniciada; cerrado: 403). Sin contraseña local; el nombre de usuario sale del
-    correo. Mismo límite por IP y misma auditoría que el registro con formulario."""
+    sesión ya iniciada; cerrado: 403). Sin contraseña local; el nombre de usuario sigue
+    la regla de siempre (apellido + inicial). Mismo límite por IP y misma auditoría que el
+    registro con formulario."""
     _require_google()
     waiting = google.waiting_identity(request, google.SIGNUP)
     if waiting is None:
@@ -607,7 +654,8 @@ def google_register(
             db,
             subject=identity.subject,
             email=identity.email,
-            full_name=identity.name,
+            given_names=body.given_names,
+            surnames=body.surnames,
             reason=body.reason,
             request=request,
         )
@@ -626,7 +674,11 @@ def google_register(
         db.commit()
         _set_cookie(response, token)
         message = f"Tu cuenta quedó creada con el usuario {user.username}."
-    return RegisterResult(state=user.state, message=message)
+    return RegisterResult(
+        state=user.state,
+        message=message,
+        username=user.username if user.state == UserState.ACTIVE else None,
+    )
 
 
 def _clear_headers() -> dict[str, str]:

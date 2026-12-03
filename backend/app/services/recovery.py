@@ -252,7 +252,7 @@ def recovery_email(user: User, issued: Issued, origin: str | None = None) -> tup
         f"computadora donde corre RisQit:\n{link}\n\n"
         "El código y el enlace vencen en 30 minutos y sirven una sola vez.\n"
         "Si no lo pediste, ignorá este correo: tu contraseña no cambia.\n\n"
-        "RisQit — Detección de intrusiones híbrida clásico-cuántica\n"
+        "RisQit — Plataforma de experimentación clásico-cuántica\n"
     )
     html = _layout(
         f"""
@@ -306,6 +306,6 @@ background:#ffffff;border:1px solid #e4e2f3;border-radius:12px">
 style="display:block;width:184px;height:auto"></td></tr>
 <tr><td style="padding:8px 32px 28px">{body}</td></tr>
 </table>
-<p style="color:#5b6285;font-size:12px;margin:16px 0 0">RisQit — Detección de intrusiones
-híbrida clásico-cuántica</p>
+<p style="color:#5b6285;font-size:12px;margin:16px 0 0">RisQit — Plataforma de experimentación
+para comparar clasificadores clásicos y cuánticos simulados</p>
 </td></tr></table></body></html>"""

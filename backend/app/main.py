@@ -146,7 +146,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="RisQit API",
-    version="3.2.0",  # frozen contract (docs/openapi.json)
+    version="4.0.0",  # frozen contract (docs/openapi.json)
     description=(
         "Plataforma de experimentación para comparar clasificadores clásicos y cuánticos "
         "simulados en la detección de intrusiones de red (CIC-IDS2017)."

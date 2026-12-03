@@ -50,15 +50,17 @@ def permissions_of(db: Session, profile_id: int) -> frozenset[str]:
 
 
 def authenticate(db: Session, username: str, password: str, request: Request) -> str | None:
-    """Return a new session token, or None with a generic failure (always audited); raises
-    AccountNotActiveError for the right password of a pending or rejected account.
+    """`username` is the username or the email. Return a new session token, or None with a
+    generic failure (always audited); raises AccountNotActiveError for the right password of a
+    pending or rejected account.
 
     The caller commits in every case: failed attempts and lockouts must be persisted.
     """
+    # Contract 4.0.0: the username or the email (anything with "@"). Both find the same row,
+    # so the failed-attempt counter and the lockout are per account whichever was typed.
     name = normalize_username(username)
-    user = db.execute(
-        select(User).where(User.username == name).with_for_update()
-    ).scalar_one_or_none()
+    column = User.email if "@" in name else User.username
+    user = db.execute(select(User).where(column == name).with_for_update()).scalar_one_or_none()
     current = now()
 
     if user is None:

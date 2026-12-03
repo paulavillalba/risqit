@@ -78,6 +78,10 @@ class Identity:
     subject: str
     email: str
     name: str | None
+    # Contract 4.0.0: the profile's given_name / family_name claims (scope "profile"); they
+    # prefill the sign-up form, where they can be edited.
+    given_name: str | None = None
+    family_name: str | None = None
 
 
 # --- the flow ---------------------------------------------------------------------------------
@@ -160,8 +164,14 @@ def verify_id_token(id_token: str, nonce: str) -> Identity:
         email = None
     if email is None:
         raise GoogleError("correo_no_verificado", "sin_correo")
-    name = claims.get("name")
-    return Identity(subject, email, name.strip()[:200] if isinstance(name, str) else None)
+
+    def text(claim: str) -> str | None:
+        value = claims.get(claim)
+        return " ".join(value.split())[:100] or None if isinstance(value, str) else None
+
+    return Identity(
+        subject, email, text("name"), given_name=text("given_name"), family_name=text("family_name")
+    )
 
 
 # --- calls to Google (replaced in the tests) ----------------------------------------------------
@@ -214,7 +224,14 @@ def fetch_jwks() -> dict:
 def identity_cookie(identity: Identity, purpose: str) -> str:
     return sealed.seal(
         IDENTITY,
-        {"sub": identity.subject, "email": identity.email, "name": identity.name, "p": purpose},
+        {
+            "sub": identity.subject,
+            "email": identity.email,
+            "name": identity.name,
+            "given": identity.given_name,
+            "family": identity.family_name,
+            "p": purpose,
+        },
         IDENTITY_TTL,
     )
 
@@ -224,7 +241,14 @@ def waiting_identity(request: Request, purpose: str | None = None) -> tuple[Iden
     if data is None or (purpose is not None and data.get("p") != purpose):
         return None
     try:
-        return Identity(str(data["sub"]), str(data["email"]), data.get("name")), str(data["p"])
+        identity = Identity(
+            str(data["sub"]),
+            str(data["email"]),
+            data.get("name"),
+            given_name=data.get("given"),
+            family_name=data.get("family"),
+        )
+        return identity, str(data["p"])
     except KeyError:
         return None
 

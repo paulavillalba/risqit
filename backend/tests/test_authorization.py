@@ -58,6 +58,8 @@ def test_permission_routes_map_to_the_approved_codes():
         ("POST", "/api/users/{user_id}/unlock"): {"gestionar_usuarios"},
         # Contract 3.1.0: approval of self-registered accounts.
         ("POST", "/api/users/{user_id}/approve"): {"gestionar_usuarios"},
+        ("GET", "/api/users/username-suggestion"): {"gestionar_usuarios"},
+        ("GET", "/api/users/username-check"): {"gestionar_usuarios"},
         ("POST", "/api/users/{user_id}/reject"): {"gestionar_usuarios"},
         ("GET", "/api/permissions"): {"gestionar_perfiles"},
         ("GET", "/api/profiles"): {"gestionar_perfiles", "gestionar_usuarios"},
@@ -186,6 +188,8 @@ def test_reader_is_read_only(db_url, db):
         auditor.post(
             "/api/users",
             json={
+                "given_names": "Prueba",
+                "surnames": "Sintética",
                 "username": "x-user",
                 "password": "a long synthetic phrase",
                 "profile_id": 1,

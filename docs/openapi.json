@@ -3,7 +3,7 @@
   "info": {
     "title": "RisQit API",
     "description": "Plataforma de experimentación para comparar clasificadores clásicos y cuánticos simulados en la detección de intrusiones de red (CIC-IDS2017).",
-    "version": "3.2.0"
+    "version": "4.0.0"
   },
   "paths": {
     "/api/health": {
@@ -164,7 +164,7 @@
           "auth"
         ],
         "summary": "Update Me",
-        "description": "Cambia los datos propios (nombre completo y correo). Queda auditado.",
+        "description": "Cambia los datos propios (nombre(s), apellido(s) y correo). Queda auditado.",
         "operationId": "update_me_api_auth_me_patch",
         "requestBody": {
           "content": {
@@ -278,7 +278,7 @@
           "auth"
         ],
         "summary": "Register",
-        "description": "«Crear cuenta»: usuario, correo, contraseña (misma política), nombre completo opcional y\npara qué va a usar la plataforma. Según `registro_usuarios`: con_aprobacion deja la cuenta\npendiente y avisa por correo a quienes gestionan usuarios; abierto la activa con el perfil\nInvestigador; cerrado responde 403. Quien se registra eligió su contraseña: no se le pide\ncambiarla. Límite: 10 intentos por dirección IP cada 15 minutos (429). Queda auditado\n(`solicitud_registro`).",
+        "description": "«Crear cuenta»: nombre(s), apellido(s), correo, contraseña (misma política) y para qué va a\nusar la plataforma. El nombre de usuario lo asigna RisQit (apellido + inicial del nombre; ver\n`GET /api/users/username-suggestion`). Según `registro_usuarios`: con_aprobacion deja la cuenta\npendiente y avisa por correo a quienes gestionan usuarios; abierto la activa con el perfil\nInvestigador; cerrado responde 403. Quien se registra eligió su contraseña: no se le pide\ncambiarla. Límite: 10 intentos por dirección IP cada 15 minutos (429). Queda auditado\n(`solicitud_registro`).",
         "operationId": "register_api_auth_register_post",
         "requestBody": {
           "content": {
@@ -816,7 +816,7 @@
           "auth"
         ],
         "summary": "Google Register",
-        "description": "Cuenta nueva con Google: solo pide para qué va a usar la plataforma. Sigue\n`registro_usuarios` (con_aprobacion: pendiente; abierto: activa con Investigador y con la\nsesión ya iniciada; cerrado: 403). Sin contraseña local; el nombre de usuario sale del\ncorreo. Mismo límite por IP y misma auditoría que el registro con formulario.",
+        "description": "Cuenta nueva con Google: pide para qué va a usar la plataforma y confirma el nombre y el\napellido (vienen del perfil de Google y se pueden corregir). Sigue\n`registro_usuarios` (con_aprobacion: pendiente; abierto: activa con Investigador y con la\nsesión ya iniciada; cerrado: 403). Sin contraseña local; el nombre de usuario sigue\nla regla de siempre (apellido + inicial). Mismo límite por IP y misma auditoría que el\nregistro con formulario.",
         "operationId": "google_register_api_auth_google_register_post",
         "requestBody": {
           "content": {
@@ -1028,13 +1028,180 @@
         }
       }
     },
+    "/api/users/username-suggestion": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Username Suggestion",
+        "description": "Nombre de usuario que propone la regla (contrato 4.0.0): primer apellido + inicial del\nprimer nombre; si está en uso, + inicial del segundo nombre; si sigue en uso, 2, 3… Sin\ntildes ni espacios. `exclude_id`: la cuenta que se aprueba (su nombre reservado no cuenta).",
+        "operationId": "username_suggestion_api_users_username_suggestion_get",
+        "parameters": [
+          {
+            "name": "given_names",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Given Names"
+            }
+          },
+          {
+            "name": "surnames",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Surnames"
+            }
+          },
+          {
+            "name": "exclude_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exclude Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsernameSuggestion"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Los datos no son válidos (el mensaje dice cuál).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/username-check": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Username Check",
+        "description": "Validación en vivo de un nombre de usuario: formato (3 a 50 caracteres: minúsculas,\nnúmeros, punto, guion o guion bajo) y que nadie más lo use (`exclude_id`: la propia cuenta).",
+        "operationId": "username_check_api_users_username_check_get",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Username"
+            }
+          },
+          {
+            "name": "exclude_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exclude Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsernameCheck"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/users/{user_id}": {
       "patch": {
         "tags": [
           "users"
         ],
         "summary": "Update User",
-        "description": "Activa/desactiva, cambia el perfil o el nombre completo, o restablece la contraseña.",
+        "description": "Activa/desactiva, cambia el perfil, el nombre, el apellido o el correo, o restablece la\ncontraseña.",
         "operationId": "update_user_api_users__user_id__patch",
         "parameters": [
           {
@@ -1293,7 +1460,7 @@
           "users"
         ],
         "summary": "Approve User",
-        "description": "Aprueba una solicitud de cuenta (pendiente, o una rechazada antes) con el perfil elegido\n(Investigador si se omite): la cuenta queda activa y se le avisa por correo. Solo perfiles\ncon permisos que quien aprueba ya tiene. Queda auditado (`aprobacion_registro`).",
+        "description": "Aprueba una solicitud de cuenta (pendiente, o una rechazada antes) con el perfil elegido\n(Investigador si se omite) y el nombre de usuario que confirma quien aprueba (el propuesto,\no uno editado: mismo formato y único, si no 422/409): la cuenta queda activa y se le avisa\npor correo con su usuario y que puede entrar con él o con su correo. Solo perfiles\ncon permisos que quien aprueba ya tiene. Queda auditado (`aprobacion_registro`).",
         "operationId": "approve_user_api_users__user_id__approve_post",
         "parameters": [
           {
@@ -6197,6 +6364,19 @@
             ],
             "title": "Profile Id",
             "description": "Perfil de la cuenta; si se omite, Investigador."
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username",
+            "description": "Nombre de usuario que confirma quien aprueba (contrato 4.0.0); si se omite, queda el reservado al registrarse. Mismo formato y único."
           }
         },
         "type": "object",
@@ -7603,6 +7783,20 @@
       },
       "GoogleRegisterRequest": {
         "properties": {
+          "given_names": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Given Names",
+            "description": "Nombre(s)."
+          },
+          "surnames": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Surnames",
+            "description": "Apellido(s)."
+          },
           "reason": {
             "type": "string",
             "maxLength": 2000,
@@ -7613,6 +7807,8 @@
         },
         "type": "object",
         "required": [
+          "given_names",
+          "surnames",
           "reason"
         ],
         "title": "GoogleRegisterRequest"
@@ -7628,7 +7824,7 @@
             "type": "string",
             "title": "Email"
           },
-          "full_name": {
+          "given_names": {
             "anyOf": [
               {
                 "type": "string"
@@ -7637,14 +7833,28 @@
                 "type": "null"
               }
             ],
-            "title": "Full Name"
+            "title": "Given Names",
+            "description": "Nombre(s) del perfil de Google, si lo tiene."
+          },
+          "surnames": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surnames",
+            "description": "Apellido(s) del perfil de Google, si lo tiene."
           }
         },
         "type": "object",
         "required": [
           "purpose",
           "email",
-          "full_name"
+          "given_names",
+          "surnames"
         ],
         "title": "GoogleWaiting"
       },
@@ -8139,9 +8349,10 @@
         "properties": {
           "username": {
             "type": "string",
-            "maxLength": 100,
+            "maxLength": 320,
             "minLength": 1,
-            "title": "Username"
+            "title": "Username",
+            "description": "Nombre de usuario o correo (contrato 4.0.0). El bloqueo cuenta por cuenta, se haya usado uno u otro."
           },
           "password": {
             "type": "string",
@@ -8304,6 +8515,30 @@
             "type": "string",
             "title": "Username"
           },
+          "given_names": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Given Names",
+            "description": "Nombre(s)."
+          },
+          "surnames": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surnames",
+            "description": "Apellido(s)."
+          },
           "full_name": {
             "anyOf": [
               {
@@ -8313,7 +8548,14 @@
                 "type": "null"
               }
             ],
-            "title": "Full Name"
+            "title": "Full Name",
+            "description": "Nombre(s) y apellido(s), para mostrar."
+          },
+          "name_missing": {
+            "type": "boolean",
+            "title": "Name Missing",
+            "description": "Falta el nombre o el apellido (cuentas creadas antes del contrato 4.0.0): la interfaz los pide al entrar.",
+            "default": false
           },
           "email": {
             "anyOf": [
@@ -8365,6 +8607,8 @@
         "required": [
           "id",
           "username",
+          "given_names",
+          "surnames",
           "full_name",
           "profile",
           "permissions"
@@ -8373,7 +8617,7 @@
       },
       "MeUpdate": {
         "properties": {
-          "full_name": {
+          "given_names": {
             "anyOf": [
               {
                 "type": "string",
@@ -8383,8 +8627,21 @@
                 "type": "null"
               }
             ],
-            "title": "Full Name",
-            "description": "Nombre completo; null o vacío lo borra; si se omite, no cambia."
+            "title": "Given Names",
+            "description": "Nombre(s): si se omite, no cambia; no se borra."
+          },
+          "surnames": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surnames",
+            "description": "Apellido(s): si se omite, no cambia; no se borra."
           },
           "email": {
             "anyOf": [
@@ -9552,11 +9809,19 @@
       },
       "RegisterRequest": {
         "properties": {
-          "username": {
+          "given_names": {
             "type": "string",
-            "maxLength": 100,
+            "maxLength": 200,
             "minLength": 1,
-            "title": "Username"
+            "title": "Given Names",
+            "description": "Nombre(s)."
+          },
+          "surnames": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Surnames",
+            "description": "Apellido(s)."
           },
           "email": {
             "type": "string",
@@ -9570,18 +9835,6 @@
             "minLength": 1,
             "title": "Password"
           },
-          "full_name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Full Name"
-          },
           "reason": {
             "type": "string",
             "maxLength": 2000,
@@ -9592,12 +9845,14 @@
         },
         "type": "object",
         "required": [
-          "username",
+          "given_names",
+          "surnames",
           "email",
           "password",
           "reason"
         ],
-        "title": "RegisterRequest"
+        "title": "RegisterRequest",
+        "description": "Contrato 4.0.0: sin nombre de usuario (lo asigna RisQit); nombre(s) y apellido(s)\nobligatorios."
       },
       "RegisterResult": {
         "properties": {
@@ -9608,6 +9863,18 @@
           "message": {
             "type": "string",
             "title": "Message"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username",
+            "description": "Nombre de usuario asignado, solo si la cuenta quedó activa (modo abierto); si espera aprobación, lo confirma quien aprueba y llega por correo."
           }
         },
         "type": "object",
@@ -10652,7 +10919,8 @@
             "type": "string",
             "maxLength": 100,
             "minLength": 1,
-            "title": "Username"
+            "title": "Username",
+            "description": "La interfaz lo propone con `GET /api/users/username-suggestion`."
           },
           "password": {
             "type": "string",
@@ -10664,17 +10932,19 @@
             "type": "integer",
             "title": "Profile Id"
           },
-          "full_name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Full Name"
+          "given_names": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Given Names",
+            "description": "Nombre(s)."
+          },
+          "surnames": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Surnames",
+            "description": "Apellido(s)."
           },
           "email": {
             "type": "string",
@@ -10689,6 +10959,8 @@
           "username",
           "password",
           "profile_id",
+          "given_names",
+          "surnames",
           "email"
         ],
         "title": "UserCreate"
@@ -10701,7 +10973,32 @@
           },
           "username": {
             "type": "string",
-            "title": "Username"
+            "title": "Username",
+            "description": "Nombre de usuario. En una solicitud pendiente es el propuesto por la regla (apellido + inicial), reservado hasta que se apruebe."
+          },
+          "given_names": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Given Names",
+            "description": "Nombre(s)."
+          },
+          "surnames": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surnames",
+            "description": "Apellido(s)."
           },
           "full_name": {
             "anyOf": [
@@ -10712,7 +11009,8 @@
                 "type": "null"
               }
             ],
-            "title": "Full Name"
+            "title": "Full Name",
+            "description": "Nombre(s) y apellido(s), para mostrar."
           },
           "email": {
             "anyOf": [
@@ -10814,6 +11112,8 @@
         "required": [
           "id",
           "username",
+          "given_names",
+          "surnames",
           "full_name",
           "active",
           "profile",
@@ -10892,7 +11192,7 @@
             ],
             "title": "Password"
           },
-          "full_name": {
+          "given_names": {
             "anyOf": [
               {
                 "type": "string",
@@ -10902,8 +11202,21 @@
                 "type": "null"
               }
             ],
-            "title": "Full Name",
-            "description": "Nombre completo: null o vacío lo borra; si se omite, no cambia."
+            "title": "Given Names",
+            "description": "Nombre(s): si se omite, no cambia; no se borra."
+          },
+          "surnames": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surnames",
+            "description": "Apellido(s): si se omite, no cambia; no se borra."
           },
           "email": {
             "anyOf": [
@@ -10921,6 +11234,51 @@
         },
         "type": "object",
         "title": "UserUpdate"
+      },
+      "UsernameCheck": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "El nombre normalizado (minúsculas, sin espacios)."
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message",
+            "description": "Por qué no se puede usar."
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "ok"
+        ],
+        "title": "UsernameCheck"
+      },
+      "UsernameSuggestion": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "Primer nombre de usuario libre según la regla."
+          }
+        },
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "title": "UsernameSuggestion"
       },
       "ValidationError": {
         "properties": {

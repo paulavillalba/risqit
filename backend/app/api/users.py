@@ -1,4 +1,3 @@
-import re
 from datetime import datetime
 from typing import Annotated
 
@@ -13,13 +12,22 @@ from app.api.errors import errors, guarded_commit
 from app.db.enums import EventType, Permission, UserState
 from app.db.models import Profile, User, UserSession
 from app.security import passwords
-from app.services import audit, auth, emailaddr, fullname, guard, recovery, registration
+from app.services import (
+    audit,
+    auth,
+    emailaddr,
+    fullname,
+    guard,
+    recovery,
+    registration,
+    usernames,
+)
 from app.services.auth import AuthContext
 
 router = APIRouter(prefix="/users", tags=["users"])
 CanManageUsers = Annotated[AuthContext, Depends(require_permission(Permission.MANAGE_USERS))]
 
-USERNAME_RE = re.compile(r"^[a-z0-9._-]{3,50}$")
+USERNAME_RE = usernames.USERNAME_RE
 
 
 class UserProfile(BaseModel):
@@ -30,8 +38,13 @@ class UserProfile(BaseModel):
 
 class UserOut(BaseModel):
     id: int
-    username: str
-    full_name: str | None
+    username: str = Field(
+        description="Nombre de usuario. En una solicitud pendiente es el propuesto por la regla "
+        "(apellido + inicial), reservado hasta que se apruebe."
+    )
+    given_names: str | None = Field(description="Nombre(s).")
+    surnames: str | None = Field(description="Apellido(s).")
+    full_name: str | None = Field(description="Nombre(s) y apellido(s), para mostrar.")
     email: str | None = None
     active: bool
     profile: UserProfile
@@ -71,6 +84,22 @@ class ApproveRequest(BaseModel):
     profile_id: int | None = Field(
         default=None, description="Perfil de la cuenta; si se omite, Investigador."
     )
+    username: str | None = Field(
+        default=None,
+        max_length=100,
+        description="Nombre de usuario que confirma quien aprueba (contrato 4.0.0); si se omite, "
+        "queda el reservado al registrarse. Mismo formato y único.",
+    )
+
+
+class UsernameSuggestion(BaseModel):
+    username: str = Field(description="Primer nombre de usuario libre según la regla.")
+
+
+class UsernameCheck(BaseModel):
+    username: str = Field(description="El nombre normalizado (minúsculas, sin espacios).")
+    ok: bool
+    message: str | None = Field(default=None, description="Por qué no se puede usar.")
 
 
 class RejectRequest(BaseModel):
@@ -86,10 +115,15 @@ class RecoverySent(BaseModel):
 
 
 class UserCreate(BaseModel):
-    username: str = Field(min_length=1, max_length=100)
+    username: str = Field(
+        min_length=1,
+        max_length=100,
+        description="La interfaz lo propone con `GET /api/users/username-suggestion`.",
+    )
     password: str = Field(min_length=1, max_length=passwords.MAX_LENGTH)
     profile_id: int
-    full_name: str | None = Field(default=None, max_length=200)
+    given_names: str = Field(min_length=1, max_length=200, description="Nombre(s).")
+    surnames: str = Field(min_length=1, max_length=200, description="Apellido(s).")
     email: str = Field(
         min_length=1,
         max_length=320,
@@ -101,10 +135,13 @@ class UserUpdate(BaseModel):
     active: bool | None = None
     profile_id: int | None = None
     password: str | None = Field(default=None, min_length=1, max_length=passwords.MAX_LENGTH)
-    full_name: str | None = Field(
+    given_names: str | None = Field(
+        default=None, max_length=200, description="Nombre(s): si se omite, no cambia; no se borra."
+    )
+    surnames: str | None = Field(
         default=None,
         max_length=200,
-        description="Nombre completo: null o vacío lo borra; si se omite, no cambia.",
+        description="Apellido(s): si se omite, no cambia; no se borra.",
     )
     email: str | None = Field(
         default=None,
@@ -121,6 +158,8 @@ def _out(user: User, last_login: datetime | None = None) -> UserOut:
     return UserOut(
         id=user.id,
         username=user.username,
+        given_names=user.given_names,
+        surnames=user.surnames,
         full_name=user.full_name,
         email=user.email,
         active=user.active,
@@ -166,6 +205,35 @@ def list_users(ctx: CanManageUsers, db: DB) -> list[UserOut]:
     return [_out(u, last.get(u.id)) for u in users]
 
 
+@router.get("/username-suggestion", response_model=UsernameSuggestion, responses=errors(422))
+def username_suggestion(
+    ctx: CanManageUsers,
+    db: DB,
+    given_names: str,
+    surnames: str,
+    exclude_id: int | None = None,
+) -> UsernameSuggestion:
+    """Nombre de usuario que propone la regla (contrato 4.0.0): primer apellido + inicial del
+    primer nombre; si está en uso, + inicial del segundo nombre; si sigue en uso, 2, 3… Sin
+    tildes ni espacios. `exclude_id`: la cuenta que se aprueba (su nombre reservado no cuenta)."""
+    try:
+        given, family = fullname.normalize_names(given_names, surnames)
+    except fullname.FullNameError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return UsernameSuggestion(username=usernames.suggest(db, given, family, exclude_id=exclude_id))
+
+
+@router.get("/username-check", response_model=UsernameCheck)
+def username_check(
+    ctx: CanManageUsers, db: DB, username: str, exclude_id: int | None = None
+) -> UsernameCheck:
+    """Validación en vivo de un nombre de usuario: formato (3 a 50 caracteres: minúsculas,
+    números, punto, guion o guion bajo) y que nadie más lo use (`exclude_id`: la propia cuenta)."""
+    name = auth.normalize_username(username)[:100]
+    problem = usernames.check(db, name, exclude_id=exclude_id)
+    return UsernameCheck(username=name, ok=problem is None, message=problem)
+
+
 @router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED, responses=errors(409))
 def create_user(body: UserCreate, request: Request, ctx: CanManageUsers, db: DB) -> UserOut:
     """Alta de usuario con un perfil activo."""
@@ -182,7 +250,7 @@ def create_user(body: UserCreate, request: Request, ctx: CanManageUsers, db: DB)
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     profile = _assignable_profile(db, body.profile_id, ctx)
     try:
-        full_name = fullname.normalize(body.full_name)
+        given, family = fullname.normalize_names(body.given_names, body.surnames)
         email = emailaddr.normalize(body.email)
     except (fullname.FullNameError, emailaddr.EmailError) as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
@@ -193,7 +261,8 @@ def create_user(body: UserCreate, request: Request, ctx: CanManageUsers, db: DB)
         )
     user = User(
         username=username,
-        full_name=full_name,
+        given_names=given,
+        surnames=family,
         email=email,
         password_hash=passwords.hash_password(body.password),
         profile_id=profile.id,
@@ -222,7 +291,8 @@ def create_user(body: UserCreate, request: Request, ctx: CanManageUsers, db: DB)
         detail={
             "idUsuario": user.id,
             "nombreUsuario": username,
-            "nombreCompleto": full_name,
+            "nombres": given,
+            "apellidos": family,
             "correo": email,
             "idPerfil": profile.id,
             "nombrePerfil": profile.name,
@@ -241,7 +311,8 @@ def create_user(body: UserCreate, request: Request, ctx: CanManageUsers, db: DB)
 def update_user(
     user_id: int, body: UserUpdate, request: Request, ctx: CanManageUsers, db: DB
 ) -> UserOut:
-    """Activa/desactiva, cambia el perfil o el nombre completo, o restablece la contraseña."""
+    """Activa/desactiva, cambia el perfil, el nombre, el apellido o el correo, o restablece la
+    contraseña."""
     guard.lock(db)
     user = db.get(User, user_id)
     if user is None:
@@ -269,14 +340,18 @@ def update_user(
         user.locked_until = None
         user.must_change_password = True  # chosen by the administrator: change on next login
         changes["contrasena"] = "restablecida"
-    if "full_name" in body.model_fields_set:
-        try:
-            new_name = fullname.normalize(body.full_name)
-        except fullname.FullNameError as exc:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-        if new_name != user.full_name:
-            changes["nombreCompleto"] = {"antes": user.full_name, "despues": new_name}
-            user.full_name = new_name
+    for field, label, key in (
+        ("given_names", "nombre", "nombres"),
+        ("surnames", "apellido", "apellidos"),
+    ):
+        if field in body.model_fields_set:
+            try:
+                new = fullname.normalize_part(getattr(body, field), label)
+            except fullname.FullNameError as exc:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+            if new != getattr(user, field):
+                changes[key] = {"antes": getattr(user, field), "despues": new}
+                setattr(user, field, new)
     if "email" in body.model_fields_set:
         try:
             new_email = emailaddr.normalize(body.email)
@@ -408,7 +483,9 @@ def approve_user(
     user_id: int, body: ApproveRequest, request: Request, ctx: CanManageUsers, db: DB
 ) -> UserOut:
     """Aprueba una solicitud de cuenta (pendiente, o una rechazada antes) con el perfil elegido
-    (Investigador si se omite): la cuenta queda activa y se le avisa por correo. Solo perfiles
+    (Investigador si se omite) y el nombre de usuario que confirma quien aprueba (el propuesto,
+    o uno editado: mismo formato y único, si no 422/409): la cuenta queda activa y se le avisa
+    por correo con su usuario y que puede entrar con él o con su correo. Solo perfiles
     con permisos que quien aprueba ya tiene. Queda auditado (`aprobacion_registro`)."""
     guard.lock(db)
     user = _get_user(db, user_id)
@@ -425,7 +502,15 @@ def approve_user(
     else:
         profile_id = body.profile_id
     profile = _assignable_profile(db, profile_id, ctx)
-    registration.approve(db, user, profile, actor=ctx.user.id, request=request)
+    username = None
+    if body.username is not None:
+        username = auth.normalize_username(body.username)
+        problem = usernames.check(db, username, exclude_id=user.id)
+        if problem == usernames.TAKEN_ERROR:
+            raise HTTPException(status.HTTP_409_CONFLICT, problem)
+        if problem is not None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
+    registration.approve(db, user, profile, actor=ctx.user.id, request=request, username=username)
     return _out(user, _last_logins(db).get(user.id))
 
 

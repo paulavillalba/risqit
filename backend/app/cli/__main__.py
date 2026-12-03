@@ -1,10 +1,14 @@
-"""Admin CLI: `python -m app.cli create-admin [--username NAME] [--password-stdin]` and
+"""Admin CLI: `python -m app.cli create-admin [--username NAME] [--nombres X --apellidos Y]
+[--password-stdin]` and
 `python -m app.cli selfcheck [--wait SECONDS]` (startup self-check of the active models) and
 `python -m app.cli heartbeat {cuantico,entrenamiento} [--max-age SECONDS]` (Docker healthcheck
 of the quantum worker and the lab trainer).
 
 Creates the first user with the seeded "Administrador" profile. The password is asked twice
-interactively (or read from stdin for automation) and must pass the password policy.
+interactively (or read from stdin for automation) and must pass the password policy. Since
+contract 4.0.0 the given names and surnames are asked too (or passed with --nombres and
+--apellidos); with --password-stdin and no names they stay empty and the interface asks for them
+at the first login.
 """
 
 import argparse
@@ -28,14 +32,23 @@ from app.db.models import (
 from app.db.session import get_engine
 from app.registry import selfcheck
 from app.security import passwords
-from app.services import audit
+from app.services import audit, fullname
 from app.services.auth import normalize_username
 
 ADMIN_PROFILE = "Administrador"
 
 
-def create_admin(db: Session, username: str, password: str) -> User:
+def create_admin(
+    db: Session,
+    username: str,
+    password: str,
+    given_names: str | None = None,
+    surnames: str | None = None,
+) -> User:
     username = normalize_username(username)
+    names: tuple[str | None, str | None] = (None, None)
+    if given_names or surnames:
+        names = fullname.normalize_names(given_names, surnames)
     passwords.check_policy(password, username)
     profile = db.execute(
         select(Profile).where(func.lower(Profile.name) == ADMIN_PROFILE.lower())
@@ -45,7 +58,11 @@ def create_admin(db: Session, username: str, password: str) -> User:
     if db.execute(select(User).where(User.username == username)).scalar_one_or_none():
         raise ValueError(f"Ya existe el usuario '{username}'.")
     user = User(
-        username=username, password_hash=passwords.hash_password(password), profile_id=profile.id
+        username=username,
+        given_names=names[0],
+        surnames=names[1],
+        password_hash=passwords.hash_password(password),
+        profile_id=profile.id,
     )
     db.add(user)
     db.flush()
@@ -141,6 +158,8 @@ def main(argv: list[str] | None = None) -> int:
     create = sub.add_parser("create-admin", help="Crea un usuario con el perfil Administrador")
     create.add_argument("--username", default=os.environ.get("ADMIN_BOOTSTRAP_USER", "admin"))
     create.add_argument("--password-stdin", action="store_true")
+    create.add_argument("--nombres", default=None, help="Nombre(s) del administrador")
+    create.add_argument("--apellidos", default=None, help="Apellido(s) del administrador")
     check = sub.add_parser(
         "selfcheck", help="Comprueba que la API cargó todos los modelos activos al iniciar"
     )
@@ -157,9 +176,13 @@ def main(argv: list[str] | None = None) -> int:
         return run_heartbeat(WorkerType(args.worker_type), args.max_age)
 
     try:
+        given, family = args.nombres, args.apellidos
+        if not args.password_stdin:
+            given = given or input("Nombre(s): ")
+            family = family or input("Apellido(s): ")
         password = _read_password(args.password_stdin)
         with Session(get_engine(), expire_on_commit=False) as db:
-            user = create_admin(db, args.username, password)
+            user = create_admin(db, args.username, password, given, family)
     except (ValueError, passwords.PasswordPolicyError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1

@@ -23,6 +23,8 @@ def _created_by_admin(db, admin, username: str, profile: str = "Investigador") -
     r = admin.post(
         "/api/users",
         json={
+            "given_names": "Prueba",
+            "surnames": "Sintética",
             "username": username,
             "password": INITIAL,
             "profile_id": pid,
@@ -58,7 +60,7 @@ def test_created_user_must_change_and_the_change_clears_the_flag(db):
         e.detail.get("motivo") == PASSWORD_CHANGE_REQUIRED
         for e in _events(db, EventType.ACCESS_DENIED)
     )
-    assert user.patch("/api/auth/me", json={"full_name": "X"}).status_code == 403
+    assert user.patch("/api/auth/me", json={"given_names": "X"}).status_code == 403
 
     # Same password, a common one or the username: rejected; the flag stays.
     for bad in (INITIAL, "qwerty123456", "synthetic-nueva"):
@@ -95,7 +97,7 @@ def test_admin_reset_sets_the_flag_again_and_my_account_change_does_not(db):
     assert c2.get("/api/history").json()["code"] == PASSWORD_CHANGE_REQUIRED
     # Other admin edits (name, email, profile) do not touch the flag.
     admin.patch(f"/api/users/{user.id}", json={"password": INITIAL})
-    admin.patch(f"/api/users/{user.id}", json={"full_name": "Otra"})
+    admin.patch(f"/api/users/{user.id}", json={"given_names": "Otra"})
     assert _flag(db, user.id)
 
 
