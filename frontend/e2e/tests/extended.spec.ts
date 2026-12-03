@@ -89,7 +89,8 @@ test("experimentos: límites, informe previo con puertos excluidos, confirmació
 
   // Training of the 4 models (trainer service), then the split view.
   await page.getByRole("button", { name: "Entrenar los 4 modelos" }).click();
-  await expect(page.getByRole("heading", { name: /^Entrenamiento \d+$/ })).toBeVisible();
+  // Contract 3.1.0: the training is named after its dataset and the date until its owner renames it.
+  await expect(page.getByRole("heading", { name: new RegExp(`^${name} · \\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2}$`) })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Clásicos" })).toBeVisible({ timeout: 240_000 });
   await expect(page.getByRole("heading", { name: "Cuántico" })).toBeVisible();
   await expect(page.locator("h3", { hasText: "SVM clásico (control)" })).toBeVisible();

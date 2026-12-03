@@ -4,7 +4,7 @@
 // datasets, train the 4 models, compare, and see the training in the Panel's experiment selector.
 // The lab CSVs are synthetic (synthetic: true).
 import { expect, test } from "@playwright/test";
-import { RESEARCHER, login, navTo } from "./users";
+import { ADMIN, RESEARCHER, login, navTo } from "./users";
 
 function syntheticCsv(rows: number, seed: number, withLabel = true): string {
   let x = seed;
@@ -71,7 +71,10 @@ test("investigador: clasifica (flujo, fila y lote), sube conjuntos, entrena, com
   const seed = browserName.length + 7;
   await upload(`investigador entrenamiento ${testInfo.project.name}`, "entrenamiento", syntheticCsv(20, seed));
   await page.getByRole("button", { name: "Entrenar los 4 modelos" }).click();
-  await expect(page.getByRole("heading", { name: /^Entrenamiento \d+$/ })).toBeVisible();
+  // Contract 3.1.0: default name = dataset name + date.
+  await expect(
+    page.getByRole("heading", { name: new RegExp(`^investigador entrenamiento ${testInfo.project.name} · \\d{2}/\\d{2}/\\d{4}`) }),
+  ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Clásicos" })).toBeVisible({ timeout: 240_000 });
   const training = page.url();
   const target = `investigador clasificación ${testInfo.project.name}`;
@@ -96,4 +99,54 @@ test("investigador: clasifica (flujo, fila y lote), sube conjuntos, entrena, com
   await expect(page.getByRole("table", { name: "Comparación de modelos del entrenamiento" })).toBeVisible();
   await expect(page.getByText(/No se clasificó ningún conjunto etiquetado/)).toBeVisible();
   await expect(page.getByText("Hiperparámetros elegidos")).toBeVisible();
+
+  // 6. Contract 3.1.0: the owner renames the training; the name is what the Panel's search finds.
+  const newName = trainingName(testInfo.project.name);
+  await page.goto(training);
+  await page.getByRole("button", { name: "Cambiar el nombre" }).click();
+  const rename = page.getByRole("dialog", { name: "Cambiar el nombre" });
+  await rename.getByLabel("Nombre del entrenamiento").fill(newName);
+  await rename.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByRole("heading", { name: newName, exact: true })).toBeVisible();
+  await navTo(page, "Panel");
+  const options = experiment.locator("option");
+  await page.getByLabel("Buscar entrenamientos por nombre").fill("no existe ningún entrenamiento así");
+  await expect(options).toHaveCount(1); // the reference experiment is never filtered out
+  await expect(options.first()).toHaveText("Experimento de referencia (tesis)");
+  await page.getByLabel("Buscar entrenamientos por nombre").fill(newName.toUpperCase());
+  await expect(options).toHaveCount(2);
+  await expect(options.nth(1)).toHaveText(newName); // own trainings: no owner, no "Usuario" filter
+  await expect(page.getByRole("combobox", { name: "Usuario", exact: true })).toHaveCount(0);
+  await navTo(page, "Entrenamientos");
+  await expect(page.getByRole("link", { name: newName })).toBeVisible();
+});
+
+function trainingName(project: string) {
+  return `Experimento e2e ${project}`;
+}
+
+test("administrador: busca entrenamientos por nombre y filtra por usuario; la referencia va siempre primero", async ({ page }, testInfo) => {
+  await login(page, ADMIN);
+  await navTo(page, "Entrenamientos");
+  const table = page.getByRole("table");
+  const rows = table.getByRole("row");
+  await expect(rows.nth(1)).toContainText("Experimento de referencia (tesis)");
+  await page.getByRole("combobox", { name: "Usuario", exact: true }).selectOption({ label: RESEARCHER.username });
+  await expect(table.getByRole("link", { name: trainingName(testInfo.project.name) })).toBeVisible();
+  await page.getByLabel("Buscar entrenamientos por nombre").fill("no existe ningún entrenamiento así");
+  await expect(page.getByText("Ningún entrenamiento coincide con la búsqueda.")).toBeVisible();
+  await expect(rows).toHaveCount(2); // header + the reference experiment
+  await expect(rows.nth(1)).toContainText("Experimento de referencia (tesis)");
+  await page.getByLabel("Buscar entrenamientos por nombre").fill(trainingName(testInfo.project.name).toLowerCase());
+  await expect(table.getByRole("link", { name: trainingName(testInfo.project.name) })).toBeVisible();
+  // The administrator sees it with its owner, but only the owner can rename it.
+  await table.getByRole("link", { name: trainingName(testInfo.project.name) }).click();
+  await expect(page.getByRole("heading", { name: trainingName(testInfo.project.name), exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cambiar el nombre" })).toHaveCount(0);
+  // The Panel's selector has the same filters, with "Usuario" for whoever sees everyone's.
+  await navTo(page, "Panel");
+  await page.getByRole("combobox", { name: "Usuario", exact: true }).selectOption({ label: RESEARCHER.username });
+  const experiment = page.getByRole("combobox", { name: /^Experimento\b/ });
+  await expect(experiment.locator("option").first()).toHaveText("Experimento de referencia (tesis)");
+  await expect(experiment.locator("option", { hasText: trainingName(testInfo.project.name) })).toHaveCount(1);
 });
