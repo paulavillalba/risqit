@@ -20,7 +20,7 @@ vector de estado, sin ruido), con un **SVM clásico (control)** que separa "mét
 
 Documentación: plan y decisiones en `docs/PLAN.md`; replanteo como plataforma de experimentación
 (01/12/2026) en `docs/decisiones-replanteo.md`; esquema de la base en `docs/db-schema.md`; contrato
-de la API en `docs/openapi.json` (3.1.0); versiones en `docs/VERSIONES.md`; trazabilidad de
+de la API en `docs/openapi.json` (3.2.0); versiones en `docs/VERSIONES.md`; trazabilidad de
 requisitos en `docs/TRAZABILIDAD.md`; puntos de control de cada incremento en `docs/checkpoints/`.
 
 ---
@@ -200,6 +200,49 @@ Mi cuenta).
 El envío ocurre fuera del pedido, con hasta 3 intentos, así que un servidor lento nunca traba la
 pantalla. Cada envío y cada falla quedan en Auditoría. Para volver al modo local, `MAIL_MODE=mailpit`
 y `make up`.
+
+### Iniciar sesión con Google (opcional)
+
+El botón **«Continuar con Google»** aparece en la pantalla de inicio de sesión solo si
+`GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` están en `.env` (con los dos vacíos, que es lo que trae
+`.env.example`, no se ofrece). Usa OpenID Connect con el flujo de código de autorización (PKCE,
+`state` y `nonce`) y valida el token de identidad (emisor, audiencia, vencimiento y correo
+verificado). Para crear el cliente en Google Cloud:
+
+1. En <https://console.cloud.google.com/> creá (o elegí) un proyecto.
+2. **APIs y servicios → Pantalla de consentimiento de OAuth** (en la consola nueva, **Google Auth
+   Platform → Branding / Audience / Data Access**): tipo **Externo**, nombre de la aplicación
+   (RisQit), correo de asistencia y del desarrollador. Alcances: solo `openid`, `email` y
+   `profile` (no hace falta verificación de Google). Mientras la aplicación esté **en prueba**,
+   solo pueden entrar las cuentas que agregues como **usuarios de prueba**; para abrirla a
+   cualquiera, **Publicar la aplicación**.
+3. **APIs y servicios → Credenciales → Crear credenciales → ID de cliente de OAuth**, tipo
+   **Aplicación web**. En **URI de redireccionamiento autorizados** agregá uno por cada origen de
+   `PUBLIC_ORIGIN`, terminado en `/api/auth/google/callback`:
+   - `https://localhost/api/auth/google/callback`
+   - por ejemplo, `https://<maquina>.<tailnet>.ts.net/api/auth/google/callback` (Tailscale).
+
+   Google acepta `https://localhost` aunque el certificado sea autofirmado; para otros nombres
+   exige que sean dominios (no direcciones IP sueltas). «Orígenes de JavaScript autorizados» no
+   hace falta.
+4. Copiá el **ID de cliente** y el **secreto** a `.env` (`GOOGLE_CLIENT_ID=…`,
+   `GOOGLE_CLIENT_SECRET=…`) y corré `make up`. El registro de la API dice «Inicio de sesión con
+   Google: configurado».
+
+Cómo se comporta:
+
+- **Primera vez con Google:** se pide solo «¿Para qué vas a usar la plataforma?» y la cuenta se
+  crea según `registro_usuarios` (con aprobación: pendiente; abierto: activa con Investigador;
+  cerrado: no se crea). El nombre de usuario sale del correo (`maria.lopez`, o `maria.lopez-2` si
+  ya existe).
+- **Ya hay una cuenta con ese correo** (creada por un administrador o con el formulario): no se
+  vincula sola. Hay que iniciar sesión **una vez con la contraseña** de esa cuenta en el mismo
+  navegador (dentro de los 15 minutos); ahí queda vinculada y desde entonces sirven las dos formas.
+- **Sin contraseña local:** las cuentas creadas con Google no tienen contraseña, así que no
+  pueden cambiarla ni recuperarla por correo. Si alguien pierde el acceso a su cuenta de Google,
+  un administrador le puede poner una contraseña desde **Usuarios** (con cambio obligatorio).
+- Los inicios con Google y las vinculaciones quedan en la auditoría (`inicio_sesion_google`,
+  `vinculacion_google`; los fallidos, en `inicio_sesion_fallido` con `metodo: google`).
 
 ### Exportaciones
 

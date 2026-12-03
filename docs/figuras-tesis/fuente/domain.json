@@ -1387,9 +1387,9 @@
     {
      "py": "password_hash",
      "db": "hashContrasenaUsuario",
-     "pytype": "<class 'str'>",
+     "pytype": "str | None",
      "enum": null,
-     "nullable": false,
+     "nullable": true,
      "pk": false,
      "fk": [],
      "ondelete": []
@@ -1518,6 +1518,26 @@
      "py": "rejection_reason",
      "db": "motivoRechazoUsuario",
      "pytype": "str | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "google_subject",
+     "db": "sujetoGoogleUsuario",
+     "pytype": "str | None",
+     "enum": null,
+     "nullable": true,
+     "pk": false,
+     "fk": [],
+     "ondelete": []
+    },
+    {
+     "py": "tour_completed_at",
+     "db": "fechaRecorridoUsuario",
+     "pytype": "datetime.datetime | None",
      "enum": null,
      "nullable": true,
      "pk": false,
@@ -1797,7 +1817,9 @@
     "solicitud_registro",
     "aprobacion_registro",
     "rechazo_registro",
-    "modificacion_entrenamiento"
+    "modificacion_entrenamiento",
+    "inicio_sesion_google",
+    "vinculacion_google"
    ],
    "mapped": true
   },

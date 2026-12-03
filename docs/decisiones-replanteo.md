@@ -369,3 +369,156 @@ cambió a la búsqueda por rol y se volvió a correr solo ese archivo (7 de 7).
 - Los identificadores RF-AUT-04 y RF-LAB-06 son una propuesta.
 - Verificación manual: correo de aviso a quienes aprueban con la configuración SMTP real (en las
   pruebas se usa Mailpit).
+
+---
+
+# «Continuar con Google» y recorrido guiado (02/12/2026)
+
+Pedido: un recorrido guiado en el primer ingreso (con botón y página «Ayuda») y el inicio de sesión
+opcional con Google (OpenID Connect). Se implementó de punta a punta sin pausas de revisión; cada
+decisión tomada sin consultar queda abajo. Contrato **3.2.0** (compatible: solo agrega), migración
+`0010`.
+
+## Decisiones
+
+### D21. Biblioteca para OpenID Connect
+
+**Authlib** 1.9.11 (PKCE S256, generación de `state`/`nonce`/verificador y armado de la URL) y
+**joserfc** 1.8.0 (del mismo autor) para validar el token de identidad contra las claves publicadas
+por Google (RS256, emisor `https://accounts.google.com` o `accounts.google.com`, audiencia = nuestro
+cliente, vencimiento con 60 s de tolerancia, `nonce`, `sub`). El canje del código se hace con
+`httpx` (dependencia directa, misma versión que ya usaban las pruebas) y no con el cliente httpx de
+Authlib, que en esta versión emite un aviso de obsolescencia. Las claves de Google se guardan en
+memoria una hora. Las URL de Google están fijas en el código (no se consulta el documento de
+descubrimiento): son estables y así hay una llamada menos.
+
+### D22. Dónde viven `state`, `nonce` y el verificador
+
+En una cookie **firmada** (HMAC derivada de `SESSION_SECRET` y del propósito), HttpOnly, Secure,
+**SameSite=Lax** (Google devuelve al navegador con una navegación entre sitios: con Strict la
+cookie no llegaría), ruta `/api/auth/google`, 10 minutos. No hace falta una tabla nueva ni guardar
+nada en el servidor. Está firmada, no cifrada: solo tiene lo que el propio navegador ya mandó.
+
+### D23. Cuenta nueva con Google
+
+Se crea según `registro_usuarios` (con aprobación: pendiente; abierto: activa con Investigador y la
+sesión ya iniciada; cerrado: **no se crea**, «rechazada» en el pedido se interpretó como rechazar
+el intento, igual que el formulario con 403). Solo se pide «¿Para qué vas a usar la plataforma?»;
+mientras tanto la identidad verificada espera 15 minutos en otra cookie firmada (SameSite=Strict).
+El **nombre de usuario** sale de la parte local del correo (minúsculas, solo los caracteres
+permitidos, `-2`, `-3`… si ya existe); el nombre completo, del `name` de Google si pasa la
+validación (si no, queda vacío). Sin contraseña local y sin cambio obligatorio. Mismo límite por IP
+(10 cada 15 minutos) y mismo evento `solicitud_registro`, con `"metodo": "google"`.
+
+### D24. Vinculación con una cuenta existente
+
+Si ya hay una cuenta con el mismo correo **verificado**, Google solo no inicia sesión: la vuelta
+lleva a «Iniciar sesión» con el aviso «Ya hay una cuenta con el correo X. Iniciá sesión con tu
+contraseña para vincularla». Si en ese navegador se inicia sesión con la contraseña de **esa**
+cuenta (mismo correo) dentro de los 15 minutos, se vincula (`vinculacion_google`). Iniciar sesión
+con otra cuenta descarta la identidad sin vincular nada. Una cuenta ya vinculada a otro Google no se
+toma (`otra_cuenta`). La cuenta se identifica por el `sub` de Google, no por el correo (D25).
+
+### D25. `sub` en lugar del correo; correo de la cuenta
+
+`usuario.sujetoGoogleUsuario` guarda el `sub` (Google garantiza que no cambia ni se reasigna). Si el
+usuario cambia su correo en Google, sigue entrando; el correo de RisQit no se actualiza solo (lo
+cambia en «Mi cuenta», como cualquiera).
+
+### D26. Sin contraseña local
+
+`hashContrasenaUsuario` admite NULL, con la restricción de que toda cuenta tenga contraseña o
+Google. Con NULL, el inicio con usuario y contraseña falla con el mensaje genérico (mismo costo de
+Argon2), «Cambiar contraseña» no aparece en «Mi cuenta» (400 en la API), la recuperación pública no
+envía nada (`sin_contrasena_local`) y «Enviar correo de recuperación» en Usuarios está deshabilitado
+(422 en la API). **Un administrador sí puede ponerle una contraseña** con «Restablecer contraseña»
+(con cambio obligatorio): es la salida si la persona pierde el acceso a su cuenta de Google. Las
+cuentas locales vinculadas conservan su contraseña y su recuperación.
+
+### D27. Resultados de la vuelta de Google
+
+Siempre redirección 303: a `/` con la sesión iniciada, a `/registro/google`, o a
+`/login?google=<código>` (`pendiente`, `rechazada`, `vincular`, `cerrado`, `cancelado`,
+`correo_no_verificado`, `otra_cuenta`, `error`). El motivo técnico (por ejemplo,
+`id_token_invalido:ExpiredTokenError` o `estado_invalido`) queda solo en la auditoría; la pantalla
+muestra un mensaje en castellano. Una cuenta pendiente o rechazada recibe el mismo mensaje que con
+contraseña (Google ya probó quién es). Las cuentas con Google no pasan por el bloqueo de 5
+intentos (no hay contraseña que adivinar), pero una cuenta desactivada no entra.
+
+### D28. URI de redirección y orígenes
+
+`<origen>/api/auth/google/callback`, con el origen tomado del encabezado `Host` si está en
+`PUBLIC_ORIGIN` (si no, el primero). Hay que registrar uno por cada origen en Google Cloud (README,
+«Iniciar sesión con Google»). El botón es un enlace común a `/api/auth/google/start`: es una
+navegación, así que la CSP estricta no cambia y la página no carga nada de Google.
+
+### D29. Pruebas de Google
+
+El servicio no llama a Google en las pruebas: `exchange_code` y `fetch_jwks` se reemplazan por un
+proveedor simulado con una clave RSA sintética que firma tokens reales, así que la validación es la
+de producción. Playwright solo comprueba el botón (oculto sin configuración; visible simulando en el
+navegador la respuesta de `/api/auth/registration`).
+
+### D30. Recorrido guiado: implementación
+
+Sin biblioteca externa (no hay nada que empaquetar): una capa fija con un «agujero» hecho con
+`box-shadow` sobre el elemento real, un anillo que late, y la explicación al lado (derecha, abajo o
+arriba, según el espacio; centrada si el elemento no está a la vista, por ejemplo con el menú
+plegado en pantallas angostas). Los elementos se marcan con `data-tour`. Las posiciones se fijan por
+CSSOM (la CSP prohíbe estilos en línea en el HTML, no por script). Animaciones de entrada (fundido y
+deslizamiento), pulso y transición del resaltado; con `prefers-reduced-motion` quedan anuladas por
+la regla global existente. Teclado: flechas, Escape (= Saltar) y Tab dentro de la explicación.
+
+### D31. Contenido por perfil y marca
+
+Los pasos se filtran por **permisos**, no por nombre de perfil (los perfiles son editables): un
+perfil editado ve lo que puede usar. El Lector, además de Panel, selector y métricas, ve los pasos
+de Entrenamientos y Comparación en su versión de lectura, porque esas pantallas le están
+permitidas. La marca es `usuario.fechaRecorridoUsuario`: **«Terminar» y «Saltar» la ponen** (saltar
+es una decisión explícita y la guía queda a mano en «Ayuda»); **«Más tarde» no**: la bienvenida no
+vuelve en esa sesión del navegador y se ofrece de nuevo en el próximo ingreso. «Ver recorrido de
+nuevo» la borra y arranca el recorrido; recorrer **una sección** no cambia la marca. Las cuentas que
+ya existían empiezan sin marca: la bienvenida se ofrece una vez a todos (la guía también es nueva
+para ellos). La bienvenida aparece después del cambio obligatorio de contraseña, nunca antes.
+
+### D32. Ayuda
+
+Botón «Ayuda» en el encabezado (menú: «Ver recorrido de nuevo», una sección por grupo, «Abrir la
+guía») y página `/ayuda` con el mismo contenido como texto (las mismas definiciones que el
+recorrido, así no se desincronizan) y una ilustración SVG animada por sección. En Playwright, las
+cuentas sintéticas de siempre tienen el recorrido hecho (lo marca `global.setup.ts`) y los usuarios
+nuevos de otras pruebas responden «Más tarde»; `tour.spec.ts` usa su propio Lector.
+
+## Resumen (02/12/2026, Google y recorrido)
+
+### Qué se hizo
+
+1. **Servicio:** migración `0010` (`usuario.sujetoGoogleUsuario`, `usuario.fechaRecorridoUsuario`,
+   `hashContrasenaUsuario` opcional con `ck_usuario_credencial`; eventos `inicio_sesion_google` y
+   `vinculacion_google`). `app/services/google.py` (flujo y validación), `app/security/sealed.py`
+   (cookies firmadas con vencimiento), creación de cuentas compartida entre el formulario y Google
+   (`registration._create`), `auth.start_session`. Rutas nuevas: `GET /api/auth/google/start`,
+   `/callback`, `/pending`, `POST /api/auth/google/register`, `PUT /api/auth/me/tour`.
+   `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en `.env.example` (vacías) y en la configuración.
+2. **Interfaz:** botón «Continuar con Google» y mensajes de la vuelta en «Iniciar sesión»,
+   `/registro/google`, «Mi cuenta» (forma de inicio de sesión; sin «Cambiar contraseña» para
+   cuentas de Google), insignia «Google» en Usuarios. Recorrido (`src/tour/`), bienvenida, botón y
+   página «Ayuda».
+3. **Documentación:** `README.md` («Iniciar sesión con Google», paso a paso en Google Cloud),
+   `docs/db-schema.md` (sección 24), `docs/TRAZABILIDAD.md` (sección 3h), `docs/openapi.json`,
+   `CLAUDE.md` y figuras de `docs/figuras-tesis/` regeneradas sobre `0010`. La base de la
+   aplicación **no** se migró: `0010` se aplica en el próximo `make up`.
+
+### Verificación (03/12/2026)
+
+| Suite | Resultado |
+|---|---|
+| Servicio (`make test-backend`) | **325 pasaron** (incluye `test_google.py`, 18 casos, y `test_0010_…`) |
+| Módulo experimental (`make test-exp`) | **150 pasaron** (sin cambios) |
+| Interfaz (Vitest, `npm test`) | **91 pasaron** (13 nuevos en `tour.test.tsx`) |
+| `make lint` | sin errores (ruff, formato, `tsc`, tipos al día con `openapi.json`) |
+| Playwright (`make e2e`, Chromium, Firefox y Edge) | **139 pasaron**, 6 omitidas (capturas de vista previa, solo con `make preview`). En la corrida completa falló una vez `must.spec.ts` «panel: tabla de modelos…» en Chromium (la matriz multiclase tardó más de 15 s justo después del entrenamiento de `investigador.spec.ts`); repetida sola, pasó. En Firefox y Edge pasó en la corrida completa. No está relacionada con estos cambios |
+
+Pendiente de la autora: revisar el contrato 3.2.0 y los identificadores propuestos (RF-AUT-05,
+RF-AYU-01). Para probar Google hace falta crear el cliente en Google Cloud y completar las dos
+variables en `.env` (README); sin ellas el botón no aparece.

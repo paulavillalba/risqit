@@ -1,6 +1,6 @@
 # Esquema de la base de datos (incrementos 4–6 y ampliación 6B)
 
-**Fecha:** 23/11/2026, actualizado el 02/12/2026 · **Estado:** contrato **3.1.0** (sección 23, migración `0009`: autorregistro con aprobación y nombre editable de los entrenamientos; siguen siendo **17 tablas**). Contrato 3.0.0: sección 22, migración `0008` (replanteo como plataforma de experimentación; se eliminaron `alerta`, `comentarioAlerta` y `retroalimentacion`). Contratos anteriores: secciones 17 a 21, migraciones `0003` a `0007`. Partes 1–7 **aprobadas el 23/11/2026** e implementadas (incrementos 4–6). **La parte II (ampliación 6B) fue aprobada el 23/11** con las respuestas de la sección 16; se implementa en el incremento 6B. Partes 1–7: aprobadas con tres cambios (tabla `flujo` → `solicitud`, columnas de fecha con prefijo `fecha`, sección de excepciones a la 1FN) y las respuestas de la sección 7. Se implementa en el incremento 4.
+**Fecha:** 23/11/2026, actualizado el 02/12/2026 · **Estado:** contrato **3.2.0** (sección 24, migración `0010`: «Continuar con Google» y recorrido guiado; siguen siendo **17 tablas**). Contrato 3.1.0: sección 23, migración `0009` (autorregistro con aprobación y nombre editable de los entrenamientos). Contrato 3.0.0: sección 22, migración `0008` (replanteo como plataforma de experimentación; se eliminaron `alerta`, `comentarioAlerta` y `retroalimentacion`). Contratos anteriores: secciones 17 a 21, migraciones `0003` a `0007`. Partes 1–7 **aprobadas el 23/11/2026** e implementadas (incrementos 4–6). **La parte II (ampliación 6B) fue aprobada el 23/11** con las respuestas de la sección 16; se implementa en el incremento 6B. Partes 1–7: aprobadas con tres cambios (tabla `flujo` → `solicitud`, columnas de fecha con prefijo `fecha`, sección de excepciones a la 1FN) y las respuestas de la sección 7. Se implementa en el incremento 4.
 
 PostgreSQL 16 · SQLAlchemy 2 · Alembic. Reemplaza la lista de 10 tablas de la especificación (`usuarios`, `sesiones`, `auditoria`, `versiones_modelo`, `modelo_activo`, `metricas`, `predicciones_prueba`, `lotes`, `clasificaciones`, `resultados_clasificacion`) por **11 tablas**: las del punto de partida del 23/11, sin agregar ninguna. Dónde quedó cada tabla vieja: sección 6.
 
@@ -743,7 +743,7 @@ La severidad (`alta`, `media`, `baja`) es un enum **solo de la API**, porque no 
 
 **Recomiendo A.** Descartada: guardar las etiquetas solo como texto dentro de `informeConjuntoDatos` (sin integridad ni validación en la base).
 
-## 15. Diagrama entidad-relación completo (partes I y II, después de `0009`)
+## 15. Diagrama entidad-relación completo (partes I y II, después de `0010`)
 
 ```mermaid
 erDiagram
@@ -835,7 +835,7 @@ erDiagram
     }
 ```
 
-Las entidades de la parte I conservan los atributos del diagrama de la sección 5 (no se repiten), más las columnas que sumaron los contratos posteriores (secciones 18 a 21), `modelo.artefactoVerificadoModelo` (`0008`) y, en `usuario`, `estadoUsuario`, `motivoRegistroUsuario` y `motivoRechazoUsuario` (`0009`, sección 23). `trabajador` no se relaciona con nada. Las figuras generadas desde la base real están en `docs/figuras-tesis/` (sección 22).
+Las entidades de la parte I conservan los atributos del diagrama de la sección 5 (no se repiten), más las columnas que sumaron los contratos posteriores (secciones 18 a 21), `modelo.artefactoVerificadoModelo` (`0008`) y, en `usuario`, `estadoUsuario`, `motivoRegistroUsuario` y `motivoRechazoUsuario` (`0009`, sección 23) y `sujetoGoogleUsuario` y `fechaRecorridoUsuario` (`0010`, sección 24; desde `0010`, `hashContrasenaUsuario` admite NULL). `trabajador` no se relaciona con nada. Las figuras generadas desde la base real están en `docs/figuras-tesis/` (sección 22).
 
 ## 16. Decisiones de la revisión (23/11)
 
@@ -1069,3 +1069,46 @@ responde **403** con `code` = `cuenta_pendiente` o `cuenta_rechazada` solo con l
 (con una incorrecta, el 401 genérico de siempre). `UserOut` suma `state`, `registration_reason` y
 `rejection_reason`; `TrainingOut` suma `name` y `user_id`; `GET /api/trainings` acepta `q` (nombre,
 sin distinguir mayúsculas) y `user_id`; `SettingChange.value` acepta un entero o un texto.
+
+## 24. Cambios del contrato 3.2.0 (02/12/2026): «Continuar con Google» y recorrido guiado
+
+Migración `0010`. Inicio de sesión opcional con Google (OpenID Connect) y un recorrido guiado en el
+primer ingreso. Decisiones y motivos: `docs/decisiones-replanteo.md` (sección «Google y
+recorrido», D21 a D32). Resultado: **17 tablas** (sin tablas nuevas), **76 operaciones** (eran 71),
+14 parámetros. Requisitos: RF-AUT-05 y RF-AYU-01 (`docs/TRAZABILIDAD.md`, sección 3h).
+
+1. **`usuario`** suma dos columnas y cambia una:
+
+| Columna | Tipo | NN | Por defecto / restricción |
+|---|---|:---:|---|
+| `sujetoGoogleUsuario` | text |  | UNIQUE (`uq_usuario_sujetoGoogleUsuario`); el `sub` del token de identidad de Google (estable para la cuenta de Google; el correo puede cambiar); 1 a 255 caracteres (`ck_usuario_sujeto_google`) |
+| `fechaRecorridoUsuario` | timestamptz |  | cuándo terminó (o salteó) el recorrido guiado; NULL: la interfaz ofrece la bienvenida al entrar. Las cuentas existentes empiezan en NULL |
+| `hashContrasenaUsuario` | text | ~~✓~~ | **ahora admite NULL**: una cuenta creada con Google no tiene contraseña local |
+
+   - `ck_usuario_credencial`: `hashContrasenaUsuario IS NOT NULL OR sujetoGoogleUsuario IS NOT
+     NULL`. Toda cuenta tiene al menos una forma de entrar. Una cuenta vinculada tiene las dos.
+   - **Por qué el `sub` y no el correo:** Google garantiza que `sub` no cambia ni se reasigna; el
+     correo sí puede cambiar. El correo de la cuenta sigue en `correoUsuario` (verificado por Google
+     al crearla).
+   - **Lo que no se guarda:** los tokens de Google (no se llama a ninguna API de Google después del
+     inicio de sesión), el `state`, el `nonce` y el verificador PKCE (viven 10 minutos en una cookie
+     firmada del navegador), ni la identidad que espera la contraseña o el motivo (15 minutos, otra
+     cookie firmada). Por eso no hace falta ninguna tabla nueva.
+   - **3FN:** las dos columnas dependen solo de `idUsuario`. Cuándo se vinculó y desde dónde entra
+     cada vez están en la auditoría.
+2. **`enumTipoEvento`** suma `inicio_sesion_google` (sesión abierta con Google; detalle: correo) y
+   `vinculacion_google` (cuenta existente vinculada después de iniciar sesión con su contraseña). Los
+   fallidos van a `inicio_sesion_fallido` con `"metodo": "google"` y el motivo (`estado_invalido`,
+   `id_token_invalido:…`, `correo_no_verificado`, `pendiente_aprobacion`, `vinculacion_pendiente`,
+   …); las cuentas nuevas, a `solicitud_registro` con `"metodo": "google"`.
+3. **`downgrade`:** se niega si la auditoría ya tiene alguno de los dos eventos o si hay cuentas sin
+   contraseña local; si no, quita las columnas, vuelve `hashContrasenaUsuario` a NOT NULL y
+   reconstruye `enumTipoEvento`.
+
+**Contrato 3.2.0:** `GET /api/auth/google/start` (302 a Google; 404 si no está configurado),
+`GET /api/auth/google/callback` (303 a la interfaz), `GET /api/auth/google/pending` (la identidad que
+espera en este navegador) y `POST /api/auth/google/register` (solo el motivo), todas públicas;
+`PUT /api/auth/me/tour` (`completed`). `RegistrationInfo` suma `google`; `Me` suma `has_password`,
+`google` y `tour_completed`; `UserOut` suma `google` y `has_password`. Una cuenta sin contraseña
+local recibe 400 en `POST /api/auth/password` y 422 en `POST /api/users/{id}/recovery`; la
+recuperación pública no le envía nada (`motivo: sin_contrasena_local`).

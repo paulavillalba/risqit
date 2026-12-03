@@ -2,7 +2,7 @@
 
 **Fecha:** 24/11/2026, actualizada el 01/12/2026 (replanteo como plataforma de experimentación,
 contrato 3.0.0: sección 3f) y el 02/12/2026 (autorregistro y nombre de los entrenamientos,
-contrato 3.1.0: sección 3g) · Cada requisito funcional (RF) y no funcional (RNF) de la
+contrato 3.1.0: sección 3g; «Continuar con Google» y recorrido guiado, contrato 3.2.0: sección 3h) · Cada requisito funcional (RF) y no funcional (RNF) de la
 especificación, y cada requisito del alcance ampliado del 23/11 (incremento 6B y contrato 2.1.0),
 con la prueba que lo verifica. Los requisitos **retirados** el 01/12 quedan tachados con el motivo
 y sin pruebas (sus pruebas se eliminaron con la funcionalidad). Todos los datos de prueba son sintéticos salvo donde se indica "artefactos reales"
@@ -166,6 +166,19 @@ propuesta para el capítulo de requisitos (RF-AUT-03 queda libre: se respetó el
 | **RF-LAB-06** *(nuevo)* Nombre editable de cada entrenamiento (por defecto, conjunto + fecha; solo el dueño lo cambia, auditado) y filtros: búsqueda por nombre en el selector del Panel y en Entrenamientos, filtro «Usuario» para quien ve todos los experimentos; el experimento de referencia siempre primero y nunca filtrado | `srv/test_training_names.py` (2: nombre por defecto, explícito y cambio por el dueño, 403 para el administrador, 404 para quien no lo ve, auditoría; filtros `q` y `user_id` que nunca amplían lo visible, `%` y `_` literales); `ui/screens.test.tsx` (selector del Panel con nombres, sin filtro «Usuario» para el Investigador); `ui/registration.test.tsx` (filtro por nombre y dueño); `e2e/investigador.spec.ts` (cambio de nombre y búsqueda en el Panel) y «administrador: busca entrenamientos…» × 3 navegadores |
 | Migración `0009`: cuentas existentes activas, nombres de los entrenamientos existentes, restricciones de estado y vuelta atrás | `srv/test_migration.py::test_0009_registration_state_and_training_names`, `::test_upgrade_downgrade_round_trip`, `::test_orm_models_match_migration`, `::test_enum_types_match_python`, `::test_seeds_match_p29` |
 | Contrato 3.1.0 (71 operaciones) | `srv/test_contract.py`; `npm run lint` (tipos generados desde `docs/openapi.json`) |
+
+## 3h. «Continuar con Google» y recorrido guiado (02/12, contrato 3.2.0)
+
+Decisiones en `docs/decisiones-replanteo.md` (sección «Google y recorrido», D21 a D32); esquema en
+`docs/db-schema.md`, sección 24 (migración `0010`). Identificadores propuestos: RF-AUT-05 sigue a
+RF-AUT-04; **RF-AYU** es una familia nueva (ayuda al usuario).
+
+| Requisito | Pruebas |
+|---|---|
+| **RF-AUT-05** *(nuevo)* «Continuar con Google» (OpenID Connect, opcional): solo con `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`; flujo de código de autorización con PKCE (S256), `state` y `nonce`; validación del token de identidad (firma, emisor, audiencia, vencimiento, `email_verified`); la primera vez crea la cuenta según `registro_usuarios` pidiendo solo el motivo; una cuenta local con el mismo correo se vincula solo después de iniciar sesión una vez con su contraseña; sin contraseña local (no se cambia ni se recupera); misma sesión; auditado | `srv/test_google.py` (18 casos con un proveedor simulado que firma tokens reales: desactivado sin las dos variables, URL con PKCE/`state`/`nonce` y cookie firmada, audiencia/emisor/vencimiento/`nonce`/`email_verified` inválidos, firma ajena, `state` ajeno o sin cookie, cancelación, cuenta nueva pendiente → aprobada → entra, modo abierto con sesión, modo cerrado, vinculación solo con contraseña y solo con el mismo correo, cuenta ya vinculada a otro Google, cuenta desactivada, sin contraseña local, nombres de usuario); `srv/test_migration.py::test_0010_google_subject_optional_password_and_tour`; `ui/tour.test.tsx` (botón según la configuración, mensajes de la vuelta, «vincular», registro con Google); `e2e/tour.spec.ts` (botón oculto sin configuración y visible con ella) × 3 navegadores |
+| **RF-AYU-01** *(nuevo)* Recorrido guiado: bienvenida en el primer ingreso (después del cambio obligatorio de contraseña) con «Hacer el recorrido» / «Más tarde»; resaltado de elementos reales con fondo atenuado, título, texto breve, Anterior / Siguiente / Saltar y contador; contenido según los permisos del perfil; botón «Ayuda» para repetirlo entero o por sección; página «Ayuda» con el mismo contenido como texto e ilustraciones animadas (respetan `prefers-reduced-motion`); marca por usuario (`fechaRecorridoUsuario`) y «Ver recorrido de nuevo» la borra | `srv/test_google.py::test_tour_is_offered_until_completed_and_can_be_reset`; `ui/tour.test.tsx` (pasos de Investigador, Lector y Administrador; bienvenida y «Más tarde»; recorrido completo con Anterior/Siguiente/Terminar; Saltar y Escape; no aparece si ya lo hizo ni durante el cambio obligatorio; página Ayuda y «Ver recorrido de nuevo»; una sección sola); `e2e/tour.spec.ts` (primer ingreso → cambio de contraseña → bienvenida → recorrido completo → no vuelve a aparecer → guía → «Ver recorrido de nuevo» → una sección desde el encabezado) × 3 navegadores |
+| Migración `0010` | `srv/test_migration.py::test_0010_…`, `::test_upgrade_downgrade_round_trip`, `::test_orm_models_match_migration`, `::test_enum_types_match_python` |
+| Contrato 3.2.0 (76 operaciones) | `srv/test_contract.py`; `srv/test_authorization.py` (rutas públicas y la regla del cambio obligatorio); `npm run lint` |
 
 ## 4. Verificación de RNF-05 (clon limpio)
 
