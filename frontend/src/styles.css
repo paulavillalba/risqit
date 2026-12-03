@@ -552,6 +552,16 @@ details summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; mar
 .login-card .link-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 12px 0 0; flex-wrap: wrap; }
 .login-card a, .login-card button.link { color: var(--violet-300); font-size: 0.9rem; width: auto; margin: 0; padding: 0; }
 .login-card .muted { color: #b8bfdd; }
+/* "Continuar con Google": light button with Google's mark (their sign-in branding guidelines). */
+.login-card .or-divider { display: flex; align-items: center; gap: 12px; margin: 16px 0 8px; color: #8d96bd; font-size: 0.85rem; }
+.login-card .or-divider::before, .login-card .or-divider::after { content: ""; flex: 1; border-top: 1px solid var(--navy-700); }
+.login-card a.google-button {
+  display: flex; width: 100%; justify-content: center; align-items: center; gap: 10px; padding: 10px; margin: 0;
+  background: #ffffff; color: #1f1f1f; border: 1px solid #747775; border-radius: 8px; font-weight: 500; font-size: 0.95rem;
+  text-decoration: none;
+}
+.login-card a.google-button:hover { background: #f2f2f2; }
+.login-card a.google-button:focus-visible { outline: 3px solid var(--violet-300); outline-offset: 2px; }
 .login-card h2 { color: #eef0fa; font-size: 1.15rem; margin: 0 0 8px; }
 .login-card .code-input { font: 600 1.4rem/1 var(--font-mono); letter-spacing: 0.3em; text-align: center; }
 .login-card .policy { font-size: 0.82rem; color: #b8bfdd; margin: -4px 0 12px; }
@@ -569,6 +579,85 @@ details summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; mar
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* --- guided tour and Ayuda (contract 3.2.0, RF-AYU-01) ------------------------------------- */
+.help-button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; }
+.help-menu .menu { min-width: 240px; }
+.help-menu .menu button[role="menuitem"] { display: flex; align-items: center; gap: 10px; width: 100%; }
+.tour-scrim { z-index: 80; animation: tour-fade 0.2s ease-out; }
+.welcome-dialog { z-index: 81; top: 14vh; width: min(520px, calc(100vw - 32px)); animation: tour-rise-centered 0.28s ease-out; }
+.welcome-dialog .dialog-body p { margin: 0 0 10px; }
+.welcome-art { display: block; width: 100%; height: 64px; margin-bottom: 12px; }
+.tour-layer { position: fixed; inset: 0; z-index: 80; }
+.tour-backdrop { position: fixed; inset: 0; background: rgba(7, 11, 26, 0.62); animation: tour-fade 0.2s ease-out; }
+.tour-spotlight {
+  position: fixed; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(7, 11, 26, 0.62);
+  transition: top 0.32s ease, left 0.32s ease, width 0.32s ease, height 0.32s ease; pointer-events: none;
+}
+.tour-spotlight::after {
+  content: ""; position: absolute; inset: -3px; border-radius: 12px; border: 2px solid var(--violet-400);
+  animation: tour-pulse 1.6s ease-out infinite;
+}
+.tour-tip {
+  position: fixed; width: min(340px, calc(100vw - 24px)); background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow-pop); padding: 16px 18px 14px;
+  animation: tour-rise 0.26s ease-out;
+}
+.tour-tip[data-side="right"] { animation-name: tour-slide; }
+.tour-tip:focus { outline: none; }
+.tour-tip h2 { font-size: 1.05rem; margin: 0 0 6px; }
+.tour-tip p { margin: 0 0 10px; color: var(--ink-2); font-size: 0.92rem; }
+.tour-tip .tour-count { color: var(--muted); font-size: 0.78rem; margin-bottom: 6px; letter-spacing: 0.02em; }
+.tour-progress { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0 12px; }
+.tour-progress .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border-strong); transition: background 0.2s, transform 0.2s; }
+.tour-progress .dot.done { background: var(--violet-400); }
+.tour-progress .dot.current { background: var(--accent); transform: scale(1.4); }
+.tour-actions { display: flex; align-items: center; gap: 8px; }
+.tour-actions .spacer { flex: 1; }
+@keyframes tour-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tour-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes tour-rise-centered { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translateX(-50%); } }
+@keyframes tour-slide { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+@keyframes tour-pulse { 0% { opacity: 0.9; transform: scale(1); } 70% { opacity: 0; transform: scale(1.08); } 100% { opacity: 0; transform: scale(1.08); } }
+
+.help-intro p { margin: 0 0 10px; }
+.help-toc { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
+.help-section { scroll-margin-top: 16px; }
+.help-section-head { display: flex; gap: 20px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.help-section-head h2 { margin: 0 0 4px; }
+.help-section-head p { margin: 0 0 10px; }
+.help-art { width: 160px; height: 96px; flex: none; }
+.help-steps { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 10px; }
+.help-steps h3 { font-size: 0.98rem; margin: 0 0 2px; }
+.help-steps p { margin: 0; color: var(--ink-2); }
+/* Illustrations (welcome and Ayuda): inline SVG, colors from the theme. */
+.art-panel { fill: var(--surface-2); stroke: var(--border); }
+.art-line { fill: var(--border-strong); stroke: none; }
+.art-box { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1.5; }
+.art-axis, .art-cross, .art-arrow, .art-tick { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.art-cross { stroke: var(--violet-400); }
+.art-dot { fill: var(--accent); }
+.art-highlight { fill: var(--violet-bg); stroke: var(--violet-400); stroke-width: 1.5; }
+.art-ok { fill: var(--ok); }
+.art-bad { fill: var(--bad); }
+.art-flow { fill: var(--accent); animation: art-flow 2.4s ease-in-out infinite; }
+.art-flow-1 { animation-delay: 0.48s; } .art-flow-2 { animation-delay: 0.96s; } .art-flow-3 { animation-delay: 1.44s; } .art-flow-4 { animation-delay: 1.92s; }
+@keyframes art-flow { 0% { transform: translateX(0); opacity: 0; } 15% { opacity: 1; } 60% { transform: translateX(96px); opacity: 1; } 100% { transform: translateX(110px); opacity: 0; } }
+.art-slide { animation: art-slide 4s ease-in-out infinite; }
+@keyframes art-slide { 0%, 20% { transform: translateY(0); } 30%, 50% { transform: translateY(16px); } 60%, 80% { transform: translateY(32px); } 90%, 100% { transform: translateY(0); } }
+.art-bar { fill: var(--violet-400); transform-box: fill-box; transform-origin: bottom; animation: art-grow 2.8s ease-out infinite; }
+.art-bar-1 { animation-delay: 0.15s; fill: var(--accent); } .art-bar-2 { animation-delay: 0.3s; } .art-bar-3 { animation-delay: 0.45s; fill: var(--accent); }
+@keyframes art-grow { 0% { transform: scaleY(0.15); } 45%, 80% { transform: scaleY(1); } 100% { transform: scaleY(0.15); } }
+.art-rise { animation: art-rise 2s ease-in-out infinite; }
+@keyframes art-rise { 0% { transform: translateY(6px); opacity: 0; } 40%, 70% { transform: none; opacity: 1; } 100% { transform: translateY(-4px); opacity: 0; } }
+.art-check .art-tick { stroke-dasharray: 16; stroke-dashoffset: 16; animation: art-draw 3s ease-out infinite; }
+.art-check-1 .art-tick { animation-delay: 0.4s; } .art-check-2 .art-tick { animation-delay: 0.8s; }
+@keyframes art-draw { 0% { stroke-dashoffset: 16; } 30%, 85% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 16; } }
+.art-pop { transform-box: fill-box; transform-origin: center; animation: art-pop 2.6s ease-out infinite; }
+.art-pop-late { animation-delay: 0.6s; }
+@keyframes art-pop { 0% { transform: scale(0); } 25%, 85% { transform: scale(1); } 100% { transform: scale(0); } }
+.art-pulse { transform-box: fill-box; transform-origin: center; animation: art-pulse 1.8s ease-in-out infinite; }
+@keyframes art-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
 
 /* --- print: always light, no chrome -------------------------------------------------------- */
 @media print {

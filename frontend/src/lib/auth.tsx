@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
 import { ApiError, api, call, type Me } from "../api/client";
+import { clearTourPostponed } from "../tour/postpone";
 import { hasAny } from "./nav";
 
 interface AuthValue {
@@ -31,6 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
   const logout = useCallback(async () => {
     clearSessionExpired();
+    clearTourPostponed(); // "Más tarde" lasts until the next login
     try {
       await call(api.POST("/api/auth/logout"));
     } finally {

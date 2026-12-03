@@ -37,7 +37,7 @@ export function DatasetsPage() {
         info="Los modelos de tus experimentos nunca se mezclan con los del experimento de referencia."
       >
         <Can anyOf={[P.MANAGE_DATASETS]}>
-          <Link className="button" to="/laboratorio/conjuntos/nuevo">
+          <Link className="button" to="/laboratorio/conjuntos/nuevo" data-tour="datasets-new">
             Subir conjunto
           </Link>
         </Can>

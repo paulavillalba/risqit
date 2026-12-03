@@ -15,7 +15,7 @@ function useEscape(open: boolean, onClose: () => void) {
 }
 
 /** Keeps Tab inside the overlay. */
-function trapTab(e: KeyboardEvent<HTMLElement>) {
+export function trapTab(e: KeyboardEvent<HTMLElement>) {
   if (e.key !== "Tab") return;
   const items = [
     ...e.currentTarget.querySelectorAll<HTMLElement>(

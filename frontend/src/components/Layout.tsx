@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { LogOut, Menu, Moon, Sun, UserRound } from "lucide-react";
+import { BookOpen, CircleHelp, LogOut, Menu, Moon, PlayCircle, Sun, UserRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { api, call } from "../api/client";
@@ -9,6 +9,8 @@ import { store, useTheme } from "../lib/theme";
 import { ChromeContext, pageTitle, type HeaderInfo } from "./chrome";
 import { InfoTip } from "./InfoTip";
 import { SIDEBAR_KEY, Sidebar, readCollapsed, type SidebarMode } from "./Sidebar";
+import { TourProvider, useTour } from "../tour/Tour";
+import { sectionsFor } from "../tour/steps";
 
 const NARROW = "(max-width: 960px)";
 
@@ -61,6 +63,7 @@ export function Layout() {
   }, [title, location.pathname]);
 
   return (
+    <TourProvider>
     <ChromeContext.Provider value={chromeValue}>
       <a className="skip-link" href="#contenido">
         Saltar al contenido
@@ -99,7 +102,7 @@ export function Layout() {
             <div className="topbar-actions no-print">
               <div className="page-actions" ref={setActionsEl} />
               <StatusPill />
-              
+              <HelpMenu />
               <ThemeToggle />
               <UserMenu />
             </div>
@@ -110,6 +113,7 @@ export function Layout() {
         </div>
       </div>
     </ChromeContext.Provider>
+    </TourProvider>
   );
 }
 
@@ -145,6 +149,102 @@ function StatusPill() {
       <span className="dot" aria-hidden="true" />
       {text}
     </span>
+  );
+}
+
+/** "Ayuda": replay the whole tour (marking it as not done) or one section, or open the guide. */
+function HelpMenu() {
+  const { me } = useAuth();
+  const { start } = useTour();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const items = useRef<(HTMLElement | null)[]>([]);
+  useEffect(() => {
+    if (!open) return;
+    items.current[0]?.focus();
+    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+  const onKey = (e: KeyboardEvent) => {
+    if (!open) return;
+    const list = items.current.filter(Boolean) as HTMLElement[];
+    const i = list.indexOf(document.activeElement as HTMLElement);
+    if (e.key === "Escape") {
+      setOpen(false);
+      button.current?.focus();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      list[(i + 1) % list.length]?.focus();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      list[(i - 1 + list.length) % list.length]?.focus();
+    }
+  };
+  const sections = sectionsFor(me?.permissions ?? []).filter((s) => s.id !== "ayuda" && s.id !== "inicio");
+  const choose = (fn: () => void) => () => {
+    setOpen(false);
+    fn();
+  };
+  items.current = [];
+  return (
+    <div className="user-menu help-menu" ref={ref} onKeyDown={onKey}>
+      <button
+        ref={button}
+        type="button"
+        className="secondary help-button"
+        data-tour="help-button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <CircleHelp size={18} aria-hidden="true" /> Ayuda
+      </button>
+      {open && (
+        <div className="menu" role="menu" aria-label="Ayuda">
+          <button
+            role="menuitem"
+            type="button"
+            ref={(el) => {
+              items.current[0] = el;
+            }}
+            onClick={choose(() => start(undefined, { reset: true }))}
+          >
+            <PlayCircle size={16} aria-hidden="true" /> Ver recorrido de nuevo
+          </button>
+          <div role="group" aria-label="Recorrer una sección">
+            <div className="menu-title" aria-hidden="true">
+              Recorrer una sección
+            </div>
+            {sections.map((sec, i) => (
+              <button
+                key={sec.id}
+                role="menuitem"
+                type="button"
+                ref={(el) => {
+                  items.current[i + 1] = el;
+                }}
+                onClick={choose(() => start(sec.id))}
+              >
+                {sec.title}
+              </button>
+            ))}
+          </div>
+          <button
+            role="menuitem"
+            type="button"
+            ref={(el) => {
+              items.current[sections.length + 1] = el;
+            }}
+            onClick={choose(() => navigate("/ayuda"))}
+          >
+            <BookOpen size={16} aria-hidden="true" /> Abrir la guía
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

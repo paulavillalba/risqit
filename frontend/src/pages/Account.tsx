@@ -56,6 +56,14 @@ export function AccountPage() {
           <dd>{me?.email ?? <span className="muted">sin correo (no vas a poder recuperar la contraseña)</span>}</dd>
           <dt>Perfil</dt>
           <dd>{me?.profile.name}</dd>
+          <dt>Inicio de sesión</dt>
+          <dd>
+            {me?.has_password === false
+              ? "Con Google (sin contraseña de RisQit)"
+              : me?.google
+                ? "Con tu contraseña o con Google (cuenta vinculada)"
+                : "Con tu contraseña"}
+          </dd>
           <dt>Pantallas disponibles</dt>
           <dd>{screens.map((s) => s.label).join(", ") || "ninguna"}</dd>
         </dl>
@@ -100,6 +108,7 @@ export function AccountPage() {
           </button>
         </form>
       </section>
+      {me?.has_password !== false && (
       <section className="card">
         <h2>Cambiar contraseña</h2>
         <p className="muted small">Al cambiarla se cierran tus otras sesiones.</p>
@@ -113,6 +122,7 @@ export function AccountPage() {
           </button>
         </form>
       </section>
+      )}
     </>
   );
 }

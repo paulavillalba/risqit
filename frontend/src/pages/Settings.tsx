@@ -71,7 +71,7 @@ export function SettingsPage() {
               </thead>
               <tbody>
                 {settings.data?.map((s) => (
-                  <tr key={s.key}>
+                  <tr key={s.key} data-tour={`setting:${s.key}`}>
                     <td>
                       {s.description}
                       <div className="small muted">

@@ -63,7 +63,7 @@ export function DashboardPage() {
   const chosen = done.find((t) => String(t.id) === experiment);
   const options = chosen && !matching.includes(chosen) ? [chosen, ...matching] : matching;
   const selector = (
-    <section className="card filter-card no-print experiment-selector" aria-label="Elección del experimento">
+    <section className="card filter-card no-print experiment-selector" aria-label="Elección del experimento" data-tour="panel-selector">
       <FilterSelect label="Experimento" value={experiment} onChange={setExperiment}>
         {/* Always first, never filtered out. */}
         <option value={REFERENCE}>Experimento de referencia (tesis)</option>
@@ -160,7 +160,7 @@ function ReferenceDashboard({ selector }: { selector: ReactNode }) {
       </PageHeader>
       {selector}
 
-      <section className="card filter-card no-print" aria-label="Filtros del panel">
+      <section className="card filter-card no-print" aria-label="Filtros del panel" data-tour="panel-filters">
         <FilterSelect label="Tarea" value={task} onChange={(v) => setTask(v as Task)}>
           <option value="binaria">Binaria (benigno / ataque)</option>
           <option value="multiclase">Multiclase (familias de ataque)</option>
@@ -187,6 +187,7 @@ function ReferenceDashboard({ selector }: { selector: ReactNode }) {
                 {TASK_LABEL[task]} · n = {int(cond?.size)} · {pct(cond?.attack_proportion, 0)} de ataque
               </h2>
               <Kpis rows={rows.filter((r) => ACTIVE_TYPES.includes(r.model.model_type))} avg={avg} />
+              <div data-tour="panel-metrics">
               <ComparisonTable
                 rows={rows}
                 avg={avg}
@@ -195,6 +196,7 @@ function ReferenceDashboard({ selector }: { selector: ReactNode }) {
                 selected={selectedRow?.model.version ?? null}
                 onSelect={setSelected}
               />
+              </div>
               {/* The 7 × 7 multiclass matrix gets the full width; the binary one shares the row. */}
               <div className={task === "binaria" ? "grid-2 row-gap" : "stack row-gap"}>
                 <Card

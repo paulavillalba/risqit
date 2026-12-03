@@ -345,6 +345,7 @@ export function Tabs<T extends string>({
           key={t.id}
           type="button"
           role="tab"
+          data-tour={`tab:${t.id}`}
           aria-selected={value === t.id}
           className={value === t.id ? "tab active" : "tab"}
           onClick={() => onChange(t.id)}

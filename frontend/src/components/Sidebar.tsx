@@ -50,6 +50,7 @@ export function Sidebar({
   return (
     <aside
       className={`sidebar sidebar-${mode} no-print`}
+      data-tour="sidebar"
       aria-label="Navegación principal"
       hidden={mode === "drawer-closed" || undefined}
     >
@@ -116,7 +117,7 @@ function AccordionGroup({
       <ul id={id} hidden={!open}>
         {group.items.map((i) => (
           <li key={i.path}>
-            <NavLink to={i.path} onClick={onNavigate}>
+            <NavLink to={i.path} onClick={onNavigate} data-tour={`nav:${i.path}`}>
               <i.icon aria-hidden="true" size={18} />
               <span>{i.label}</span>
             </NavLink>
@@ -153,6 +154,7 @@ function RailGroup({ group, current, onNavigate }: { group: NavGroup; current: b
         ref={button}
         type="button"
         className={current ? "rail-button current" : "rail-button"}
+        data-tour={`nav-group:${group.label}`}
         aria-label={group.label}
         title={group.label}
         aria-expanded={open}

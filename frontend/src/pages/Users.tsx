@@ -107,6 +107,14 @@ export function UsersPage() {
                           Sin correo
                         </Badge>
                       )}
+                      {u.google && (
+                        <>
+                          {" "}
+                          <Badge value="google" kind="info">
+                            Google
+                          </Badge>
+                        </>
+                      )}
                     </td>
                     <td>
                       <Badge value={u.profile.name} kind={u.profile.active ? "violet" : "neutral"}>
@@ -148,8 +156,14 @@ export function UsersPage() {
                           {
                             label: "Enviar correo de recuperación",
                             onSelect: () => setAction({ kind: "recovery", user: u }),
-                            disabled: !u.email || !u.active,
-                            hint: !u.email ? "El usuario no tiene correo" : !u.active ? "El usuario está desactivado" : undefined,
+                            disabled: !u.email || !u.active || u.has_password === false,
+                            hint: !u.email
+                              ? "El usuario no tiene correo"
+                              : !u.active
+                                ? "El usuario está desactivado"
+                                : u.has_password === false
+                                  ? "Entra con Google: no tiene contraseña que recuperar"
+                                  : undefined,
                           },
                           // Only for locked accounts (5 failed attempts): clears the lock and the counter.
                           ...(locked(u) ? [{ label: "Desbloquear", onSelect: () => setAction({ kind: "unlock", user: u }) }] : []),
