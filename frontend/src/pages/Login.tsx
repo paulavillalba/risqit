@@ -3,7 +3,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { ApiError, api, call } from "../api/client";
 import logoUrl from "../assets/brand/risqit-logo-transparente-para-fondos-oscuros.svg";
-import { AuthBackground } from "../components/AuthBackground";
+import { BlochSphere } from "../components/BlochSphere";
 import { useDocumentTitle } from "../components/chrome";
 import { NewPasswordFields, PasswordInput, useNewPassword } from "../components/password";
 import { ErrorBox, Notice, Segmented } from "../components/ui";
@@ -24,8 +24,9 @@ export const PASSWORD_POLICY =
 export const TAGLINE =
   "Plataforma de experimentación para comparar clasificadores clásicos y cuánticos simulados en la detección de intrusiones de red.";
 
-/** The public screens share the same dark card (always dark, whatever the app theme) over the
- * animated background; `wide` is the two-column card of "Crear cuenta". */
+/** The public screens share the same dark card (always dark, whatever the app theme) on the
+ * left and the Bloch sphere on the right (from 1024 px); `wide` is the two-column card of "Crear
+ * cuenta", which takes a bit more than half. */
 function AuthCard({
   label,
   children,
@@ -38,14 +39,14 @@ function AuthCard({
   wide?: boolean;
 }) {
   return (
-    <main className="login theme-dark">
-      <AuthBackground />
+    <main className={wide ? "login wide theme-dark" : "login theme-dark"}>
       <div className={wide ? "login-card wide" : "login-card"} role="region" aria-label={label}>
         <h1 className="sr-only">RisQit — {label}</h1>
         <img src={logoUrl} alt="RisQit" className="login-logo" />
         {lead && <p className="lead">{lead}</p>}
         {children}
       </div>
+      <BlochSphere />
     </main>
   );
 }

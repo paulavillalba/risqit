@@ -1,11 +1,11 @@
 // 03/12/2026 corrections: login with username or email and the new tagline, the guide's own
-// visual identity (tour, welcome, Ayuda), the "completá tu nombre" dialog for migrated accounts
-// and the animated background of the public screens. Users and texts are synthetic.
+// visual identity (tour, welcome, Ayuda) and the "completá tu nombre" dialog for migrated accounts.
+// Users and texts are synthetic.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { HelpPage } from "../pages/Help";
-import { LoginPage, RegisterPage, TAGLINE } from "../pages/Login";
+import { LoginPage, TAGLINE } from "../pages/Login";
 import { TourProvider } from "../tour/Tour";
 import { mockApi, renderWith, reply, synthMe } from "./helpers";
 
@@ -32,21 +32,6 @@ describe("pantallas públicas", () => {
       username: "ana@ejemplo.test",
       password: "una-contrasena-sintetica",
     });
-  });
-
-  test("el fondo animado es decorativo y está detrás de la tarjeta en todas las pantallas públicas", async () => {
-    mockApi(anonymous);
-    const { unmount } = renderWith(<LoginPage />, { path: "/login" });
-    await screen.findByLabelText("Usuario o correo");
-    let bg = screen.getByTestId("fondo-animado");
-    expect(bg.tagName).toBe("CANVAS");
-    expect(bg.getAttribute("aria-hidden")).toBe("true");
-    expect(bg.className).toBe("auth-background");
-    unmount();
-    renderWith(<RegisterPage />, { path: "/registro" });
-    await screen.findByLabelText("Nombre(s)");
-    bg = screen.getByTestId("fondo-animado");
-    expect(bg.getAttribute("aria-hidden")).toBe("true");
   });
 });
 

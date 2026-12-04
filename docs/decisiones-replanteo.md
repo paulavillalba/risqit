@@ -638,6 +638,8 @@ sigue rechazando una contraseña igual al usuario asignado.
 
 ### D41. Fondo animado de las pantallas públicas
 
+> **Reemplazada por D45:** la malla en perspectiva se quitó.
+
 `components/AuthBackground.tsx` dibuja en un `<canvas>` propio, sin bibliotecas (CSP estricta):
 
 - una malla curva en perspectiva, como un espacio-tiempo deformado, con un «pozo» que deriva
@@ -715,3 +717,35 @@ Capturas en `docs/capturas/`: `inicio-sesion.png`, `crear-cuenta.png` (1920 × 1
 `recorrido-paso.png`, `panel-tiempos.png` (pila de e2e, usuarios sintéticos; `make capturas`),
 `google-inicio-sesion.png` y `google-crear-cuenta.png` (instalación real, solo pantallas públicas).
 Pendiente de la autora: revisar el contrato 4.0.0 y probar el inicio con Google.
+
+## Pantallas públicas: formulario y esfera de Bloch (03/12/2026)
+
+### D45. Diseño partido con una esfera de Bloch
+
+Reemplaza a la malla de D41 (`AuthBackground.tsx`, eliminado) en todas las pantallas que usan la
+tarjeta pública, incluida «Elegí tu contraseña».
+
+- **Desde 1024 px:** formulario a la izquierda (42 %) y esfera a la derecha (58 %). «Crear cuenta»
+  usa 55/45 y conserva sus dos columnas.
+- **Menos de 1024 px:** solo el formulario. La esfera se oculta y no consume CPU.
+- **Pantallas bajas (hasta 860 px de alto):** espaciado más compacto, con el mismo contenido. Así
+  «Crear cuenta» y «Restablecer contraseña» entran en 1366 × 768 sin desplazarse.
+- **Tema claro:** el degradé de fondo es lavanda, como antes, con la esfera en tonos más oscuros;
+  el azul marino es el del tema oscuro. La tarjeta es siempre oscura, ahora opaca.
+
+**Animación** (`components/BlochSphere.tsx`, dibujo en `lib/bloch.ts`): canvas 2D propio, sin
+bibliotecas, con la CSP sin cambios.
+
+- Una vuelta cada 50 s; el vector de estado precesa alrededor de z con una nutación lenta. Es
+  decorativa: no representa ningún resultado ni el circuito del QSVC.
+- El puntero inclina la esfera hasta 15° y atrae apenas la punta del vector.
+- Hasta 60 cuadros por segundo y resolución topada en 2×. Se detiene con la pestaña oculta, y su
+  reloj también, así que al volver no salta.
+- `prefers-reduced-motion`: un único cuadro quieto, siempre el mismo.
+- El signo «⟩» se dibuja con trazos en las etiquetas y en «ris|q⟩it», porque las tipografías
+  incluidas no lo traen.
+
+**Verificación:** Vitest 99 pasaron; `npm run lint` sin errores; Playwright completo (Chromium,
+Firefox y Edge) 154 pasaron y 12 omitidas (capturas, solo a pedido). Capturas en `docs/capturas/`:
+`inicio-sesion.png` y `crear-cuenta.png` (oscuro), `inicio-sesion-claro.png` y
+`crear-cuenta-claro.png`. Las `google-*.png` son anteriores y muestran todavía la malla de D41.

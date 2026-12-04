@@ -1,5 +1,5 @@
 // Screenshots for the review of 03/12/2026, in docs/capturas/: the login, the registration form
-// (1920×1080) and one step of the guided tour, in the throwaway e2e stack with synthetic users.
+// (1920×1080, dark and light) and one step of the guided tour, in the throwaway e2e stack with synthetic users.
 // `make capturas`; skipped unless CAPTURAS=1. The "Continuar con Google" captures come from the
 // real installation (configured there), not from this stack.
 import { expect, test } from "@playwright/test";
@@ -10,20 +10,26 @@ test.use({ viewport: { width: 1920, height: 1080 } });
 test("capturas: inicio de sesión, crear cuenta y un paso del recorrido", async ({ page }) => {
   test.skip(!process.env.CAPTURAS, "solo con CAPTURAS=1 (make capturas)");
   test.setTimeout(120_000);
-  await page.goto("/login");
-  await expect(page.getByRole("button", { name: "Iniciar sesión" })).toBeVisible();
-  await page.mouse.move(1300, 420); // the mesh gathers under the pointer
-  await page.waitForTimeout(1500);
-  await page.screenshot({ path: "capturas/inicio-sesion.png" });
+  for (const [suffix, theme] of [
+    ["", "dark"],
+    ["-claro", "light"],
+  ]) {
+    await page.goto("/login");
+    await page.evaluate((t) => window.localStorage.setItem("risqit-theme", t), theme);
+    await page.reload();
+    await expect(page.getByRole("link", { name: "Crear cuenta" })).toBeVisible();
+    await page.waitForTimeout(3000); // a longer trail of the state vector
+    await page.screenshot({ path: `capturas/inicio-sesion${suffix}.png` });
 
-  await page.goto("/registro");
-  await page.getByLabel("Nombre(s)").fill("Ana Prueba");
-  await page.getByLabel("Apellido(s)").fill("Sintética Ejemplo");
-  await page.getByLabel("Correo").fill("ana.sintetica@ejemplo.test");
-  await page.getByLabel("Contraseña", { exact: true }).fill("frase sintetica de ejemplo");
-  await page.getByLabel("¿Para qué vas a usar la plataforma?").fill("Comparar clasificadores en un trabajo práctico (texto sintético).");
-  await page.waitForTimeout(1000);
-  await page.screenshot({ path: "capturas/crear-cuenta.png" });
+    await page.goto("/registro");
+    await page.getByLabel("Nombre(s)").fill("Ana Prueba");
+    await page.getByLabel("Apellido(s)").fill("Sintética Ejemplo");
+    await page.getByLabel("Correo").fill("ana.sintetica@ejemplo.test");
+    await page.getByLabel("Contraseña", { exact: true }).fill("frase sintetica de ejemplo");
+    await page.getByLabel("¿Para qué vas a usar la plataforma?").fill("Comparar clasificadores en un trabajo práctico (texto sintético).");
+    await page.waitForTimeout(3000);
+    await page.screenshot({ path: `capturas/crear-cuenta${suffix}.png` });
+  }
 
   await login(page, RESEARCHER);
   // Item 7 of the review: the Panel shows the TOTAL training time (CV search + final fit, plus

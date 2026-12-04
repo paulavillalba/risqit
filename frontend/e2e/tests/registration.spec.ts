@@ -1,8 +1,8 @@
 // Contracts 3.1.0 and 4.0.0 (RF-AUT-01, RF-AUT-04), in the three browsers: self-registration
 // with approval (register with names, no username → pending → an administrator approves with the
 // proposed username, edited → the user logs in with their email, without a forced password
-// change), the closed mode chosen in Configuración, and the layout of the wide two-column card
-// and the animated background. Synthetic users only.
+// change), the closed mode chosen in Configuración, and the layout of the public screens
+// (split with the Bloch sphere, wide two-column card). Synthetic users only.
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { ADMIN, dismissWelcome, login, logout, requirement, sidebar } from "./users";
 
@@ -162,21 +162,62 @@ test("crear cuenta: tarjeta ancha en dos columnas que entra sin desplazarse en 1
   expect(narrowRight.y).toBeGreaterThan(narrowLeft.y + narrowLeft.height - 1); // stacked
 });
 
-test("fondo animado de las pantallas públicas: se mueve; quieto con «reducir movimiento»", async ({ page }) => {
+for (const [width, height] of [
+  [1920, 1080],
+  [1366, 768],
+])
+  test(`pantallas públicas en ${width}×${height}: formulario completo sin desplazarse y esfera de Bloch a la derecha`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    for (const [path, label] of [
+      ["/login", "Inicio de sesión"],
+      ["/registro", "Crear cuenta"],
+    ]) {
+      await page.goto(path);
+      const card = page.getByRole("region", { name: label });
+      await expect(card.getByRole("link").last()).toBeVisible();
+      await expect(card).toBeInViewport({ ratio: 1 });
+      const overflow = await page.evaluate(() => [
+        document.documentElement.scrollHeight - window.innerHeight,
+        document.documentElement.scrollWidth - window.innerWidth,
+      ]);
+      expect(Math.max(...overflow), path).toBeLessThanOrEqual(0);
+      const form = (await card.boundingBox())!;
+      const sphere = (await page.getByTestId("esfera-bloch").boundingBox())!;
+      expect(sphere.x).toBeGreaterThanOrEqual(form.x + form.width); // side by side, no overlap
+      expect(sphere.width).toBeGreaterThan(400);
+      await expect(page.getByText("Compará clasificadores clásicos y cuánticos simulados con el mismo protocolo.")).toBeInViewport();
+    }
+  });
+
+test("pantallas públicas en el teléfono: solo el formulario, sin desplazamiento horizontal", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ["/login", "/registro"]) {
+    await page.goto(path);
+    await expect(page.locator(".login-card")).toBeVisible();
+    await expect(page.getByTestId("esfera-bloch")).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  }
+});
+
+test("esfera de Bloch: se mueve; quieta con «reducir movimiento»", async ({ page }) => {
+  const canvas = page.getByTestId("esfera-bloch");
+  const pixels = () => canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
   for (const path of ["/login", "/registro", "/recuperar", "/restablecer"]) {
     await page.goto(path);
-    await expect(page.getByTestId("fondo-animado")).toHaveAttribute("data-animated", "true");
+    await expect(canvas).toHaveAttribute("data-animated", "true");
   }
-  // the canvas is behind the card: it takes no space and no clicks
-  const canvas = page.getByTestId("fondo-animado");
-  expect(await canvas.evaluate((el) => getComputedStyle(el).position)).toBe("fixed");
-  expect(await canvas.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
+  const moving = await pixels();
+  await expect.poll(async () => (await pixels()) !== moving).toBe(true);
+
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/login");
-  await expect(page.getByTestId("fondo-animado")).toHaveAttribute("data-animated", "false");
-  // still frame: two captures a moment apart are identical
-  const first = await canvas.screenshot();
-  await page.mouse.move(400, 300);
+  await expect(canvas).toHaveAttribute("data-animated", "false");
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(300);
+  const still = await pixels();
+  await canvas.hover(); // the pointer does not move it either
   await page.waitForTimeout(600);
-  expect((await canvas.screenshot()).equals(first)).toBe(true);
+  expect(await pixels()).toBe(still);
 });
