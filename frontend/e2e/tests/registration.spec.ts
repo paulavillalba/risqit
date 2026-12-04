@@ -46,6 +46,8 @@ test("registro con aprobación: crear cuenta → pendiente → el administrador 
   await page.getByLabel("Contraseña", { exact: true }).fill(OWN);
   await page.getByLabel("Repetí la contraseña nueva").fill(OWN);
   await expect(requirement(page, "Las dos contraseñas coinciden")).toHaveClass("check-ok");
+  await expect(requirement(page, "nombre de usuario")).toHaveCount(0); // they do not choose one
+  await expect(page.locator("body")).not.toContainText("servidor");
   const send = page.getByRole("button", { name: "Enviar solicitud" });
   await expect(send).toBeDisabled(); // the reason is required
   await page.getByLabel("¿Para qué vas a usar la plataforma?").fill(REASON);

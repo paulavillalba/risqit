@@ -39,7 +39,7 @@ const GENERIC: Record<number, string> = {
   409: "Conflicto con el estado actual.",
   413: "El archivo supera el tamaño máximo.",
   422: "Los datos no son válidos.",
-  503: "El servicio no está disponible en este momento.",
+  503: "RisQit no está disponible en este momento.",
 };
 
 /** Turn any API error body into an ApiError (FastAPI detail string, our {message, errors}
@@ -90,7 +90,7 @@ export async function call<T>(
   try {
     result = await promise;
   } catch {
-    throw new ApiError(0, "No se pudo conectar con el servidor.");
+    throw new ApiError(0, "No se pudo conectar con RisQit. Revisá tu conexión y volvé a intentar.");
   }
   const { data, error, response } = result;
   if (!response.ok) throw toApiError(response.status, error);
@@ -108,7 +108,7 @@ export async function rawRequest<T>(
   try {
     response = await fetch(url, { method, body, headers, credentials: "same-origin" });
   } catch {
-    throw new ApiError(0, "No se pudo conectar con el servidor.");
+    throw new ApiError(0, "No se pudo conectar con RisQit. Revisá tu conexión y volvé a intentar.");
   }
   if (response.status === 401) onUnauthorized();
   const text = await response.text();

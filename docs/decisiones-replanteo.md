@@ -632,9 +632,8 @@ Tarjeta de 840 px en dos columnas: nombre(s), apellido(s) y correo a la izquierd
 confirmación y la lista de requisitos a la derecha; el motivo a lo ancho. Entra sin desplazarse en
 1920 × 1080 (lo verifica Playwright). Por debajo de 760 px se apila en una columna. El orden del
 DOM es el de lectura, así que el orden de tabulación no cambia. Las etiquetas y los errores siguen
-junto a cada campo. El chequeo «no es igual al nombre de usuario» queda como aviso neutro («lo
-comprueba el servidor al guardar»), porque la persona no conoce todavía su usuario. El servicio
-sigue rechazando una contraseña igual al usuario asignado.
+junto a cada campo. La lista no incluye «no es igual a tu nombre de usuario», porque la persona no
+elige su usuario (ver D46).
 
 ### D41. Fondo animado de las pantallas públicas
 
@@ -749,3 +748,20 @@ bibliotecas, con la CSP sin cambios.
 Firefox y Edge) 154 pasaron y 12 omitidas (capturas, solo a pedido). Capturas en `docs/capturas/`:
 `inicio-sesion.png` y `crear-cuenta.png` (oscuro), `inicio-sesion-claro.png` y
 `crear-cuenta-claro.png`. Las `google-*.png` son anteriores y muestran todavía la malla de D41.
+
+### D46. Textos de la lista de requisitos de la contraseña
+
+La interfaz no menciona detalles internos («lo comprueba el servidor al guardar» se quitó).
+
+- **Crear cuenta:** sin el requisito del nombre de usuario. El servicio sigue comparando con el
+  usuario reservado; si coinciden, el error aparece junto al campo de la contraseña. El registro
+  con Google no pide contraseña.
+- **Mi cuenta, cambio obligatorio y restablecer:** «No es igual a tu nombre de usuario», con ✓ o ✗
+  en vivo. En los formularios del administrador dice «al nombre de usuario».
+- **Restablecer con el enlace o escribiendo el correo:** la pantalla no conoce el usuario, y
+  mostrarlo revelaría datos de la cuenta. El requisito no aparece y el servicio lo controla, con el
+  mismo error junto al campo.
+- **Lista de contraseñas comunes que no se pudo cargar:** el requisito no aparece y el servicio lo
+  controla.
+- **Límite conocido:** si quien aprueba cambia el usuario propuesto, no se lo compara con la
+  contraseña, porque avisarle la revelaría.

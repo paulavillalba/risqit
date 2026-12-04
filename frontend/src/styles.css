@@ -916,6 +916,7 @@ details summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; mar
 .password-input .password-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
 .new-password .field { margin-bottom: 8px; }
 .strength { display: grid; gap: 4px; margin: 0 0 12px; font-size: 0.82rem; }
+.password-error { margin: -4px 0 8px; }
 .strength-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .strength-bar span { height: 6px; border-radius: 3px; background: var(--border-strong); }
 .strength[data-level="1"] .strength-bar span.on { background: var(--bad); }

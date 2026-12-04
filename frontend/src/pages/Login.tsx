@@ -5,7 +5,7 @@ import { ApiError, api, call } from "../api/client";
 import logoUrl from "../assets/brand/risqit-logo-transparente-para-fondos-oscuros.svg";
 import { BlochSphere } from "../components/BlochSphere";
 import { useDocumentTitle } from "../components/chrome";
-import { NewPasswordFields, PasswordInput, useNewPassword } from "../components/password";
+import { isSameAsUsername, NewPasswordFields, PasswordInput, SAME_AS_USERNAME, useNewPassword } from "../components/password";
 import { ErrorBox, Notice, Segmented } from "../components/ui";
 import { clearSessionExpired, sessionExpired, useAuth } from "../lib/auth";
 import { homePath } from "../lib/nav";
@@ -16,9 +16,6 @@ export const FORCED_CHANGE_PATH = "/elegir-contrasena";
 export function landingPath(me: { permissions: string[]; must_change_password?: boolean }): string {
   return me.must_change_password ? FORCED_CHANGE_PATH : homePath(me.permissions);
 }
-
-export const PASSWORD_POLICY =
-  "Mínimo 12 caracteres, sin reglas de composición; no puede ser una contraseña común ni igual al nombre de usuario.";
 
 /** What RisQit is, in one line (login screen and welcome). */
 export const TAGLINE =
@@ -342,7 +339,8 @@ export function RegisterPage() {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ state: string; message: string; username?: string | null } | null>(null);
-  const pw = useNewPassword(null);
+  const pw = useNewPassword(null); // RisQit assigns the username
+  const passwordError = isSameAsUsername(error) ? SAME_AS_USERNAME : undefined;
   const reasonLength = reason.trim().length;
   const ready =
     pw.ready && !!given.trim() && !!surnames.trim() && !!email.trim() && reasonLength > 0 && reasonLength <= REASON_MAX;
@@ -416,11 +414,19 @@ export function RegisterPage() {
             </div>
           </div>
           <div className="register-column">
-            <NewPasswordFields {...pw.fields} label="Contraseña" />
+            <NewPasswordFields
+              {...pw.fields}
+              setPassword={(v) => {
+                pw.fields.setPassword(v);
+                if (passwordError) setError(null);
+              }}
+              error={passwordError}
+              label="Contraseña"
+            />
           </div>
         </div>
         <ReasonField id="reg-reason" reason={reason} onChange={setReason} />
-        <ErrorBox error={error} />
+        {!passwordError && <ErrorBox error={error} />}
         <div className="register-actions">
           <button type="submit" disabled={busy || !ready}>
             {busy ? "Enviando…" : mode === "abierto" ? "Crear cuenta" : "Enviar solicitud"}
@@ -617,9 +623,10 @@ export function ResetPage() {
   const [busy, setBusy] = useState(false);
   const useLink = method === "enlace" && !!token;
   // The username is known only when it was typed (not an email address, not the link).
-  const knownUser = !useLink && identifier.trim() && !identifier.includes("@") ? identifier.trim() : null;
+  const knownUser = useLink || identifier.includes("@") ? null : identifier.trim();
   const pw = useNewPassword(knownUser);
   const password = pw.password;
+  const passwordError = isSameAsUsername(error) ? SAME_AS_USERNAME : undefined;
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!pw.ready) return;
@@ -687,8 +694,15 @@ export function ResetPage() {
             </div>
           </>
         )}
-        <NewPasswordFields {...pw.fields} />
-        <ErrorBox error={error} />
+        <NewPasswordFields
+          {...pw.fields}
+          setPassword={(v) => {
+            pw.fields.setPassword(v);
+            if (passwordError) setError(null);
+          }}
+          error={passwordError}
+        />
+        {!passwordError && <ErrorBox error={error} />}
         <button type="submit" disabled={busy || !pw.ready}>
           {busy ? "Guardando…" : "Guardar contraseña"}
         </button>
@@ -712,7 +726,7 @@ export function ForcedChangePage() {
   const [current, setCurrent] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const pw = useNewPassword(me?.username ?? null, current);
+  const pw = useNewPassword(me?.username ?? null, { current });
   if (loading) return null;
   if (!me) return <Navigate to="/login" replace />;
   if (!me.must_change_password) return <Navigate to={homePath(me.permissions)} replace />;

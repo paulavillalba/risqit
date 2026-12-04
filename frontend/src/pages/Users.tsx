@@ -343,7 +343,7 @@ function Approve({
           onChange={setUsername}
           excludeId={user.id}
           onValidity={setUsernameOk}
-          hint="Propuesto por la regla (apellido + inicial del nombre). Podés cambiarlo; se le envía por correo al aprobar."
+          hint="Se arma con el apellido y la inicial del nombre. Podés cambiarlo; se le envía por correo al aprobar."
         />
         <Field label="Perfil" hint="Investigador por defecto. Solo podés asignar perfiles con permisos que tenés.">
           <select value={profileId} onChange={(e) => setProfileId(e.target.value)} required>
@@ -419,7 +419,7 @@ function UserForm({
   const username = user ? user.username : (typedUsername ?? suggestion.data?.username ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
   const [profileId, setProfileId] = useState(user ? String(user.profile.id) : "");
-  const pw = useNewPassword(username || null);
+  const pw = useNewPassword(username, { other: true });
   const password = pw.password;
   const namesReady = !!given.trim() && !!surnames.trim();
   const save = useMutation({
@@ -558,7 +558,7 @@ function UserForm({
 
 function PasswordForm({ user, onClose, onDone }: { user: User; onClose: () => void; onDone: (m: string) => void }) {
   const qc = useQueryClient();
-  const pw = useNewPassword(user.username);
+  const pw = useNewPassword(user.username, { other: true });
   const save = useMutation({
     mutationFn: () =>
       call(api.PATCH("/api/users/{user_id}", { params: { path: { user_id: user.id } }, body: { password: pw.password } })),

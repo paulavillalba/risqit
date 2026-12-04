@@ -442,7 +442,7 @@ def change_password(body: PasswordChange, request: Request, ctx: CurrentSession,
             "La contraseña nueva tiene que ser distinta de la actual.",
         )
     try:
-        passwords.check_policy(body.new_password, user.username)
+        passwords.check_policy(body.new_password, user.username, own=True)
     except passwords.PasswordPolicyError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     forced = user.must_change_password

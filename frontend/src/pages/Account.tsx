@@ -39,7 +39,7 @@ export function AccountPage() {
   // A name can be corrected but not cleared; accounts still without one may save other data.
   const namesReady = !(me?.given_names && !given.trim()) && !(me?.surnames && !surnames.trim());
   const [current, setCurrent] = useState("");
-  const pw = useNewPassword(me?.username ?? null, current);
+  const pw = useNewPassword(me?.username ?? null, { current });
   const change = useMutation({
     mutationFn: () =>
       call(api.POST("/api/auth/password", { body: { current_password: current, new_password: pw.password } })),

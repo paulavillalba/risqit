@@ -33,7 +33,9 @@ def common_passwords() -> frozenset[str]:
     )
 
 
-def check_policy(password: str, username: str | None = None) -> None:
+def check_policy(password: str, username: str | None = None, *, own: bool = False) -> None:
+    """`own`: the person sets their own password (the message says "tu nombre de usuario", and
+    frontend/src/components/password.tsx recognizes it to show it next to the field)."""
     if len(password) < MIN_LENGTH:
         raise PasswordPolicyError(f"La contraseña debe tener al menos {MIN_LENGTH} caracteres.")
     if len(password) > MAX_LENGTH:
@@ -42,7 +44,8 @@ def check_policy(password: str, username: str | None = None) -> None:
     if lowered in common_passwords():
         raise PasswordPolicyError("Esa contraseña es demasiado común. Elegí otra.")
     if username and lowered == username.lower():
-        raise PasswordPolicyError("La contraseña no puede ser igual al nombre de usuario.")
+        whose = "a tu" if own else "al"
+        raise PasswordPolicyError(f"La contraseña no puede ser igual {whose} nombre de usuario.")
 
 
 def hash_password(password: str) -> str:

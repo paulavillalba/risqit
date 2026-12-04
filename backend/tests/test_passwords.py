@@ -19,6 +19,10 @@ def test_rejects_common_passwords_case_insensitively(pw):
 def test_rejects_password_equal_to_username():
     with pytest.raises(PasswordPolicyError, match="nombre de usuario"):
         check_policy("synthetic.user", "Synthetic.User")
+    with pytest.raises(PasswordPolicyError) as own:
+        check_policy("synthetic.user", "Synthetic.User", own=True)
+    # frontend/src/components/password.tsx (SAME_AS_USERNAME) recognizes this exact text
+    assert str(own.value) == "La contraseña no puede ser igual a tu nombre de usuario."
 
 
 def test_rejects_absurdly_long_passwords():

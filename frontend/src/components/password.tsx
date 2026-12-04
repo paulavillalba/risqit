@@ -7,6 +7,7 @@
 // still the authority and validates everything again.
 import { Check, Eye, EyeOff, X } from "lucide-react";
 import { useEffect, useId, useState, type InputHTMLAttributes } from "react";
+import { ApiError } from "../api/client";
 
 export const MIN_LENGTH = 12;
 export const MAX_LENGTH = 128;
@@ -44,7 +45,7 @@ function loadCommon(): Promise<Set<string>> {
   return cache;
 }
 
-/** null while loading; "error" if it could not be loaded (the server still checks). */
+/** null while loading; "error" if it could not be loaded (the server still checks it). */
 export function useCommonPasswords(): Set<string> | null | "error" {
   const [list, setList] = useState<Set<string> | null | "error">(null);
   useEffect(() => {
@@ -67,7 +68,7 @@ export interface PasswordCheck {
   id: "length" | "common" | "username" | "different" | "match";
   label: string;
   state: CheckState;
-  /** Extra text when the state is unknown (e.g. "lo comprueba el servidor"). */
+  /** Extra text next to the label, in plain words. */
   note?: string;
 }
 export type Strength = "Débil" | "Aceptable" | "Fuerte";
@@ -78,12 +79,16 @@ export function checkPassword({
   username,
   common,
   current,
+  other = false,
 }: {
   password: string;
   repeat: string;
-  /** Unknown (e.g. recovery by email address): the check is left to the server. */
+  /** null if the person does not know it yet (registration) or this screen does not (recovery by
+   * link or email): there is no such item, and the server checks it. */
   username: string | null;
   common: Set<string> | null | "error";
+  /** An administrator sets someone else's password. */
+  other?: boolean;
   /** Given when the current password is known (change it): the new one must differ. */
   current?: string;
 }): { checks: PasswordCheck[]; ready: boolean; strength: Strength } {
@@ -96,26 +101,20 @@ export function checkPassword({
       state: password.length >= MIN_LENGTH && password.length <= MAX_LENGTH ? "ok" : "fail",
       note: password.length > MAX_LENGTH ? `como máximo ${MAX_LENGTH}` : undefined,
     },
-    {
+  ];
+  if (common !== "error")
+    checks.push({
       id: "common",
       label: "No es una contraseña común",
-      state:
-        common === "error"
-          ? "unknown"
-          : common === null
-            ? "unknown"
-            : !empty && !common.has(lowered)
-              ? "ok"
-              : "fail",
-      note: common === "error" ? "lo comprueba el servidor al guardar" : common === null ? "comprobando…" : undefined,
-    },
-    {
+      state: common === null ? "unknown" : !empty && !common.has(lowered) ? "ok" : "fail",
+      note: common === null ? "comprobando…" : undefined,
+    });
+  if (username !== null)
+    checks.push({
       id: "username",
-      label: "No es igual al nombre de usuario",
-      state: username === null ? "unknown" : !empty && lowered !== username.trim().toLowerCase() ? "ok" : "fail",
-      note: username === null ? "lo comprueba el servidor al guardar" : undefined,
-    },
-  ];
+      label: other ? "No es igual al nombre de usuario" : "No es igual a tu nombre de usuario",
+      state: !empty && lowered !== username.trim().toLowerCase() ? "ok" : "fail",
+    });
   if (current !== undefined)
     checks.push({
       id: "different",
@@ -127,8 +126,7 @@ export function checkPassword({
     label: "Las dos contraseñas coinciden",
     state: !empty && password === repeat ? "ok" : "fail",
   });
-  // Unknown is blocking only while the list is still loading.
-  const ready = checks.every((c) => c.state === "ok" || (c.state === "unknown" && !(c.id === "common" && common === null)));
+  const ready = checks.every((c) => c.state === "ok"); // also waits for the list to load
   const base = checks.filter((c) => c.id === "length" || c.id === "common" || c.id === "username");
   const strength: Strength = base.some((c) => c.state === "fail")
     ? "Débil"
@@ -137,6 +135,11 @@ export function checkPassword({
       : "Aceptable";
   return { checks, ready, strength };
 }
+
+/** The server's answer when the password equals a username this screen does not know
+ * (app/security/passwords.py): shown next to the password field. */
+export const SAME_AS_USERNAME = "La contraseña no puede ser igual a tu nombre de usuario.";
+export const isSameAsUsername = (error: unknown) => error instanceof ApiError && error.message === SAME_AS_USERNAME;
 
 // --- components ------------------------------------------------------------------------------------
 
@@ -205,8 +208,10 @@ export function NewPasswordFields({
   setRepeat,
   username,
   current,
+  other,
   label = "Contraseña nueva",
   common,
+  error,
 }: {
   password: string;
   setPassword: (v: string) => void;
@@ -214,11 +219,14 @@ export function NewPasswordFields({
   setRepeat: (v: string) => void;
   username: string | null;
   current?: string;
+  other?: boolean;
   label?: string;
   common: Set<string> | null | "error";
+  /** Error of the password field itself. */
+  error?: string;
 }) {
   const id = useId();
-  const { checks, strength } = checkPassword({ password, repeat, username, common, current });
+  const { checks, strength } = checkPassword({ password, repeat, username, common, current, other });
   const level = password ? STRENGTH_LEVEL[strength] : 0;
   return (
     <div className="new-password">
@@ -227,9 +235,15 @@ export function NewPasswordFields({
         value={password}
         onChange={setPassword}
         autoComplete="new-password"
-        describedBy={`${id}-checks ${id}-strength`}
+        describedBy={`${error ? `${id}-error ` : ""}${id}-checks ${id}-strength`}
+        aria-invalid={error ? true : undefined}
         required
       />
+      {error && (
+        <p className="password-error error-text small" id={`${id}-error`} role="alert">
+          {error}
+        </p>
+      )}
       <div className="strength" id={`${id}-strength`} data-level={level}>
         <div className="strength-bar" aria-hidden="true">
           {[1, 2, 3].map((i) => (
@@ -270,11 +284,11 @@ export function NewPasswordFields({
 
 /** State + checks for a new-password form: `fields` goes to <NewPasswordFields>, `ready`
  * enables the submit button. */
-export function useNewPassword(username: string | null, current?: string) {
+export function useNewPassword(username: string | null, { current, other }: { current?: string; other?: boolean } = {}) {
   const common = useCommonPasswords();
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
-  const { ready } = checkPassword({ password, repeat, username, common, current });
+  const { ready } = checkPassword({ password, repeat, username, common, current, other });
   return {
     password,
     ready,
@@ -282,6 +296,6 @@ export function useNewPassword(username: string | null, current?: string) {
       setPassword("");
       setRepeat("");
     },
-    fields: { password, setPassword, repeat, setRepeat, username, current, common },
+    fields: { password, setPassword, repeat, setRepeat, username, current, other, common },
   };
 }

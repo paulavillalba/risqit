@@ -172,6 +172,7 @@ def test_same_password_policy_and_required_fields(client, db):
     # the policy compares with the username RisQit assigns
     same = register(client, "Evasintlarga", password="evasintlargap")
     assert same.status_code == 422
+    assert same.json()["detail"] == "La contraseña no puede ser igual a tu nombre de usuario."
     assert register(client, "Evasint", reason="   ").status_code == 422
     assert register(client, "Evasint", reason="x" * 501).status_code == 422
     assert register(client, "Evasint", email="no-es-un-correo").status_code == 422

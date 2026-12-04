@@ -42,7 +42,7 @@ export function UsernameField({
   onChange,
   excludeId,
   onValidity,
-  hint = "Propuesto por la regla (apellido + inicial del nombre). Podés cambiarlo.",
+  hint = "Se arma con el apellido y la inicial del nombre. Podés cambiarlo.",
 }: {
   value: string;
   onChange: (v: string) => void;

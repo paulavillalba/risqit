@@ -52,6 +52,9 @@ describe("crear cuenta", () => {
     // the same live checklist as every new password
     const checks = screen.getByRole("list", { name: "Requisitos de la contraseña" });
     await waitFor(() => expect(within(checks).queryAllByText(/no cumple/).length).toBe(0));
+    // without the username item (the person does not choose one) nor implementation details
+    expect(within(checks).getAllByRole("listitem").map((li) => li.dataset.check)).toEqual(["length", "common", "match"]);
+    expect(document.body.textContent).not.toMatch(/servidor/i);
     expect(screen.getByText(new RegExp(`${REASON.length} de 500 caracteres`))).toBeTruthy();
     await waitFor(() => expect((submit as HTMLButtonElement).disabled).toBe(false));
     await user.click(submit);
@@ -110,6 +113,28 @@ describe("crear cuenta", () => {
     await user.paste("x".repeat(501));
     expect((submit as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/501 de 500 caracteres/).className).toContain("error-text");
+  });
+
+  test("una contraseña igual al usuario asignado se informa junto al campo", async () => {
+    const message = "La contraseña no puede ser igual a tu nombre de usuario.";
+    mockApi({
+      "GET /common-passwords.txt": COMMON,
+      "GET /api/auth/me": reply(401, { detail: "x" }),
+      "GET /api/auth/registration": { mode: "con_aprobacion" },
+      "POST /api/auth/register": reply(422, { detail: message }),
+    });
+    const user = userEvent.setup();
+    renderWith(<RegisterPage />, { path: "/registro" });
+    const submit = await screen.findByRole("button", { name: "Enviar solicitud" });
+    await fillForm(user);
+    await waitFor(() => expect((submit as HTMLButtonElement).disabled).toBe(false));
+    await user.click(submit);
+    const error = await screen.findByText(message);
+    const field = screen.getByLabelText("Contraseña");
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(field.getAttribute("aria-describedby")).toContain(error.id);
+    await user.type(field, "x"); // correcting it hides the error
+    expect(screen.queryByText(message)).toBeNull();
   });
 
   test("muestra el error del servicio (correo en uso)", async () => {

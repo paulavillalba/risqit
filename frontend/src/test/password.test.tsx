@@ -42,11 +42,19 @@ test("checkPassword: los requisitos, el bloqueo y la seguridad estimada", () => 
   // Changing it: must differ from the current one.
   r = checkPassword({ ...base, password: "una frase larga", repeat: "una frase larga", current: "una frase larga" });
   expect(states(r).different).toBe("fail");
-  // While the list loads the button stays disabled; if it cannot load, the server decides.
+  // Own password or someone else's (administrator); without a known username there is no item.
+  const label = (r: ReturnType<typeof checkPassword>) => r.checks.find((c) => c.id === "username")?.label;
+  const good = { ...base, password: "una frase larga", repeat: "una frase larga" };
+  expect(label(checkPassword(good))).toBe("No es igual a tu nombre de usuario");
+  expect(label(checkPassword({ ...good, other: true }))).toBe("No es igual al nombre de usuario");
+  r = checkPassword({ ...good, username: null });
+  expect(label(r)).toBeUndefined();
+  expect(r.ready).toBe(true);
+  // While the list loads the button stays disabled; if it cannot load, the item is not shown.
   expect(checkPassword({ ...base, common: null, password: "una frase larga", repeat: "una frase larga" }).ready).toBe(false);
   const offline = checkPassword({ ...base, common: "error", password: "una frase larga", repeat: "una frase larga" });
   expect(offline.ready).toBe(true);
-  expect(offline.checks.find((c) => c.id === "common")!.state).toBe("unknown");
+  expect(offline.checks.map((c) => c.id)).toEqual(["length", "username", "match"]);
 });
 
 function Form() {
@@ -119,6 +127,7 @@ test("con el cambio pendiente, cualquier pantalla lleva a «Elegí tu contraseñ
   await userEvent.type(screen.getByLabelText("Repetí la contraseña nueva"), "frase inicial sintetica");
   const list = screen.getByRole("list", { name: "Requisitos de la contraseña" });
   expect(within(list).getByText(/Es distinta de la actual/).closest("li")!.className).toBe("check-fail");
+  expect(within(list).getByText("No es igual a tu nombre de usuario").closest("li")!.className).toBe("check-ok");
   expect(save).toHaveProperty("disabled", true);
   expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeTruthy();
 

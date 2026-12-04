@@ -178,7 +178,7 @@ def register(
             )
         username = usernames.suggest(db, given, family)
         try:
-            passwords.check_policy(password, username)
+            passwords.check_policy(password, username, own=True)
         except passwords.PasswordPolicyError as exc:
             raise RegistrationError(422, str(exc)) from exc
         motive = normalize_reason(reason, required=True)

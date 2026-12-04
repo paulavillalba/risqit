@@ -65,6 +65,9 @@ test("cambio obligatorio: alta por el administrador, nada más disponible hasta 
   await user.getByLabel("Repetí la contraseña nueva").fill(INITIAL);
   await expect(requirement(user, "Es distinta de la actual")).toHaveClass("check-fail");
   await expect(user.getByRole("button", { name: "Guardar y continuar" })).toBeDisabled();
+  await expect(requirement(user, "No es igual a tu nombre de usuario")).toHaveClass("check-ok");
+  await user.getByLabel("Contraseña nueva", { exact: true }).fill(username);
+  await expect(requirement(user, "No es igual a tu nombre de usuario")).toHaveClass("check-fail");
   await chooseOwnPassword(user, INITIAL, OWN);
   expect((await user.request.get("/api/history")).status()).toBe(200);
   await logout(user);

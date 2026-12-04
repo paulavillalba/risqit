@@ -208,7 +208,7 @@ def reset_password(
                 clear(user)
                 raise fail("codigo_incorrecto_invalidada", user)
             raise fail("codigo_incorrecto", user)
-    passwords.check_policy(new_password, user.username)  # raises PasswordPolicyError
+    passwords.check_policy(new_password, user.username, own=True)  # raises PasswordPolicyError
     user.password_hash = passwords.hash_password(new_password)
     user.failed_attempts = 0
     user.locked_until = None

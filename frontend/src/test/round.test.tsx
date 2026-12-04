@@ -55,6 +55,11 @@ test("restablecer con el código manda usuario, código sin espacios y contrase�
   );
   expect(document.title).toBe("RisQit · Restablecer contraseña");
   expect((screen.getByLabelText("Usuario o correo") as HTMLInputElement).value).toBe("synthetic-ana");
+  // known username: checked live, like the other requirements
+  const usernameItem = () => screen.getByText("No es igual a tu nombre de usuario").closest("li")!.className;
+  await userEvent.type(screen.getByLabelText("Contraseña nueva"), "Synthetic-Ana");
+  expect(usernameItem()).toBe("check-fail");
+  await userEvent.clear(screen.getByLabelText("Contraseña nueva"));
   await userEvent.type(screen.getByLabelText("Código de 6 dígitos"), "123 456");
   await userEvent.type(screen.getByLabelText("Contraseña nueva"), "frase-sintetica-larga");
   await userEvent.type(screen.getByLabelText("Repetí la contraseña nueva"), "frase-sintetica-larga");
@@ -74,6 +79,7 @@ test("restablecer con el enlace usa el token de la dirección", async () => {
   await userEvent.type(screen.getByLabelText("Contraseña nueva"), "frase-sintetica-larga");
   await userEvent.type(screen.getByLabelText("Repetí la contraseña nueva"), "otra-frase-distinta");
   const checks = screen.getByRole("list", { name: "Requisitos de la contraseña" });
+  expect(within(checks).queryByText(/nombre de usuario/)).toBeNull(); // the link does not say it
   expect(within(checks).getByText(/Las dos contraseñas coinciden/).closest("li")!.className).toBe("check-fail");
   expect(screen.getByRole("button", { name: "Guardar contraseña" })).toHaveProperty("disabled", true);
   await userEvent.clear(screen.getByLabelText("Repetí la contraseña nueva"));
