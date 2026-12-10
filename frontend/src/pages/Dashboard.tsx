@@ -1,5 +1,6 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import {
   Bar,
   BarChart,
@@ -15,6 +16,7 @@ import {
 import { api, call, type Schemas } from "../api/client";
 import { withQuery } from "../api/client";
 import { F1Curves, Heatmap, ImportanceChart } from "../components/charts";
+import { EvolutionCard } from "../components/Evolution";
 import { ModelParams } from "../components/ModelParams";
 import { ExportMenu } from "../components/overlays";
 import { ConfusionMatrix } from "../components/results";
@@ -27,6 +29,7 @@ import {
   PrintButton,
   QueryState,
   Segmented,
+  Tabs,
   MetricLabel,
 } from "../components/ui";
 import type { MetricKey } from "../lib/metricHelp";
@@ -43,10 +46,34 @@ const ACTIVE_TYPES = ["rf", "xgb", "qsvc"];
 /** Contract 5.0.0: «Evaluación de modelos». The reference experiment's results (version 1 of
  * every model), read-only, on the common test set of 10,000 flows. */
 export function DashboardPage() {
-  return <ReferenceDashboard />;
+  const [params, setParams] = useSearchParams();
+  const view: View = params.get("vista") === "evolucion" ? "evolucion" : "referencia";
+  const tabs = (
+    <Tabs<View>
+      tabs={[
+        { id: "referencia", label: "Experimento de referencia" },
+        { id: "evolucion", label: "Evolución y evaluación en vivo" },
+      ]}
+      value={view}
+      onChange={(v) => setParams(v === "evolucion" ? { vista: v } : {}, { replace: true })}
+    />
+  );
+  if (view === "referencia") return <ReferenceDashboard tabs={tabs} />;
+  return (
+    <>
+      <PageHeader
+        title="Evaluación de modelos"
+        description="Versiones de cada modelo multiclase activo y su desempeño en vivo sobre el tráfico simulado"
+      />
+      {tabs}
+      <EvolutionCard />
+    </>
+  );
 }
 
-function ReferenceDashboard() {
+type View = "referencia" | "evolucion";
+
+function ReferenceDashboard({ tabs }: { tabs: ReactNode }) {
   const [task, setTask] = useState<Task>("binaria");
   const [condition, setCondition] = useState<string>("");
   const [avg, setAvg] = useState<"macro" | "micro">("macro");
@@ -101,6 +128,7 @@ function ReferenceDashboard() {
         <PrintButton />
       </PageHeader>
 
+      {tabs}
       <section className="card filter-card no-print" aria-label="Filtros del panel" data-tour="panel-filters">
         <FilterSelect label="Tarea" value={task} onChange={(v) => setTask(v as Task)}>
           <option value="binaria">Binaria (benigno / ataque)</option>

@@ -86,7 +86,7 @@ for (const theme of THEMES) {
     await expectAccessible(page, "login con error");
   });
 
-  test(`contraste WCAG AA (${theme}): recuperación, Mi cuenta, Clasificar, Usuarios, Configuración, Panel de operaciones, Alertas y Evaluación`, async ({ page }) => {
+  test(`contraste WCAG AA (${theme}): recuperación, Mi cuenta, Clasificar, Usuarios y Configuración`, async ({ page }) => {
     test.setTimeout(120_000);
     await setTheme(page, theme);
     await page.goto("/restablecer?usuario=e2e-nadie");
@@ -116,6 +116,13 @@ for (const theme of THEMES) {
     await page.goto("/admin/configuracion");
     await expect(page.getByRole("heading", { name: "Correo" })).toBeVisible();
     await expectAccessible(page, "Configuración");
+  });
+
+  // Shorter tests, one per group of screens (each failure points at fewer screens).
+  test(`contraste WCAG AA (${theme}): Panel de operaciones, Alertas y Evaluación`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await setTheme(page, theme);
+    await login(page, ADMIN);
     await page.goto("/panel");
     await expect(page.getByText("Alertas abiertas")).toBeVisible();
     await expectAccessible(page, "Panel de operaciones");
@@ -126,6 +133,15 @@ for (const theme of THEMES) {
     await page.goto("/evaluacion");
     await expect(page.getByRole("table", { name: /^Matriz de confusión/ })).toBeVisible();
     await expectAccessible(page, "Evaluación de modelos");
+  });
+
+  test(`contraste WCAG AA (${theme}): Evolución y evaluación en vivo`, async ({ page }) => {
+    await setTheme(page, theme);
+    await login(page, ADMIN);
+    await page.goto("/evaluacion?vista=evolucion");
+    await expect(page.getByRole("table", { name: "Evolución de los modelos" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expectAccessible(page, "Evolución y evaluación en vivo");
   });
 }
 

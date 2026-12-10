@@ -59,3 +59,55 @@ test("lanza solo los clásicos y compara con el activo; el modelo nuevo se activ
   });
 });
 
+// Item 10: evolution of the models (synthetic values).
+const EVOLUTION = [
+  {
+    model_type: "rf", display_name: "Random Forest", condition: "multiclass_n2000_p50",
+    versions: [
+      {
+        number: 1, version: "rf-multiclass_n2000_p50-synthetic", retraining_id: null, verdicts: null, f1_macro: 0.8,
+        accuracy: 0.9, registered_at: "2026-12-01T10:00:00Z", activated_at: "2026-12-01T10:00:00Z", active: false,
+        artifact_verified: true,
+      },
+      {
+        number: 2, version: "rf-multiclass_n2000_p50-reentrenamiento4", retraining_id: 4, verdicts: 21, f1_macro: 0.81,
+        accuracy: 0.9, registered_at: "2026-12-09T10:00:00Z", activated_at: "2026-12-09T11:00:00Z", active: true,
+        artifact_verified: true,
+      },
+      {
+        number: 3, version: "rf-multiclass_n2000_p50-reentrenamiento5", retraining_id: 5, verdicts: 30, f1_macro: 0.79,
+        accuracy: 0.88, registered_at: "2026-12-09T12:00:00Z", activated_at: null, active: false, artifact_verified: true,
+      },
+    ],
+  },
+];
+
+test("evolución: el Auditor ve las versiones con su F1 macro y las no activadas, sin acciones", async () => {
+  const { EvolutionCard } = await import("../components/Evolution");
+  mockApi({ "GET /api/auth/me": synthMe("Auditor"), "GET /api/models/evolution": EVOLUTION });
+  renderWith(<EvolutionCard />);
+  const table = await screen.findByRole("table", { name: "Evolución de los modelos" });
+  expect(within(table).getByText("Experimento de referencia")).toBeTruthy();
+  expect(within(table).getByText("Reentrenamiento 5 (30 veredictos)")).toBeTruthy();
+  expect(within(table).getByText("No activada")).toBeTruthy();
+  expect(within(table).getByText("0,790")).toBeTruthy();
+  expect(within(table).queryByRole("button")).toBeNull();
+});
+
+test("evolución: el administrador vuelve a la versión 1 (reversión)", async () => {
+  const { EvolutionCard } = await import("../components/Evolution");
+  const calls = mockApi({
+    "GET /api/auth/me": synthMe("Administrador"),
+    "GET /api/models/evolution": EVOLUTION,
+    "PUT /api/config/active": [],
+  });
+  renderWith(<EvolutionCard />);
+  await userEvent.click(await screen.findByRole("button", { name: "Volver a esta versión" }));
+  const dialog = screen.getByRole("alertdialog");
+  expect(within(dialog).getByText(/como reversión/)).toBeTruthy();
+  await userEvent.click(within(dialog).getByRole("button", { name: "Volver a esta versión" }));
+  expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+    model_type: "rf", task: "multiclase", version: "rf-multiclass_n2000_p50-synthetic",
+  });
+  expect(screen.getByRole("button", { name: "Activar" })).toBeTruthy(); // v3, never activated
+});

@@ -126,6 +126,19 @@ def test_classic_retraining_end_to_end_activation_and_rollback(base_dir, db, db_
     assert side["rf"]["active"]["version"] != side["rf"]["new"]["version"]
     assert side["rf"]["is_active"] is False
 
+    # Item 10: evolution, v1 = the reference model; the new one is "no activada".
+    auditor = logged_in(db, "synthetic-auditor", "Auditor")
+    evo = {e["model_type"]: e for e in auditor.get("/api/models/evolution").json()}
+    assert set(evo) == {"rf", "xgb", "qsvc"}
+    rf = evo["rf"]["versions"]
+    assert [v["number"] for v in rf] == [1, 2]
+    assert rf[0]["retraining_id"] is None and rf[0]["active"] and rf[0]["activated_at"]
+    assert rf[1]["retraining_id"] == job.id and rf[1]["activated_at"] is None
+    assert rf[1]["verdicts"] == 20 and rf[1]["f1_macro"] is not None
+    assert len(evo["qsvc"]["versions"]) == 1  # classical only: the QSVC was not retrained
+    rollback = {"model_type": "rf", "task": "multiclase", "version": rf[0]["version"]}
+    assert auditor.put("/api/config/active", json=rollback).status_code == 403
+
     before = side["rf"]["active"]["version"]
     switch = admin.put(
         "/api/config/active",
@@ -148,7 +161,8 @@ def test_classic_retraining_end_to_end_activation_and_rollback(base_dir, db, db_
     assert [e["reversion"] for e in events[-2:]] == [False, True]
     db.expire_all()
     assert db.get(Model, models[RF].id).activated_at is not None
-
+    rf = {e["model_type"]: e for e in auditor.get("/api/models/evolution").json()}["rf"]
+    assert rf["versions"][0]["active"] and rf["versions"][1]["activated_at"] is not None
 
 
 def test_a_base_with_a_test_flow_is_refused(base_dir, db):

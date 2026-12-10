@@ -1,3 +1,4 @@
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -12,6 +13,7 @@ from app.config import get_settings
 from app.db.enums import ModelType, Permission, Task
 from app.db.models import Model
 from app.registry import scan as registry_scan
+from app.registry.manifest import condition_id
 from app.registry.store import ActiveModels, get_store
 from app.services import models as model_service
 from app.services.auth import AuthContext
@@ -62,6 +64,79 @@ def list_models(
     if model_type is not None:
         stmt = stmt.where(Model.model_type == model_type)
     return [model_out(m) for m in db.execute(stmt).scalars()]
+
+
+class EvolutionVersion(BaseModel):
+    number: int  # 1 = the reference experiment's model
+    version: str
+    retraining_id: int | None
+    verdicts: int | None  # verdicts the retraining used
+    f1_macro: float | None  # common test set
+    accuracy: float | None
+    registered_at: datetime
+    activated_at: datetime | None  # None: never activated ("no activada")
+    active: bool
+    artifact_verified: bool
+
+
+class Evolution(BaseModel):
+    model_type: ModelType
+    display_name: str
+    condition: str
+    versions: list[EvolutionVersion]
+
+
+@router.get("/evolution", response_model=list[Evolution])
+def model_evolution(ctx: CanView, db: DB) -> list[Evolution]:
+    """Versiones de cada modelo multiclase activo (item 10): la 1 es el modelo del experimento de
+    referencia de la condición activa; las siguientes, sus reentrenamientos con veredictos. F1
+    macro sobre el conjunto de prueba común; las nunca activadas van como «no activada»."""
+    out = []
+    for active in db.execute(
+        select(Model).where(Model.active, Model.task == Task.MULTICLASS).order_by(Model.model_type)
+    ).scalars():
+        same = (
+            db.execute(
+                select(Model)
+                .where(
+                    Model.model_type == active.model_type,
+                    Model.task == Task.MULTICLASS,
+                    Model.size == active.size,
+                    Model.attack_proportion == active.attack_proportion,
+                )
+                .order_by(Model.retraining_id.is_not(None), Model.id)
+            )
+            .scalars()
+            .all()
+        )
+        reference = [m for m in same if m.retraining_id is None][:1]
+        chain = reference + [m for m in same if m.retraining_id is not None]
+        versions = []
+        for number, m in enumerate(chain, start=1):
+            metrics = (m.manifest.get("test") or {}).get("metrics") or {}
+            versions.append(
+                EvolutionVersion(
+                    number=number,
+                    version=m.version,
+                    retraining_id=m.retraining_id,
+                    verdicts=(m.manifest.get("retraining") or {}).get("verdicts"),
+                    f1_macro=metrics.get("f1_macro"),
+                    accuracy=metrics.get("accuracy"),
+                    registered_at=m.registered_at,
+                    activated_at=m.activated_at,
+                    active=m.active,
+                    artifact_verified=m.artifact_verified,
+                )
+            )
+        out.append(
+            Evolution(
+                model_type=active.model_type,
+                display_name=active.manifest.get("display_name", active.model_type.value),
+                condition=condition_id(active.task, active.size, active.attack_proportion),
+                versions=versions,
+            )
+        )
+    return out
 
 
 @router.get("/{version}", response_model=ModelDetail, responses=errors(404))

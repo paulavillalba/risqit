@@ -412,6 +412,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/models/evolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Model Evolution
+         * @description Versiones de cada modelo multiclase activo (item 10): la 1 es el modelo del experimento de
+         *     referencia de la condición activa; las siguientes, sus reentrenamientos con veredictos. F1
+         *     macro sobre el conjunto de prueba común; las nunca activadas van como «no activada».
+         */
+        get: operations["model_evolution_api_models_evolution_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/models/{version}": {
         parameters: {
             query?: never;
@@ -1552,6 +1574,42 @@ export interface components {
          * @enum {string}
          */
         EventType: "inicio_sesion" | "inicio_sesion_fallido" | "bloqueo_usuario" | "cierre_sesion" | "cambio_contrasena" | "alta_usuario" | "modificacion_usuario" | "desactivacion_usuario" | "alta_perfil" | "modificacion_perfil" | "desactivacion_perfil" | "cambio_permisos_perfil" | "registro_modelo" | "rechazo_artefacto" | "cambio_modelo_activo" | "cambio_configuracion" | "clasificacion_lote" | "acceso_denegado" | "carga_conjunto" | "eliminacion_conjunto" | "alta_entrenamiento" | "fin_entrenamiento" | "alta_clasificacion_conjunto" | "cambio_estado_alerta" | "asignacion_alerta" | "comentario_alerta" | "retroalimentacion" | "inicio_simulacion" | "fin_simulacion" | "exportacion" | "solicitud_recuperacion" | "restablecimiento_contrasena" | "envio_correo" | "fallo_envio_correo" | "cambio_contrasena_obligatorio" | "desbloqueo_usuario" | "rechazo_entrenamiento" | "solicitud_registro" | "aprobacion_registro" | "rechazo_registro" | "modificacion_entrenamiento" | "inicio_sesion_google" | "vinculacion_google";
+        /** Evolution */
+        Evolution: {
+            model_type: components["schemas"]["ModelType"];
+            /** Display Name */
+            display_name: string;
+            /** Condition */
+            condition: string;
+            /** Versions */
+            versions: components["schemas"]["EvolutionVersion"][];
+        };
+        /** EvolutionVersion */
+        EvolutionVersion: {
+            /** Number */
+            number: number;
+            /** Version */
+            version: string;
+            /** Retraining Id */
+            retraining_id: number | null;
+            /** Verdicts */
+            verdicts: number | null;
+            /** F1 Macro */
+            f1_macro: number | null;
+            /** Accuracy */
+            accuracy: number | null;
+            /**
+             * Registered At
+             * Format: date-time
+             */
+            registered_at: string;
+            /** Activated At */
+            activated_at: string | null;
+            /** Active */
+            active: boolean;
+            /** Artifact Verified */
+            artifact_verified: boolean;
+        };
         /**
          * FlowOrigin
          * @enum {string}
@@ -3798,6 +3856,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    model_evolution_api_models_evolution_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Evolution"][];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };

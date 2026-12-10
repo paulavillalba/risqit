@@ -833,3 +833,16 @@ leyenda y tabla), nunca solo con el color.
 - **Auditoría sin tipos nuevos:** se reutilizan `alta_entrenamiento` / `fin_entrenamiento`, que
   quedaron sin uso al retirar el laboratorio (evita otra reconstrucción de `enumTipoEvento`).
 
+### D54. Evolución de los modelos y reversión (fase 2, ítem 10)
+
+- **Versiones:** para cada algoritmo multiclase activo, la versión 1 es el modelo del experimento
+  de referencia de la condición activa y las siguientes, sus reentrenamientos en orden.
+  «No activada» = `modelo.fechaActivacionModelo` vacía (nunca fue el modelo activo).
+- **Reversión:** es el mismo cambio de modelo activo (verificación SHA-256 antes de cargar, una
+  transacción, auditado); el evento lleva `"reversion": true` cuando la versión ya estuvo activa.
+  No hace falta otra operación.
+- **Pantalla:** «Evaluación de modelos» pasa a tener dos pestañas: «Experimento de referencia»
+  (como antes) y «Evolución y evaluación en vivo» (`?vista=evolucion`). Además del orden, evita
+  una página única muy pesada. Las tarjetas nuevas son `<section>` con su `h2`, sin
+  `aria-labelledby`: con ese atributo, axe hacía caer Firefox en las pruebas de contraste.
+

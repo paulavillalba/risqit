@@ -105,6 +105,7 @@ def test_permission_routes_map_to_the_approved_codes():
         ("GET", "/api/soc/summary"): panel,
         # Phase 2 (migration 0013): retraining with the verdicts, administrators only.
         ("GET", "/api/retraining"): {"modificar_configuracion"},
+        ("GET", "/api/models/evolution"): panel,
         ("POST", "/api/retraining"): {"modificar_configuracion"},
     }
     found = {}

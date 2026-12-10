@@ -1514,6 +1514,52 @@
         }
       }
     },
+    "/api/models/evolution": {
+      "get": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Model Evolution",
+        "description": "Versiones de cada modelo multiclase activo (item 10): la 1 es el modelo del experimento de\nreferencia de la condición activa; las siguientes, sus reentrenamientos con veredictos. F1\nmacro sobre el conjunto de prueba común; las nunca activadas van como «no activada».",
+        "operationId": "model_evolution_api_models_evolution_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Evolution"
+                  },
+                  "type": "array",
+                  "title": "Response Model Evolution Api Models Evolution Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/models/{version}": {
       "get": {
         "tags": [
@@ -6015,6 +6061,131 @@
           "vinculacion_google"
         ],
         "title": "EventType"
+      },
+      "Evolution": {
+        "properties": {
+          "model_type": {
+            "$ref": "#/components/schemas/ModelType"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "condition": {
+            "type": "string",
+            "title": "Condition"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/EvolutionVersion"
+            },
+            "type": "array",
+            "title": "Versions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model_type",
+          "display_name",
+          "condition",
+          "versions"
+        ],
+        "title": "Evolution"
+      },
+      "EvolutionVersion": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "retraining_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retraining Id"
+          },
+          "verdicts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdicts"
+          },
+          "f1_macro": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "F1 Macro"
+          },
+          "accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy"
+          },
+          "registered_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Registered At"
+          },
+          "activated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activated At"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          },
+          "artifact_verified": {
+            "type": "boolean",
+            "title": "Artifact Verified"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "version",
+          "retraining_id",
+          "verdicts",
+          "f1_macro",
+          "accuracy",
+          "registered_at",
+          "activated_at",
+          "active",
+          "artifact_verified"
+        ],
+        "title": "EvolutionVersion"
       },
       "FlowOrigin": {
         "type": "string",

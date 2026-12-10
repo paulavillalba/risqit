@@ -188,6 +188,10 @@ servicio y la base de datos).
    nuevos se evalúan una vez sobre el conjunto de prueba común, se muestran al lado de los activos
    (F1 macro, diferencia) y quedan **sin activar** en el volumen `lab`, con manifiesto y SHA-256;
    el administrador los activa (auditado).
+8. **Evolución de los modelos** (Evaluación de modelos → «Evolución y evaluación en vivo»): cada
+   modelo multiclase activo con sus versiones (la 1 es la del experimento de referencia), el F1
+   macro de cada una sobre el conjunto de prueba común y «No activada» para las que nunca se
+   activaron. Un administrador puede volver a una versión anterior; queda auditado como reversión.
 
 ### Correo (recuperación de contraseña)
 

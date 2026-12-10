@@ -33,6 +33,11 @@ test("evaluación de modelos: tabla de modelos, matriz de confusión y métricas
   await expect(page.getByText("Hiperparámetros elegidos")).toBeVisible();
   await page.getByLabel("Tarea").selectOption("multiclase");
   await expect(page.getByRole("table", { name: /^Matriz de confusión/ })).toContainText("PortScan");
+  // Item 10: version 1 of each active model is the reference experiment; the Analyst only reads.
+  await page.getByRole("tab", { name: "Evolución y evaluación en vivo" }).click();
+  const evolution = page.getByRole("table", { name: "Evolución de los modelos" });
+  await expect(evolution.getByText("Experimento de referencia").first()).toBeVisible();
+  await expect(evolution.getByRole("button")).toHaveCount(0);
 });
 
 test("evaluación: curvas de F1 macro, mapa de calor (binaria) e importancia (solo RF y XGBoost)", async ({ page }) => {
