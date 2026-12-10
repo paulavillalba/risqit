@@ -23,6 +23,7 @@ from app.api import (
     config,
     health,
     history,
+    live,
     metrics,
     models,
     monitoring,
@@ -168,6 +169,7 @@ ROUTERS = (
     alerts.router,
     soc.router,
     retraining.router,
+    live.router,
 )
 
 origin.install(app)

@@ -1255,7 +1255,7 @@ la auditoría (`cambio_estado_alerta`, `asignacion_alerta`, `retroalimentacion`,
 ## 27. Contrato 5.0.0, fase 2 (09/12/2026): reentrenamiento con veredictos
 
 Migración `0013` (`0013_retraining.py`). **22 tablas**, **63 operaciones** (`GET` y
-`POST /api/retraining`; con el ítem 10, **64**: `GET /api/models/evolution`). El contrato sigue siendo 5.0.0 (decisión de la autora: las dos fases van
+`POST /api/retraining`; con el ítem 10, **64**: `GET /api/models/evolution`; con el ítem 11, **65**: `GET /api/live-evaluation`, sin cambios de esquema: usa `solicitud.etiquetaRealSolicitud`, que solo se lee ahí). El contrato sigue siendo 5.0.0 (decisión de la autora: las dos fases van
 en la misma versión).
 
 1. **Nueva tabla `reentrenamiento`** (cola del `trainer`, como `entrenamiento`):

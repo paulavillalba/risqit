@@ -1229,6 +1229,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/live-evaluation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live Evaluation
+         * @description F1 macro y exactitud prequenciales (ventana deslizante, 1.000 flujos por defecto) de los
+         *     modelos multiclase activos sobre el tráfico simulado, con las activaciones de modelos.
+         */
+        get: operations["live_evaluation_api_live_evaluation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1718,6 +1739,53 @@ export interface components {
          * @enum {string}
          */
         JobState: "pendiente" | "en_proceso" | "completado" | "fallido";
+        /** LiveEvaluation */
+        LiveEvaluation: {
+            /** Window */
+            window: number;
+            /** Flows */
+            flows: number;
+            /** Series */
+            series: components["schemas"]["LiveSeries"][];
+            /** Markers */
+            markers: components["schemas"]["LiveMarker"][];
+        };
+        /** LiveMarker */
+        LiveMarker: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Model Type */
+            model_type: string;
+            /** Version */
+            version: string;
+            /** Rollback */
+            rollback: boolean;
+        };
+        /** LivePoint */
+        LivePoint: {
+            /** Index */
+            index: number;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** F1 Macro */
+            f1_macro: number;
+            /** Accuracy */
+            accuracy: number;
+            /** N */
+            n: number;
+        };
+        /** LiveSeries */
+        LiveSeries: {
+            model_type: components["schemas"]["ModelType"];
+            /** Points */
+            points: components["schemas"]["LivePoint"][];
+        };
         /** LoadedModelStatus */
         LoadedModelStatus: {
             model_type: components["schemas"]["ModelType"];
@@ -6125,6 +6193,55 @@ export interface operations {
             };
             /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar). */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    live_evaluation_api_live_evaluation_get: {
+        parameters: {
+            query?: {
+                window?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveEvaluation"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

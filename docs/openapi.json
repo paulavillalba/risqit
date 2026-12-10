@@ -5015,6 +5015,72 @@
           }
         }
       }
+    },
+    "/api/live-evaluation": {
+      "get": {
+        "tags": [
+          "soc"
+        ],
+        "summary": "Live Evaluation",
+        "description": "F1 macro y exactitud prequenciales (ventana deslizante, 1.000 flujos por defecto) de los\nmodelos multiclase activos sobre el tráfico simulado, con las activaciones de modelos.",
+        "operationId": "live_evaluation_api_live_evaluation_get",
+        "parameters": [
+          {
+            "name": "window",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 100,
+              "default": 1000,
+              "title": "Window"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveEvaluation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6505,6 +6571,123 @@
           "fallido"
         ],
         "title": "JobState"
+      },
+      "LiveEvaluation": {
+        "properties": {
+          "window": {
+            "type": "integer",
+            "title": "Window"
+          },
+          "flows": {
+            "type": "integer",
+            "title": "Flows"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/LiveSeries"
+            },
+            "type": "array",
+            "title": "Series"
+          },
+          "markers": {
+            "items": {
+              "$ref": "#/components/schemas/LiveMarker"
+            },
+            "type": "array",
+            "title": "Markers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "window",
+          "flows",
+          "series",
+          "markers"
+        ],
+        "title": "LiveEvaluation"
+      },
+      "LiveMarker": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "model_type": {
+            "type": "string",
+            "title": "Model Type"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "rollback": {
+            "type": "boolean",
+            "title": "Rollback"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "model_type",
+          "version",
+          "rollback"
+        ],
+        "title": "LiveMarker"
+      },
+      "LivePoint": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "f1_macro": {
+            "type": "number",
+            "title": "F1 Macro"
+          },
+          "accuracy": {
+            "type": "number",
+            "title": "Accuracy"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          }
+        },
+        "type": "object",
+        "required": [
+          "index",
+          "at",
+          "f1_macro",
+          "accuracy",
+          "n"
+        ],
+        "title": "LivePoint"
+      },
+      "LiveSeries": {
+        "properties": {
+          "model_type": {
+            "$ref": "#/components/schemas/ModelType"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/LivePoint"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model_type",
+          "points"
+        ],
+        "title": "LiveSeries"
       },
       "LoadedModelStatus": {
         "properties": {

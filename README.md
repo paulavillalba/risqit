@@ -192,6 +192,10 @@ servicio y la base de datos).
    modelo multiclase activo con sus versiones (la 1 es la del experimento de referencia), el F1
    macro de cada una sobre el conjunto de prueba común y «No activada» para las que nunca se
    activaron. Un administrador puede volver a una versión anterior; queda auditado como reversión.
+9. **Evaluación en vivo (simulación)** (misma pestaña): F1 macro y exactitud de los tres modelos
+   multiclase activos sobre el tráfico simulado, en una ventana deslizante de 1.000 flujos
+   (evaluación precuencial, Gama et al., 2014), con una línea en cada activación o reversión. La
+   etiqueta del conjunto de datos de cada flujo simulado se usa **solo** para estas métricas.
 
 ### Correo (recuperación de contraseña)
 

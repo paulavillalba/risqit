@@ -38,6 +38,9 @@ test("evaluación de modelos: tabla de modelos, matriz de confusión y métricas
   const evolution = page.getByRole("table", { name: "Evolución de los modelos" });
   await expect(evolution.getByText("Experimento de referencia").first()).toBeVisible();
   await expect(evolution.getByRole("button")).toHaveCount(0);
+  // Item 11: live prequential evaluation; the dataset label is used only there.
+  await expect(page.getByRole("heading", { name: "Evaluación en vivo (simulación)" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Ventana" })).toHaveValue("1000");
 });
 
 test("evaluación: curvas de F1 macro, mapa de calor (binaria) e importancia (solo RF y XGBoost)", async ({ page }) => {

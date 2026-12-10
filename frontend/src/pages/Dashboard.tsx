@@ -17,6 +17,7 @@ import { api, call, type Schemas } from "../api/client";
 import { withQuery } from "../api/client";
 import { F1Curves, Heatmap, ImportanceChart } from "../components/charts";
 import { EvolutionCard } from "../components/Evolution";
+import { LiveEvaluationCard } from "../components/LiveEvaluation";
 import { ModelParams } from "../components/ModelParams";
 import { ExportMenu } from "../components/overlays";
 import { ConfusionMatrix } from "../components/results";
@@ -67,6 +68,7 @@ export function DashboardPage() {
       />
       {tabs}
       <EvolutionCard />
+      <LiveEvaluationCard />
     </>
   );
 }

@@ -846,3 +846,19 @@ leyenda y tabla), nunca solo con el color.
   una página única muy pesada. Las tarjetas nuevas son `<section>` con su `h2`, sin
   `aria-labelledby`: con ese atributo, axe hacía caer Firefox en las pruebas de contraste.
 
+### D55. Evaluación en vivo precuencial (fase 2, ítem 11)
+
+- **Método:** Gama, Žliobaitė, Bifet, Pechenizkiy y Bouchachia (2014), *A survey on concept drift
+  adaptation*, ACM Computing Surveys 46(4): cada flujo se evalúa cuando el modelo lo responde y el
+  error se sigue en una ventana deslizante de los últimos *n* flujos (1.000 por defecto; la
+  pantalla ofrece 500, 2.000 y 5.000; la API acepta de 100 a 10.000). Los modelos no aprenden del
+  flujo: el «entrenar» es el reentrenamiento con veredictos (ítem 9).
+- **F1 macro de la ventana:** sobre las clases presentes en la ventana (reales o predichas), con
+  `zero_division = 0`. Se calculan hasta 200 puntos sobre los últimos 50.000 flujos del sensor.
+- **Etiqueta:** `solicitud.etiquetaRealSolicitud` de los flujos del sensor se lee solo en
+  `app.services.live_eval`; las alertas, la severidad, los veredictos y los correos nunca la usan.
+- **Marcas:** los eventos `cambio_modelo_activo` de la tarea multiclase desde el primer flujo,
+  ubicados en el último flujo respondido antes de cada cambio. No se agregó un parámetro del
+  sistema para la ventana (habría que reconstruir `enumClaveConfiguracion`): se elige en la
+  pantalla.
+
