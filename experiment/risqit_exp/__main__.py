@@ -152,7 +152,16 @@ def _report(cfg) -> int:
 
 _ARGS = None
 
+def _stream(cfg) -> int:
+    from risqit_exp.stream import build_stream
+
+    manifest = build_stream(cfg)
+    print(json.dumps({k: manifest[k] for k in ("rows", "excluded", "sha256")}, indent=2))
+    return 0
+
+
 COMMANDS = {
+    "stream": _stream,
     "stats": _stats,
     "report": _report,
     "archive-original-kernel": _archive_kernel,
