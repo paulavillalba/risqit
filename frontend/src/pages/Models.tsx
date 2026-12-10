@@ -3,6 +3,7 @@ import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { api, call, type Schemas } from "../api/client";
 import { ModelParams } from "../components/ModelParams";
+import { RetrainingCard } from "../components/Retraining";
 import { ConfirmDialog, RowMenu, SidePanel } from "../components/overlays";
 import { Badge, ErrorBox, FilterSelect, Notice, PageHeader, QueryState, UnloadedModelsNotice } from "../components/ui";
 import { dateTime, int, pct, TASK_LABEL } from "../lib/format";
@@ -49,7 +50,7 @@ export function ModelsPage() {
     <>
       <PageHeader
         title="Modelos"
-        description="Modelos del experimento de referencia y modelo activo por algoritmo y tarea"
+        description="Modelos del experimento de referencia, reentrenamientos y modelo activo por algoritmo y tarea"
         info="Se leen de /artifacts (solo lectura); la huella SHA-256 se verifica antes de cargar. Sin los artefactos (clon limpio), los modelos se registran solo con sus resultados (results/referencia): el panel los muestra pero no clasifican. El SVM clásico (control) se registra para el panel pero no clasifica."
       >
         <button type="button" className="secondary" disabled={scan.isPending} onClick={() => scan.mutate()}>
@@ -116,6 +117,7 @@ export function ModelsPage() {
           </div>
         </QueryState>
       </section>
+      <RetrainingCard />
       <section className="card flush">
         <header className="card-header">
           <div className="card-titles">

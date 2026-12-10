@@ -4,7 +4,7 @@ EXP := uv run --project experiment python -m risqit_exp
 COMPOSE := docker compose
 
 .DEFAULT_GOAL := help
-.PHONY: help up check down logs certs testset stream test test-exp test-backend test-frontend e2e preview capturas prepare splits clipping pilot grid-smoke \
+.PHONY: help up check down logs certs testset stream retrain-base test test-exp test-backend test-frontend e2e preview capturas prepare splits clipping pilot grid-smoke \
         create-admin reference-snapshot openapi smoke-real grid grid-detached grid-status grid-summary archive-original-kernel kernel-stages kernel-step \
         kernel-check imbalance-status reference stats report fmt lint lock env-check
 
@@ -23,13 +23,16 @@ env-check:
 # (contract 2.4.0). The pool is never copied. Without data/processed the app still starts and
 # the flow attributes show as unavailable.
 testset:
-	@mkdir -p data/testset
+	@mkdir -p data/testset data/retrain
 	@if [ -f data/processed/test.parquet ] && [ -f data/processed/schema.json ]; then \
 		cp -p data/processed/test.parquet data/processed/schema.json data/testset/; \
 	else echo "Aviso: falta data/processed/test.parquet (make prepare); los atributos de los flujos de prueba no van a estar disponibles."; fi
 
 stream: ## Arma el tráfico simulado del sensor en data/stream/ (pool sin el conjunto de prueba ni las submuestras de entrenamiento)
 	cd experiment && uv run python -m risqit_exp stream --config ../config/experiment.yaml
+
+retrain-base: ## Base del reentrenamiento en data/retrain/ (submuestras de entrenamiento multiclase de la r = 0, sin el conjunto de prueba)
+	cd experiment && uv run python -m risqit_exp retrain-base --config ../config/experiment.yaml
 
 up: env-check testset ## Construye y levanta la aplicación (https://localhost) y comprueba los modelos
 	@$(COMPOSE) up -d --build --wait || { \

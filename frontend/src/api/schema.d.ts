@@ -1182,6 +1182,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/retraining": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Retrainings
+         * @description Reentrenamientos con los veredictos y si se puede lanzar uno nuevo (con la estimación).
+         */
+        get: operations["list_retrainings_api_retraining_get"];
+        put?: never;
+        /**
+         * Create Retraining
+         * @description Lanza un reentrenamiento (≥ 20 veredictos): submuestra de referencia + flujos con
+         *     veredicto; nunca el conjunto de prueba común.
+         */
+        post: operations["create_retraining_api_retraining_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2028,6 +2053,27 @@ export interface components {
             /** Retried */
             retried: number;
         };
+        /** Readiness */
+        Readiness: {
+            /** Min Verdicts */
+            min_verdicts: number;
+            /** Verdicts */
+            verdicts: number;
+            /** Verdict Flows */
+            verdict_flows: number;
+            /** Condition */
+            condition: string | null;
+            /** Base Rows */
+            base_rows: number | null;
+            /** Estimate Classic S */
+            estimate_classic_s: number | null;
+            /** Estimate Qsvc S */
+            estimate_qsvc_s: number | null;
+            /** Can Start */
+            can_start: boolean;
+            /** Reasons */
+            reasons: string[];
+        };
         /** RecoveryAccepted */
         RecoveryAccepted: {
             /** Message */
@@ -2059,6 +2105,76 @@ export interface components {
             identifier?: string | null;
             /** Code */
             code?: string | null;
+        };
+        /** RetrainedModel */
+        RetrainedModel: {
+            model_type: components["schemas"]["ModelType"];
+            /** Display Name */
+            display_name: string;
+            new: components["schemas"]["RetrainingScores"];
+            active: components["schemas"]["RetrainingScores"] | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Activated At */
+            activated_at: string | null;
+        };
+        /** RetrainingCreate */
+        RetrainingCreate: {
+            /**
+             * Classic Only
+             * @default false
+             */
+            classic_only: boolean;
+        };
+        /** RetrainingList */
+        RetrainingList: {
+            readiness: components["schemas"]["Readiness"];
+            /** Items */
+            items: components["schemas"]["RetrainingOut"][];
+        };
+        /** RetrainingOut */
+        RetrainingOut: {
+            /** Id */
+            id: number;
+            state: components["schemas"]["JobState"];
+            /** Classic Only */
+            classic_only: boolean;
+            /** Verdicts */
+            verdicts: number;
+            /** Verdict Flows */
+            verdict_flows: number;
+            /** Base Rows */
+            base_rows: number | null;
+            /** Condition */
+            condition: string;
+            /** Estimate S */
+            estimate_s: number | null;
+            /** Error */
+            error: string | null;
+            /** Username */
+            username: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Models */
+            models: components["schemas"]["RetrainedModel"][];
+        };
+        /** RetrainingScores */
+        RetrainingScores: {
+            /** Version */
+            version: string;
+            /** F1 Macro */
+            f1_macro: number | null;
+            /** Accuracy */
+            accuracy: number | null;
+            /** Recall Macro */
+            recall_macro: number | null;
         };
         /** ScanOut */
         ScanOut: {
@@ -2733,7 +2849,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3049,7 +3165,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3221,7 +3337,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3288,7 +3404,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3491,7 +3607,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3562,7 +3678,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5468,7 +5584,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5539,7 +5655,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5610,7 +5726,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5708,7 +5824,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5773,7 +5889,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5815,6 +5931,104 @@ export interface operations {
             };
             /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_retrainings_api_retraining_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetrainingList"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    create_retraining_api_retraining_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetrainingCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetrainingOut"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar). */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

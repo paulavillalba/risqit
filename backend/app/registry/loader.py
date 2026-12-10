@@ -46,8 +46,25 @@ class ArtifactMissingError(FileNotFoundError):
         self.version, self.file, self.path = version, file, path
 
 
+# Contract 5.0.0, phase 2: retrained models live in the lab volume, never in /artifacts (read-only).
+LAB_PREFIX = "lab:"
+
+
+def artifact_dir(root: Path, rel: str) -> Path:
+    """`rel` under the artifacts root, or under the lab volume when it starts with "lab:"."""
+    if rel.startswith(LAB_PREFIX):
+        from app.config import get_settings
+
+        lab = Path(get_settings().lab_dir).resolve()
+        path = (lab / rel.removeprefix(LAB_PREFIX)).resolve()
+        if lab not in path.parents:
+            raise ValueError("Ruta de modelo fuera del volumen lab.")
+        return path
+    return root / rel
+
+
 def verified_path(root: Path, rel: str, file: str, version: str, expected: str) -> Path:
-    path = root / rel / file
+    path = artifact_dir(root, rel) / file
     if not path.is_file():
         raise ArtifactMissingError(version, file, path)
     actual = file_sha256(path)

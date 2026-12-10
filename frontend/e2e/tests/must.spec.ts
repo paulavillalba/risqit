@@ -123,6 +123,11 @@ test("administrador: barra completa, configuración, modelos, usuarios, perfiles
   await expect(page.getByText("registro_usuarios")).toHaveCount(0); // no self-registration
   await navTo(page, "Modelos");
   await expect(page.getByRole("heading", { name: "Modelos activos" })).toBeVisible();
+  // Item 9: the throwaway stack has no retraining base and fewer than 20 verdicts.
+  await expect(page.getByRole("heading", { name: "Reentrenamiento con veredictos" })).toBeVisible();
+  await expect(page.getByText(/Se necesitan al menos 20 veredictos/)).toBeVisible();
+  await expect(page.getByText(/make retrain-base/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reentrenar" })).toBeDisabled();
   await navTo(page, "Usuarios");
   await expect(page.getByRole("cell", { name: ANALYST.username, exact: true })).toBeVisible();
   await navTo(page, "Perfiles");

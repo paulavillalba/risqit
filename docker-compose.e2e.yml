@@ -16,6 +16,8 @@ services:
       # A SYNTHETIC stream written at startup by scripts/e2e.sh (app.cli synthetic-stream),
       # never the real one: the throwaway stack does not mount data/stream.
       STREAM_DIR: /tmp/e2e-stream
+      # No retraining base in the throwaway stack: the page shows why it cannot start.
+      RETRAIN_DIR: /tmp/e2e-retrain
     volumes: !override
       - ./artifacts:/artifacts:ro
       - ./results:/results:ro
@@ -28,6 +30,14 @@ services:
       PUBLIC_ORIGIN: https://web:8443
       MAIL_MODE: mailpit
       MAIL_RETRY_DELAYS: "[0.5, 0.5]"
+
+  trainer:
+    environment:
+      RETRAIN_DIR: /tmp/e2e-retrain
+    volumes: !override
+      - lab:/lab
+      - ./config:/config:ro
+      - ./data/testset:/testset:ro
 
   mailpit:
     environment:

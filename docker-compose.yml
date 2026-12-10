@@ -52,6 +52,8 @@ services:
       # stream` (pool without the common test set and without any training subsample). Checked
       # again before use: no flow of the common test set is ever streamed.
       - ./data/stream:/stream:ro
+      # Retraining base (item 9): reference multiclass training subsamples (`make retrain-base`).
+      - ./data/retrain:/retrain:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3).status == 200 else 1)"]
       interval: 10s
@@ -99,6 +101,10 @@ services:
     volumes:
       - lab:/lab
       - ./config:/config:ro  # the experiment's grids, CV and seeds
+      # Retraining (item 9): the base (reference training subsample + verdict flows are the only
+      # training data) and the common test set, used ONLY to evaluate the new models once.
+      - ./data/retrain:/retrain:ro
+      - ./data/testset:/testset:ro
     depends_on:
       db:
         condition: service_healthy

@@ -27,6 +27,7 @@ from app.api import (
     models,
     monitoring,
     profiles,
+    retraining,
     soc,
     users,
 )
@@ -166,6 +167,7 @@ ROUTERS = (
     monitoring.router,
     alerts.router,
     soc.router,
+    retraining.router,
 )
 
 origin.install(app)

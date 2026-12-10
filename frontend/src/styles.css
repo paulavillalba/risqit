@@ -1001,3 +1001,8 @@ select option:disabled { color: var(--muted); }
 .verdict-form { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
 .verdict-form h3 { margin: 0 0 4px; }
 .timeline { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+
+/* Retraining (item 9) */
+.subcard { border: 1px solid var(--border); border-radius: 8px; padding: 12px; display: grid; gap: 8px; }
+.row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+button.small { padding: 4px 10px; font-size: 0.85rem; }

@@ -20,6 +20,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     Double,
+    Float,
     ForeignKey,
     Identity,
     Index,
@@ -314,6 +315,9 @@ class Model(Base):
             '"proporcionAtaqueModelo" > 0 AND "proporcionAtaqueModelo" < 1', name="proporcion"
         ),
         CheckConstraint(f'"hashModelo" {SHA256_CHECK}', name="hash"),
+        CheckConstraint(
+            'NOT "activoModelo" OR "fechaActivacionModelo" IS NOT NULL', name="activacion"
+        ),
         CheckConstraint(f'"hashPrediccionesModelo" {SHA256_CHECK}', name="hash_predicciones"),
         CheckConstraint("jsonb_typeof(\"manifiestoModelo\") = 'object'", name="manifiesto"),
         Index(
@@ -352,6 +356,14 @@ class Model(Base):
     registered_at: Mapped[datetime] = mapped_column(
         "fechaRegistroModelo", TS, nullable=False, server_default=func.now()
     )
+    # Migration 0013 (contract 5.0.0, phase 2): the retraining that produced the model (None:
+    # reference experiment) and its first activation (None: never activated).
+    retraining_id: Mapped[int | None] = mapped_column(
+        "idReentrenamiento",
+        ForeignKey("reentrenamiento.idReentrenamiento", ondelete="RESTRICT"),
+        index=True,
+    )
+    activated_at: Mapped[datetime | None] = mapped_column("fechaActivacionModelo", TS)
 
 
 _PER_CLASS = "'precision', 'recall', 'f1', 'soporte'"
@@ -1015,3 +1027,63 @@ class Notification(Base):
     alerts: Mapped[int] = mapped_column("alertasNotificacion", Integer, nullable=False)
     recipients: Mapped[int] = mapped_column("destinatariosNotificacion", Integer, nullable=False)
     sent: Mapped[int] = mapped_column("enviadosNotificacion", Integer, nullable=False)
+
+
+class Retraining(Base):
+    """A retraining with the analysts' verdicts (migration 0013, contract 5.0.0, phase 2): a
+    trainer job launched by an administrator; its models are registered in `modelo` (inactive)."""
+
+    __tablename__ = "reentrenamiento"
+    __table_args__ = (
+        *_queue_checks("Reentrenamiento"),
+        CheckConstraint('"intentosReentrenamiento" BETWEEN 0 AND 1', name="intentos"),
+        CheckConstraint(
+            '"veredictosReentrenamiento" >= 1 AND "flujosVeredictoReentrenamiento" >= '
+            '"veredictosReentrenamiento" AND ("filasBaseReentrenamiento" IS NULL OR '
+            '"filasBaseReentrenamiento" >= 1)',
+            name="cantidades",
+        ),
+        CheckConstraint(
+            "\"condicionReentrenamiento\" ~ '^multiclass_n[0-9]{4}_p[0-9]{2}$'",
+            name="condicion",
+        ),
+        CheckConstraint(
+            '"estimacionSegundosReentrenamiento" IS NULL'
+            ' OR "estimacionSegundosReentrenamiento" > 0',
+            name="estimacion",
+        ),
+        _queue_index("reentrenamiento"),
+    )
+
+    id: Mapped[int] = pk("idReentrenamiento")
+    user_id: Mapped[int] = mapped_column(
+        "idUsuario", ForeignKey("usuario.idUsuario", ondelete="RESTRICT"), nullable=False
+    )
+    state: Mapped[JobState] = mapped_column(
+        "estadoReentrenamiento",
+        pg_enum(JobState),
+        nullable=False,
+        server_default=text("'pendiente'"),
+    )
+    classic_only: Mapped[bool] = mapped_column(
+        "soloClasicosReentrenamiento", Boolean, nullable=False, server_default=text("false")
+    )
+    verdicts: Mapped[int] = mapped_column("veredictosReentrenamiento", Integer, nullable=False)
+    verdict_flows: Mapped[int] = mapped_column(
+        "flujosVeredictoReentrenamiento", Integer, nullable=False
+    )
+    base_rows: Mapped[int | None] = mapped_column("filasBaseReentrenamiento", Integer)
+    condition: Mapped[str] = mapped_column("condicionReentrenamiento", Text, nullable=False)
+    estimate_s: Mapped[float | None] = mapped_column("estimacionSegundosReentrenamiento", Float)
+    attempts: Mapped[int] = mapped_column(
+        "intentosReentrenamiento", SmallInteger, nullable=False, server_default=text("0")
+    )
+    error: Mapped[str | None] = mapped_column("errorReentrenamiento", Text)
+    created_at: Mapped[datetime] = mapped_column(
+        "fechaCreacionReentrenamiento", TS, nullable=False, server_default=func.now()
+    )
+    started_at: Mapped[datetime | None] = mapped_column("fechaInicioReentrenamiento", TS)
+    finished_at: Mapped[datetime | None] = mapped_column("fechaFinReentrenamiento", TS)
+
+    user: Mapped[User] = relationship(lazy="joined", innerjoin=True)
+    models: Mapped[list[Model]] = relationship(order_by="Model.id")

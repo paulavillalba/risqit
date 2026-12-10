@@ -94,6 +94,9 @@ class Settings(BaseSettings):
     # The simulated stream (contract 5.0.0): stream.parquet + stream.json written by `make
     # stream`, read-only. Never the common test set (checked before use).
     stream_dir: str = "/stream"
+    # Retraining base (item 9): the reference multiclass training subsamples of repetition 0
+    # (`make retrain-base`, data/retrain), read-only. Never the common test set (checked).
+    retrain_dir: str = "/retrain"
 
     # Outgoing mail (password recovery and the test email). MAIL_MODE=smtp uses the real server
     # below (e.g. Gmail with an app password); MAIL_MODE=mailpit uses the local Mailpit catcher

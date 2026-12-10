@@ -7,9 +7,9 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.db.enums import JobState, WorkerType
-from app.db.models import DatasetClassification, Training, Worker
+from app.db.models import DatasetClassification, Retraining, Training, Worker
 
-MAX_ATTEMPTS = {Training: 2, DatasetClassification: 3}
+MAX_ATTEMPTS = {Training: 2, DatasetClassification: 3, Retraining: 1}
 RECOVERED = "Interrumpida: el servicio se reinició mientras la procesaba."
 
 

@@ -208,7 +208,7 @@
             }
           },
           "409": {
-            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida).",
+            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar).",
             "content": {
               "application/json": {
                 "schema": {
@@ -578,7 +578,7 @@
             }
           },
           "409": {
-            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida).",
+            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar).",
             "content": {
               "application/json": {
                 "schema": {
@@ -838,7 +838,7 @@
             }
           },
           "409": {
-            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida).",
+            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar).",
             "content": {
               "application/json": {
                 "schema": {
@@ -921,7 +921,7 @@
             }
           },
           "409": {
-            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida).",
+            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1166,7 +1166,7 @@
             }
           },
           "409": {
-            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida).",
+            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1259,7 +1259,7 @@
             }
           },
           "409": {
-            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida).",
+            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4408,7 +4408,7 @@
             }
           },
           "409": {
-            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida).",
+            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4501,7 +4501,7 @@
             }
           },
           "409": {
-            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida).",
+            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4594,7 +4594,7 @@
             }
           },
           "409": {
-            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida).",
+            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4708,7 +4708,7 @@
             }
           },
           "409": {
-            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida).",
+            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4780,7 +4780,7 @@
             }
           },
           "409": {
-            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida).",
+            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4837,6 +4837,118 @@
           },
           "403": {
             "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/retraining": {
+      "get": {
+        "tags": [
+          "retraining"
+        ],
+        "summary": "List Retrainings",
+        "description": "Reentrenamientos con los veredictos y si se puede lanzar uno nuevo (con la estimación).",
+        "operationId": "list_retrainings_api_retraining_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetrainingList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "retraining"
+        ],
+        "summary": "Create Retraining",
+        "description": "Lanza un reentrenamiento (≥ 20 veredictos): submuestra de referencia + flujos con\nveredicto; nunca el conjunto de prueba común.",
+        "operationId": "create_retraining_api_retraining_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetrainingCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetrainingOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión, o la sesión venció o fue revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no se puede lanzar).",
             "content": {
               "application/json": {
                 "schema": {
@@ -7333,6 +7445,90 @@
         ],
         "title": "QueueStatus"
       },
+      "Readiness": {
+        "properties": {
+          "min_verdicts": {
+            "type": "integer",
+            "title": "Min Verdicts"
+          },
+          "verdicts": {
+            "type": "integer",
+            "title": "Verdicts"
+          },
+          "verdict_flows": {
+            "type": "integer",
+            "title": "Verdict Flows"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition"
+          },
+          "base_rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Rows"
+          },
+          "estimate_classic_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Classic S"
+          },
+          "estimate_qsvc_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Qsvc S"
+          },
+          "can_start": {
+            "type": "boolean",
+            "title": "Can Start"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "min_verdicts",
+          "verdicts",
+          "verdict_flows",
+          "condition",
+          "base_rows",
+          "estimate_classic_s",
+          "estimate_qsvc_s",
+          "can_start",
+          "reasons"
+        ],
+        "title": "Readiness"
+      },
       "RecoveryAccepted": {
         "properties": {
           "message": {
@@ -7426,6 +7622,254 @@
         ],
         "title": "ResetRequest",
         "description": "Con el enlace (`token`) o con el código de 6 dígitos (`identifier` + `code`)."
+      },
+      "RetrainedModel": {
+        "properties": {
+          "model_type": {
+            "$ref": "#/components/schemas/ModelType"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "new": {
+            "$ref": "#/components/schemas/RetrainingScores"
+          },
+          "active": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RetrainingScores"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "activated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model_type",
+          "display_name",
+          "new",
+          "active",
+          "is_active",
+          "activated_at"
+        ],
+        "title": "RetrainedModel"
+      },
+      "RetrainingCreate": {
+        "properties": {
+          "classic_only": {
+            "type": "boolean",
+            "title": "Classic Only",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "RetrainingCreate"
+      },
+      "RetrainingList": {
+        "properties": {
+          "readiness": {
+            "$ref": "#/components/schemas/Readiness"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RetrainingOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "readiness",
+          "items"
+        ],
+        "title": "RetrainingList"
+      },
+      "RetrainingOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "state": {
+            "$ref": "#/components/schemas/JobState"
+          },
+          "classic_only": {
+            "type": "boolean",
+            "title": "Classic Only"
+          },
+          "verdicts": {
+            "type": "integer",
+            "title": "Verdicts"
+          },
+          "verdict_flows": {
+            "type": "integer",
+            "title": "Verdict Flows"
+          },
+          "base_rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Rows"
+          },
+          "condition": {
+            "type": "string",
+            "title": "Condition"
+          },
+          "estimate_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate S"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/RetrainedModel"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "classic_only",
+          "verdicts",
+          "verdict_flows",
+          "base_rows",
+          "condition",
+          "estimate_s",
+          "error",
+          "username",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "models"
+        ],
+        "title": "RetrainingOut"
+      },
+      "RetrainingScores": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "f1_macro": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "F1 Macro"
+          },
+          "accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy"
+          },
+          "recall_macro": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recall Macro"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "f1_macro",
+          "accuracy",
+          "recall_macro"
+        ],
+        "title": "RetrainingScores"
       },
       "ScanOut": {
         "properties": {

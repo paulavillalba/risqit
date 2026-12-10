@@ -69,9 +69,13 @@ def fold_ids(y: np.ndarray, n_splits: int, seed: int) -> np.ndarray:
 
 
 def train(
-    frame: pd.DataFrame, features: list[str], config_path: str
+    frame: pd.DataFrame,
+    features: list[str],
+    config_path: str,
+    keys: tuple[str, ...] = MODEL_ORDER,
 ) -> list[tuple[str, dict, dict]]:
-    """Returns [(model type, joblib-ready model dict, manifest)] for the 4 models."""
+    """Returns [(model type, joblib-ready model dict, manifest)] for `keys` (default: the 4
+    models; the retraining of contract 5.0.0, phase 2 asks for rf, xgb and optionally qsvc)."""
     from risqit_exp.cv import build_folds
     from risqit_exp.metrics import classification_metrics, cv_summary
     from risqit_exp.models import CONTROLS, MODELS
@@ -87,7 +91,7 @@ def train(
     pipe = pipeline_from_config(cfg)
     z = pipe.fit_transform(x)
     out = []
-    for key in MODEL_ORDER:
+    for key in (k for k in MODEL_ORDER if k in keys):
         model = MODELS[key]
         search = model.search(folds, classes, cfg)
         final = model.fit_final(z, y, search.best_params, classes, cfg)

@@ -19,6 +19,13 @@ test("Modelos: aviso con el motivo, una sola vez para los seis modelos, y el mot
       loaded: false, unavailable_reason: REASON,
     })),
     "GET /api/models": [],
+    "GET /api/retraining": {
+      readiness: {
+        min_verdicts: 20, verdicts: 0, verdict_flows: 0, condition: null, base_rows: null, estimate_classic_s: null,
+        estimate_qsvc_s: null, can_start: false, reasons: ["Se necesitan al menos 20 veredictos (hay 0)."],
+      },
+      items: [],
+    },
   });
   renderWith(<ModelsPage />);
   const alert = await screen.findByRole("alert");

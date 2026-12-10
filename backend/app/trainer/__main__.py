@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import get_settings
 from app.db.enums import EventType, JobState, ModelType, SettingKey, WorkerType
-from app.db.models import DatasetClassification, Setting, TrainedModel, Training
+from app.db.models import DatasetClassification, Retraining, Setting, TrainedModel, Training
 from app.db.session import get_engine
 from app.lab import storage
 from app.registry import mounts
@@ -173,7 +173,7 @@ def run(
     config_path = config_path or get_settings().experiment_config
     started = datetime.now(UTC)
     with factory() as db:
-        for cls in (Training, DatasetClassification):
+        for cls in (Training, DatasetClassification, Retraining):
             if n := queues.recover(db, cls):
                 log.info("Recuperadas %d tareas de %s.", n, cls.__tablename__)
     iterations = 0
@@ -182,7 +182,13 @@ def run(
         try:
             with factory() as db:
                 queues.heartbeat(db, NAME, WorkerType.TRAINING, started)
-            busy = process_training(factory, config_path) or process_classification(factory)
+            from app.trainer.retraining import process_retraining
+
+            busy = (
+                process_retraining(factory, config_path)
+                or process_training(factory, config_path)
+                or process_classification(factory)
+            )
         except Exception:
             log.exception("Error del servicio de entrenamiento; se reintenta.")
             busy = False

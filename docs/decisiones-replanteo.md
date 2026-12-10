@@ -812,3 +812,24 @@ La pila desechable de `make e2e` no monta `data/stream` ni copia el conjunto de 
 Paleta ordinal propia (Baja ámbar → Media naranja → Alta magenta → Crítica índigo), validada con el
 verificador de daltonismo en los dos temas; la severidad siempre va con su nombre (insignias,
 leyenda y tabla), nunca solo con el color.
+
+### D53. Reentrenamiento con los veredictos (fase 2, ítem 9)
+
+- **Datos:** la submuestra de entrenamiento multiclase de la repetición 0 de la condición de los
+  modelos activos (exactamente lo que vieron los modelos de referencia), exportada por
+  `make retrain-base` a `data/retrain/`, más cada flujo de cada alerta con veredicto (la clase del
+  veredicto es su etiqueta; si un flujo está en las dos, gana el veredicto). El conjunto de prueba
+  común nunca entra: el `trainer` lo rechaza por `flow_id` y por contenido float32 idéntico.
+- **Qué se entrena:** Random Forest y XGBoost, más el QSVC salvo «solo clásicos». El SVM de control
+  no se reentrena (no clasifica). Misma búsqueda y pipeline que el laboratorio (`app.lab.training`).
+- **Evaluación:** una sola vez sobre el conjunto de prueba común (`/testset`, verificado contra la
+  huella de los modelos activos), con las mismas métricas que el experimento.
+- **Estimación:** tiempos reales del experimento (`results/resumen_grilla_tiempos.csv`), suma de
+  los modelos elegidos + 10 % por la evaluación. Límite: el mayor entre
+  `entrenamiento_tiempo_maximo_min` y 3 × la estimación. Un solo intento.
+- **Registro:** cada modelo se guarda en el volumen `lab` (`lab:reentrenamientos/<id>/…`) con
+  manifiesto y SHA-256, y queda **sin activar**. Se activa con el mismo cambio de modelo activo de
+  siempre (verificación antes de cargar, auditado).
+- **Auditoría sin tipos nuevos:** se reutilizan `alta_entrenamiento` / `fin_entrenamiento`, que
+  quedaron sin uso al retirar el laboratorio (evita otra reconstrucción de `enumTipoEvento`).
+

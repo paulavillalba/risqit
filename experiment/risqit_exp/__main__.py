@@ -152,6 +152,7 @@ def _report(cfg) -> int:
 
 _ARGS = None
 
+
 def _stream(cfg) -> int:
     from risqit_exp.stream import build_stream
 
@@ -160,8 +161,17 @@ def _stream(cfg) -> int:
     return 0
 
 
+def _retrain_base(cfg) -> int:
+    from risqit_exp.retrain_base import build_retrain_base
+
+    index = build_retrain_base(cfg)
+    print(json.dumps({k: v["rows"] for k, v in index["conditions"].items()}, indent=2))
+    return 0
+
+
 COMMANDS = {
     "stream": _stream,
+    "retrain-base": _retrain_base,
     "stats": _stats,
     "report": _report,
     "archive-original-kernel": _archive_kernel,

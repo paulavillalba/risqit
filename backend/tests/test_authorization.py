@@ -103,6 +103,9 @@ def test_permission_routes_map_to_the_approved_codes():
         ("POST", "/api/simulation/start"): sim,
         ("POST", "/api/simulation/stop"): sim,
         ("GET", "/api/soc/summary"): panel,
+        # Phase 2 (migration 0013): retraining with the verdicts, administrators only.
+        ("GET", "/api/retraining"): {"modificar_configuracion"},
+        ("POST", "/api/retraining"): {"modificar_configuracion"},
     }
     found = {}
     for method, path, route in _api_routes():

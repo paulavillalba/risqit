@@ -318,6 +318,7 @@ def activate_initial(db: Session, report: ScanReport, request, actor) -> None:
             if candidate is None:
                 continue
             candidate.active = True
+            candidate.activated_at = candidate.activated_at or func.now()
             report.activated.append(candidate.version)
             audit.record(
                 db,

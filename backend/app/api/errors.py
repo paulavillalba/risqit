@@ -50,7 +50,8 @@ _DESCRIPTIONS = {
     "todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido).",
     404: "El recurso no existe.",
     409: "Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición "
-    "de alerta no permitida o simulación ya iniciada o detenida).",
+    "de alerta no permitida, simulación ya iniciada o detenida, o reentrenamiento que todavía no "
+    "se puede lanzar).",
     413: "El archivo supera el tamaño máximo configurado.",
     422: "Los datos no son válidos (el mensaje dice cuál).",
     429: "Demasiados pedidos en poco tiempo.",

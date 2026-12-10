@@ -38,6 +38,7 @@ TABLES = {
     "alertaSolicitud",
     "veredicto",
     "notificacion",
+    "reentrenamiento",  # phase 2 (migration 0013)
 }  # 0008 dropped the old alerta, comentarioAlerta and retroalimentacion
 
 
@@ -201,12 +202,18 @@ def test_only_one_active_model_per_type_and_task(db):
             )
         )
     db.execute(
-        text('UPDATE modelo SET "activoModelo" = true WHERE "versionModelo" = \'synthetic-1\'')
+        text(
+            'UPDATE modelo SET "activoModelo" = true, "fechaActivacionModelo" = now() '
+            "WHERE \"versionModelo\" = 'synthetic-1'"
+        )
     )
     db.commit()
     with pytest.raises(DBAPIError):
         db.execute(
-            text('UPDATE modelo SET "activoModelo" = true WHERE "versionModelo" = \'synthetic-2\'')
+            text(
+                'UPDATE modelo SET "activoModelo" = true, "fechaActivacionModelo" = now() '
+                "WHERE \"versionModelo\" = 'synthetic-2'"
+            )
         )
         db.flush()
     db.rollback()

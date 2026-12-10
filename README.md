@@ -179,6 +179,15 @@ servicio y la base de datos).
    `notificacion_severidad_minima` (Alta), como mucho uno por `notificacion_ventana_min` (5 min) y
    hasta `notificacion_correos_maximos_hora` por hora. Lleva severidad, familia, ocurrencias, hora
    y enlace; nunca IPs ni datos de los flujos.
+7. **Reentrenamiento con veredictos** (Administración → Modelos): con **al menos 20 veredictos**,
+   un administrador reentrena Random Forest y XGBoost (y el QSVC, salvo «solo los modelos
+   clásicos») con la submuestra de entrenamiento de referencia de la condición activa más los
+   flujos de las alertas con veredicto. Antes hay que correr una vez **`make retrain-base`**
+   (escribe `data/retrain/` desde `data/processed/`; nunca incluye el conjunto de prueba común) y
+   `make up`. La pantalla muestra el tiempo estimado (tiempos reales del experimento). Los modelos
+   nuevos se evalúan una vez sobre el conjunto de prueba común, se muestran al lado de los activos
+   (F1 macro, diferencia) y quedan **sin activar** en el volumen `lab`, con manifiesto y SHA-256;
+   el administrador los activa (auditado).
 
 ### Correo (recuperación de contraseña)
 

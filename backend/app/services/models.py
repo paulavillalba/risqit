@@ -6,6 +6,7 @@ the in-memory store is swapped. If (1) or (2) fails, neither the database nor th
 """
 
 import logging
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import Request
@@ -153,6 +154,10 @@ def set_active(
         old.active = False
         db.flush()  # the partial unique index allows only one active row
     new.active = True
+    # A version activated before coming back (item 10): a rollback, audited as such.
+    rollback = new.activated_at is not None and (old is None or old.id != new.id)
+    if new.activated_at is None:
+        new.activated_at = datetime.now(UTC)  # first activation (migration 0013)
     audit.record(
         db,
         EventType.ACTIVE_MODEL_CHANGED,
@@ -163,6 +168,7 @@ def set_active(
             "tarea": task.value,
             "antes": old.version if old else None,
             "despues": new.version,
+            "reversion": rollback,
         },
     )
     db.commit()  # (2)

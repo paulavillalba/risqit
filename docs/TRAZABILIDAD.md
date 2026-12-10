@@ -269,6 +269,15 @@ quedan **retirados**.
 | **RF-AYU-02** [Should] · Ayuda y recorrido guiado reescritos por perfil | `ui/tour.test.tsx`; `e2e/tour.spec.ts` × 3 navegadores |
 | **Soporte** · Migración `0012` y contrato 5.0.0 (61 operaciones) | `srv/test_migration.py`; `srv/test_contract.py`; `npm run lint` |
 
+## 3k. Reentrenamiento con veredictos (09/12, contrato 5.0.0), fase 2
+
+Esquema en `docs/db-schema.md`, sección 27 (migración `0013`).
+
+| Requisito | Pruebas |
+|---|---|
+| **RF-REE-01** [Should] · El administrador reentrena con ≥ 20 veredictos: submuestra de entrenamiento de referencia (r = 0, `make retrain-base`) + flujos de las alertas con veredicto, **nunca** el conjunto de prueba (rechazado por `flow_id` y por contenido); opción «solo clásicos»; tiempo estimado desde los tiempos reales del experimento; evaluación en el conjunto de prueba común lado a lado con el activo; modelos registrados sin activar con manifiesto y SHA-256; los activa el administrador (auditado) | `exp/test_retrain_base.py`; `srv/test_retraining.py` (umbral, permisos, de punta a punta, rechazo de un flujo de prueba, activación y reversión auditadas); `ui/retraining.test.tsx`; `e2e/must.spec.ts` (sin base ni veredictos: no se puede lanzar y dice por qué) × 3 navegadores |
+| **Soporte** · Migración `0013` y contrato 5.0.0 (63 operaciones) | `srv/test_migration.py`; `srv/test_contract.py`; `npm run lint` |
+
 ## 4. Verificación de RNF-05 (clon limpio)
 
 `scripts/clean_clone_check.sh`, corrido el 23/11/2026 con los puertos 80 y 443 liberados:

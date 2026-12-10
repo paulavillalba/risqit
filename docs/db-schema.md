@@ -1251,3 +1251,45 @@ datos de instalaciones existentes), **61 operaciones** (eran 78), **8 parámetro
 cambian con la regla de agrupación y con la respuesta tardía del QSVC: son el estado del caso, no
 una vista. Cada ocurrencia guarda su propia severidad. El historial de la alerta no se duplica: es
 la auditoría (`cambio_estado_alerta`, `asignacion_alerta`, `retroalimentacion`, con `idAlerta`).
+
+## 27. Contrato 5.0.0, fase 2 (09/12/2026): reentrenamiento con veredictos
+
+Migración `0013` (`0013_retraining.py`). **22 tablas**, **63 operaciones** (`GET` y
+`POST /api/retraining`). El contrato sigue siendo 5.0.0 (decisión de la autora: las dos fases van
+en la misma versión).
+
+1. **Nueva tabla `reentrenamiento`** (cola del `trainer`, como `entrenamiento`):
+
+| Columna | Tipo | NN | Por defecto / restricción |
+|---|---|:---:|---|
+| `idReentrenamiento` | bigint | ✓ | identidad |
+| `idUsuario` | bigint | ✓ | FK `usuario` (RESTRICT): el administrador que lo lanzó |
+| `estadoReentrenamiento` | `enumEstadoTrabajo` | ✓ | `pendiente`; `ck_reentrenamiento_estado` (fechas y error según el estado) |
+| `soloClasicosReentrenamiento` | boolean | ✓ | `false`; `true` = Random Forest y XGBoost, sin el QSVC |
+| `veredictosReentrenamiento` | integer | ✓ | veredictos al lanzarlo (≥ 20, lo exige el servicio) |
+| `flujosVeredictoReentrenamiento` | integer | ✓ | flujos de esas alertas (≥ veredictos) |
+| `filasBaseReentrenamiento` | integer |  | filas de la submuestra de referencia |
+| `condicionReentrenamiento` | text | ✓ | condición de los modelos activos, `multiclass_nNNNN_pNN` |
+| `estimacionSegundosReentrenamiento` | double |  | estimación mostrada al lanzarlo (> 0) |
+| `intentosReentrenamiento` | smallint | ✓ | 0 a 1 (un solo intento) |
+| `errorReentrenamiento` | text |  | motivo del fallo |
+| `fechaCreacionReentrenamiento` · `fechaInicioReentrenamiento` · `fechaFinReentrenamiento` | timestamptz |  | creación NN `now()` |
+
+   Índice parcial `ix_reentrenamiento_cola` (pendientes y en proceso).
+
+2. **`modelo`**:
+
+| Columna | Tipo | NN | Por defecto / restricción |
+|---|---|:---:|---|
+| `idReentrenamiento` | bigint |  | FK `reentrenamiento` (RESTRICT); NULL = experimento de referencia (versión 1) |
+| `fechaActivacionModelo` | timestamptz |  | primera activación; NULL = «no activada». La migración la pone en los activos. `ck_modelo_activacion`: un modelo activo la tiene |
+
+   La ruta de un modelo reentrenado empieza con `lab:` (`lab:reentrenamientos/<id>/<algoritmo>`):
+   vive en el volumen `lab`, nunca en `/artifacts` (solo lectura). Se verifica el SHA-256 del
+   joblib y de las predicciones antes de cargarlo, igual que los de referencia.
+
+3. **Auditoría** (sin tipos nuevos): `alta_entrenamiento` y `fin_entrenamiento` (retirados con el
+   laboratorio) registran el lanzamiento y el fin, con `idReentrenamiento` en el detalle;
+   `cambio_modelo_activo` suma `"reversion": true` cuando se vuelve a activar una versión que ya
+   estuvo activa.
+
