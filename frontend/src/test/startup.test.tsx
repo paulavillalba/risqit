@@ -46,7 +46,7 @@ test("Estado del sistema: aviso con el modelo que falta y su motivo; sin aviso s
 
 test("analista: sin modelos activos, la lista de flujos de prueba termina en el error (no queda «Cargando…»)", async () => {
   const calls = mockApi({
-    "GET /api/auth/me": synthMe("Investigador"),
+    "GET /api/auth/me": synthMe("Analista"),
     "GET /api/test-flows": reply(503, { detail: "No hay modelo activo disponible para: rf, xgb, qsvc (binaria)." }),
   });
   renderWith(<ClassifyPage />, { client: makeQueryClient() }); // the app's real retry policy

@@ -1,7 +1,7 @@
 // Must functions of the specification in the three browsers: authentication and session,
-// dashboard, classification (with the QSVC from the worker), validation, history, permissions.
+// operations console and models' evaluation, classification (with the QSVC from the worker), validation, history, permissions.
 import { expect, test } from "@playwright/test";
-import { ADMIN, RESEARCHER, READER, expandNav, login, logout, navTo, sidebar } from "./users";
+import { ADMIN, ANALYST, AUDITOR, expandNav, login, logout, navTo, sidebar } from "./users";
 
 test("inicio de sesión fallido muestra un mensaje genérico", async ({ page }) => {
   await page.goto("/login");
@@ -17,10 +17,12 @@ test("sin sesión, cualquier pantalla redirige al inicio de sesión", async ({ p
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test("panel: tabla de modelos, matriz de confusión y métricas por clase", async ({ page }) => {
-  await login(page, RESEARCHER);
+test("evaluación de modelos: tabla de modelos, matriz de confusión y métricas por clase", async ({ page }) => {
+  await login(page, ANALYST);
   await expect(page).toHaveURL(/\/panel$/);
-  await expect(page.getByRole("heading", { name: "Panel del experimento" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Panel de operaciones" })).toBeVisible();
+  await navTo(page, "Evaluación de modelos");
+  await expect(page.getByRole("heading", { name: "Evaluación de modelos" })).toBeVisible();
   const table = page.locator("table").first();
   for (const name of ["Random Forest", "XGBoost", "QSVC", "SVM clásico (control)"]) {
     await expect(table.getByText(name, { exact: false }).first()).toBeVisible();
@@ -33,8 +35,9 @@ test("panel: tabla de modelos, matriz de confusión y métricas por clase", asyn
   await expect(page.getByRole("table", { name: /^Matriz de confusión/ })).toContainText("PortScan");
 });
 
-test("panel: curvas de F1 macro, mapa de calor (binaria) e importancia (solo RF y XGBoost)", async ({ page }) => {
-  await login(page, RESEARCHER);
+test("evaluación: curvas de F1 macro, mapa de calor (binaria) e importancia (solo RF y XGBoost)", async ({ page }) => {
+  await login(page, ANALYST);
+  await page.goto("/evaluacion");
   await expect(page.getByRole("heading", { name: "Curvas de F1 macro" })).toBeVisible();
   await expect(page.getByRole("img", { name: /F1 macro vs\. tamaño/ })).toBeVisible();
   await expect(page.getByRole("img", { name: /F1 macro vs\. proporción de ataque/ })).toBeVisible();
@@ -60,7 +63,7 @@ test("panel: curvas de F1 macro, mapa de calor (binaria) e importancia (solo RF 
 });
 
 test("clasificar un flujo de prueba: panel con la etiqueta real, RF y XGBoost al instante, QSVC del trabajador", async ({ page }) => {
-  await login(page, RESEARCHER);
+  await login(page, ANALYST);
   await navTo(page, "Clasificar");
   await page.getByRole("combobox", { name: /^Etiqueta real/ }).selectOption("Ataque");
   await page.getByRole("button", { name: /^Clasificar el flujo / }).first().click();
@@ -79,7 +82,7 @@ test("clasificar un flujo de prueba: panel con la etiqueta real, RF y XGBoost al
 });
 
 test("registro manual: la validación indica qué atributo falla", async ({ page }) => {
-  await login(page, RESEARCHER);
+  await login(page, ANALYST);
   await page.goto("/clasificar");
   await page.getByRole("tab", { name: "Registro manual" }).click();
   await page.getByRole("radio", { name: "Fila CSV" }).click();
@@ -92,7 +95,7 @@ test("registro manual: la validación indica qué atributo falla", async ({ page
 });
 
 test("historial: la clasificación aparece con su detalle y exportación", async ({ page }) => {
-  await login(page, RESEARCHER);
+  await login(page, ANALYST);
   await navTo(page, "Historial");
   await expect(page.getByRole("heading", { name: "Historial de clasificaciones" })).toBeVisible();
   await page.getByRole("button", { name: "Detalle" }).first().click();
@@ -114,35 +117,37 @@ test("administrador: barra completa, configuración, modelos, usuarios, perfiles
   }
   await navTo(page, "Configuración");
   await expect(page.getByText("lote_tamano_maximo_mb")).toBeVisible();
-  await expect(page.getByText("entrenamientos_maximos_usuario")).toBeVisible(); // per-user quota
-  await expect(page.getByText("simulacion_tasa_maxima")).toHaveCount(0);
+  await expect(page.getByText("simulacion_tasa_maxima")).toBeVisible(); // the sensor's maximum rate
+  await expect(page.getByText("notificacion_severidad_minima")).toBeVisible();
+  await expect(page.getByText("entrenamientos_maximos_usuario")).toHaveCount(0); // retired with the lab
+  await expect(page.getByText("registro_usuarios")).toHaveCount(0); // no self-registration
   await navTo(page, "Modelos");
   await expect(page.getByRole("heading", { name: "Modelos activos" })).toBeVisible();
   await navTo(page, "Usuarios");
-  await expect(page.getByRole("cell", { name: RESEARCHER.username, exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: ANALYST.username, exact: true })).toBeVisible();
   await navTo(page, "Perfiles");
-  await expect(page.getByRole("cell", { name: /^Lector/ }).first()).toBeVisible();
-  await expect(page.getByRole("cell", { name: /^Investigador/ }).first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: /^Auditor/ }).first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: /^Analista/ }).first()).toBeVisible();
   await navTo(page, "Auditoría");
   await expect(page.getByRole("cell", { name: "inicio sesion" }).first()).toBeVisible();
 });
 
-test("lector: solo lectura, sin controles de modificación", async ({ page }) => {
-  await login(page, READER);
+test("auditor: solo lectura, sin controles de modificación", async ({ page }) => {
+  await login(page, AUDITOR);
   const nav = sidebar(page);
   await expandNav(page);
-  await expect(nav.getByRole("link")).toHaveText(["Panel", "Entrenamientos", "Comparación"]);
-  await navTo(page, "Entrenamientos");
-  await expect(page.getByText("Subir conjunto")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Entrenar los 4 modelos" })).toHaveCount(0);
-  for (const path of ["/admin/usuarios", "/historial", "/clasificar", "/laboratorio/conjuntos"]) {
+  await expect(nav.getByRole("link")).toHaveText([
+    "Panel de operaciones", "Alertas", "Evaluación de modelos", "Historial", "Auditoría", "Estado del sistema",
+  ]);
+  await expect(page.getByRole("button", { name: /Iniciar/ })).toHaveCount(0); // cannot start the sensor
+  for (const path of ["/admin/usuarios", "/clasificar", "/admin/configuracion", "/admin/perfiles"]) {
     await page.goto(path);
     await expect(page.getByText("No tenés permiso para ver esta pantalla.")).toBeVisible();
   }
 });
 
 test("el logo de la barra lateral la contrae al riel y la vuelve a expandir", async ({ page }) => {
-  await login(page, RESEARCHER);
+  await login(page, ANALYST);
   const nav = sidebar(page);
   const toggle = nav.getByRole("button", { name: "Mostrar u ocultar navegación" });
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -152,16 +157,16 @@ test("el logo de la barra lateral la contrae al riel y la vuelve a expandir", as
   await toggle.click();
   await expect(page.locator(".sidebar-rail")).toBeVisible();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(nav.getByRole("link", { name: "Panel" })).toBeHidden(); // icon rail
+  await expect(nav.getByRole("link", { name: "Panel de operaciones" })).toBeHidden(); // icon rail
   await expect(toggle.locator(".brand-tip")).toHaveText("Expandir menú");
   await toggle.focus();
   await page.keyboard.press("Enter"); // keyboard works too
   await expect(page.locator(".sidebar-expanded")).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Panel" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Panel de operaciones" })).toBeVisible();
 });
 
 test("historial: el filtro «Solo desacuerdos» se aplica en el servidor", async ({ page }) => {
-  await login(page, RESEARCHER);
+  await login(page, ANALYST);
   await navTo(page, "Historial");
   await page.getByRole("combobox", { name: /^Mostrar/ }).selectOption("si");
   const response = page.waitForResponse((r) => r.url().includes("/api/history/summary") && r.url().includes("disagreement=true"));
@@ -174,16 +179,17 @@ test("historial: el filtro «Solo desacuerdos» se aplica en el servidor", async
 });
 
 test("cerrar sesión revoca la sesión", async ({ page }) => {
-  await login(page, RESEARCHER);
+  await login(page, ANALYST);
   await logout(page);
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/panel");
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test("panel (27/11): (i) en cada métrica con mouse y teclado, «Entrenamiento (total)» y opciones legibles en tema oscuro", async ({ page }) => {
+test("evaluación (27/11): (i) en cada métrica con mouse y teclado, «Entrenamiento (total)» y opciones legibles en tema oscuro", async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem("risqit-theme", "dark"));
-  await login(page, RESEARCHER);
+  await login(page, ANALYST);
+  await page.goto("/evaluacion");
   const table = page.getByRole("table", { name: "Comparación de modelos" });
   await expect(table.getByRole("columnheader", { name: /Entrenamiento \(total\)/ })).toBeVisible();
   const exactitud = table.getByRole("button", { name: "Qué significa Exactitud" });

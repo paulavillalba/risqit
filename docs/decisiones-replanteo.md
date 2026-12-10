@@ -765,3 +765,50 @@ La interfaz no menciona detalles internos («lo comprueba el servidor al guardar
   controla.
 - **Límite conocido:** si quien aprueba cambia el usuario propuesto, no se lo compara con la
   contraseña, porque avisarle la revelaría.
+
+## Sistema de detección de intrusiones (09/12/2026, contrato 5.0.0)
+
+RisQit pasa a ser un IDS de red según NIST SP 800-94 (sensor, motor de detección, base de datos y
+consola). Esquema en `docs/db-schema.md` §26; requisitos en `docs/TRAZABILIDAD.md` §3j. Decisiones
+tomadas al implementarlo (a revisar por la autora):
+
+### D47. Tablas retiradas sin borrar
+
+Las tablas del laboratorio y las columnas del autorregistro y de Google quedan en la base **sin
+uso**: borrarlas destruiría datos de instalaciones existentes y no aporta nada a la tesis. Las rutas,
+pantallas, permisos y parámetros sí se quitan. El servicio `trainer` se conserva para el
+reentrenamiento.
+
+### D48. Tráfico del sensor
+
+`make stream` toma 100.000 flujos (orden fijo, semilla 42) del pool depurado sin el conjunto de
+prueba común (por `flow_id` y por filas idénticas en float32) ni ninguna submuestra de
+`splits/*.parquet`; Infiltración y Heartbleed quedan afuera (no tienen etiqueta de tarea). La
+exclusión se comprueba otra vez al cargarlo en la API. Las IPs se derivan solo del `flow_id` (24
+orígenes en 198.51.100.0/24 y 203.0.113.0/24, 16 destinos en 192.0.2.0/24): la etiqueta nunca las
+decide. Los datos depurados no tienen puerto ni protocolo, así que la consola los muestra como «no
+disponible».
+
+### D49. Familia mayoritaria y desempates
+
+La familia de una alerta es la más votada entre los modelos que dicen ataque; ante un empate gana
+la de Random Forest, después la de XGBoost y después la del QSVC (la alerta nace antes de que
+responda el QSVC y no debe cambiar de familia sin motivo).
+
+### D50. Notificaciones sin destinatarios
+
+Si nadie activó las notificaciones, las alertas pendientes se marcan como notificadas sin enviar
+nada: activarlas después no manda un correo con alertas viejas.
+
+### D51. Pruebas de punta a punta con tráfico sintético
+
+La pila desechable de `make e2e` no monta `data/stream` ni copia el conjunto de prueba
+(`make testset` ya no se corre ahí): `python -m app.cli synthetic-stream` escribe un tráfico
+**sintético** (valores alrededor de la media del StandardScaler de los modelos, etiquetas al azar,
+`synthetic: true`) dentro del contenedor. La consola lo rotula «Tráfico SINTÉTICO de prueba».
+
+### D52. Colores de severidad
+
+Paleta ordinal propia (Baja ámbar → Media naranja → Alta magenta → Crítica índigo), validada con el
+verificador de daltonismo en los dos temas; la severidad siempre va con su nombre (insignias,
+leyenda y tabla), nunca solo con el color.

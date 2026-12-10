@@ -251,6 +251,24 @@ Decisiones en `docs/decisiones-replanteo.md` («Correcciones del 03/12», D33 a 
 | **Interfaz** · Pantallas públicas partidas: formulario y esfera de Bloch (canvas propio, ≤ 60 cuadros/s, en pausa con la pestaña oculta, quieta con `prefers-reduced-motion`, oculta en pantallas angostas) y lema sin «híbrida» | `ui/bloch.test.tsx` (cuadro quieto, pausa, decorativa); `ui/identity.test.tsx` (lema); `e2e/registration.spec.ts` (formulario completo sin desplazarse en 1920 × 1080 y 1366 × 768, teléfono, movimiento y cuadro idéntico con «reducir movimiento») × 3 navegadores; `e2e/round.spec.ts` (contraste AA con axe-core, en los dos temas) |
 | **Soporte** · Migración `0011` y contrato 4.0.0 (78 operaciones) | `srv/test_migration.py::test_0011_…`, `::test_upgrade_downgrade_round_trip`, `::test_orm_models_match_migration`; `srv/test_contract.py`; `srv/test_authorization.py` (las 2 rutas nuevas con `gestionar_usuarios`); `npm run lint` |
 
+## 3j. Sistema de detección de intrusiones (09/12, contrato 5.0.0), fase 1
+
+Esquema en `docs/db-schema.md`, sección 26 (migración `0012`). Prioridad MoSCoW entre corchetes.
+Los requisitos del laboratorio (RF-LAB-*), del autorregistro (RF-AUT-04) y de Google (RF-AUT-05)
+quedan **retirados**.
+
+| Requisito | Pruebas |
+|---|---|
+| **RF-PER-01** [Must] · Perfiles Administrador / Analista / Auditor (renombrados desde Investigador / Lector) con 11 permisos; solo el administrador crea cuentas, con cambio obligatorio de contraseña; sin autorregistro, aprobación, modos de registro ni Google (rutas, interfaz, configuración y documentación) | `srv/test_migration.py::test_0012_…`; `srv/test_authorization.py` (mapa de rutas); `ui/nav.test.tsx`; `ui/ids.test.tsx` (inicio de sesión sin «Crear cuenta» ni Google); `e2e/extended.spec.ts` (rutas retiradas 404), `e2e/must.spec.ts` (Auditor de solo lectura), `e2e/forced.spec.ts` × 3 navegadores |
+| **RF-LAB-00** [Must] · Se retiran la subida de conjuntos, los entrenamientos de usuario, el cupo, el selector de experimento y sus pantallas; el `trainer` se conserva; el experimento de referencia queda de solo lectura en «Evaluación de modelos» | `ui/nav.test.tsx`; `e2e/extended.spec.ts`; `e2e/must.spec.ts` (Evaluación de modelos) × 3 navegadores |
+| **RF-SEN-01** [Must] · Sensor: el administrador lo inicia y detiene con una tasa (≤ `simulacion_tasa_maxima`); flujos del pool **sin** el conjunto de prueba común ni las submuestras de entrenamiento (verificado al armarlo y al cargarlo); IPs sintéticas deterministas de los rangos de documentación, rotuladas «simulada»; puerto y protocolo solo si la fuente los trae, nunca como atributos | `exp/test_stream.py` (exclusión por `flow_id`, por contenido float32 y por `splits/`); `srv/test_ids.py` (exclusión al cargar, IPs deterministas, 503 sin tráfico, tasa máxima, auditoría); `ui/ids.test.tsx`; `e2e/ids.spec.ts` × 3 navegadores |
+| **RF-DET-01** [Must] · Detección con los 3 modelos multiclase activos; severidad 3/3 misma familia = Crítica, 3/3 familias distintas = Alta, 2/3 = Media, 1/3 = Baja; nace con RF + XGB (QSVC pendiente) y se recalcula con el QSVC; agrupación por origen + familia mayoritaria en una ventana (5 min) con ocurrencias | `srv/test_ids.py` (severidad, desempates, agrupación, recálculo con el QSVC); `ui/ids.test.tsx` (QSVC pendiente); `e2e/ids.spec.ts` × 3 navegadores |
+| **RF-TRI-01** [Must] · Triaje Nueva → En revisión → Confirmada / Falso positivo → Cerrada, con asignación; veredicto (clase real + comentario) guardado como ejemplo etiquetado; todo auditado | `srv/test_ids.py` (transiciones válidas e inválidas, veredicto, auditoría, permisos); `ui/ids.test.tsx`; `e2e/ids.spec.ts` (tomar, veredicto, cerrar, historial; el Auditor sin controles) × 3 navegadores |
+| **RF-NOT-01** [Must] · Resúmenes por correo (Mailpit en desarrollo) a quienes atienden alertas y los activaron; severidad mínima (Alta), ventana (5 min) y tope por hora; con severidad, familia, ocurrencias, hora y enlace, sin secretos ni datos de los flujos | `srv/test_ids.py` (destinatarios, ventana, tope, contenido sin IPs); `ui/ids.test.tsx` (Mi cuenta); `e2e/ids.spec.ts` (llega a Mailpit, sin IPs) × 3 navegadores |
+| **RF-SOC-01** [Must] · Panel de operaciones como inicio: alertas abiertas por severidad, alertas en el tiempo, por familia y por estado, acuerdo entre modelos, orígenes principales y estado del sensor | `srv/test_ids.py` (resumen); `ui/ids.test.tsx`; `e2e/round.spec.ts` (contraste AA) y `e2e/ids.spec.ts` × 3 navegadores |
+| **RF-AYU-02** [Should] · Ayuda y recorrido guiado reescritos por perfil | `ui/tour.test.tsx`; `e2e/tour.spec.ts` × 3 navegadores |
+| **Soporte** · Migración `0012` y contrato 5.0.0 (61 operaciones) | `srv/test_migration.py`; `srv/test_contract.py`; `npm run lint` |
+
 ## 4. Verificación de RNF-05 (clon limpio)
 
 `scripts/clean_clone_check.sh`, corrido el 23/11/2026 con los puertos 80 y 443 liberados:
@@ -277,6 +295,7 @@ Ver `docs/checkpoints/7-9-cierre.md` (cantidad de pruebas por suite, duraciones 
 - **Lista local de contraseñas comunes:** no consulta servicios de filtraciones en línea.
 - **Simulación cuántica sin ruido:** el QSVC usa el vector de estado exacto; no modela el ruido ni
   los límites de un procesador cuántico real. Sus tiempos son los de una simulación clásica.
-- **No es un IDS operativo** (desde el 01/12): sin alertas, veredictos ni simulación en vivo.
+- **Tráfico simulado** (desde el 09/12, contrato 5.0.0): RisQit es un IDS, pero su sensor
+  transmite flujos de CIC-IDS2017 con IPs sintéticas; no captura tráfico de una red real.
 - **Detección de datos personales por heurística** (nombres y patrones de valores): por eso el
   informe previo se revisa antes de confirmar.

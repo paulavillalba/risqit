@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { api, call } from "../api/client";
 import { ErrorBox, Field, Notice, PageHeader } from "../components/ui";
 import { useAuth } from "../lib/auth";
-import { NAV, hasAny } from "../lib/nav";
+import { NAV, P, hasAny } from "../lib/nav";
 import { NewPasswordFields, PasswordInput, useNewPassword } from "../components/password";
 
 export function AccountPage() {
@@ -30,6 +30,11 @@ export function AccountPage() {
       setSurnames(data.surnames ?? "");
       setEmail(data.email ?? "");
     },
+  });
+  const { can } = useAuth();
+  const toggle = useMutation({
+    mutationFn: (on: boolean) => call(api.PATCH("/api/auth/me", { body: { notifications: on } })),
+    onSuccess: (data) => qc.setQueryData(["me"], data),
   });
   const emailRequired = me?.email != null; // users without one (created before 2.5.0) may stay so
   const dataChanged =
@@ -64,14 +69,6 @@ export function AccountPage() {
           <dd>{me?.email ?? <span className="muted">sin correo (no vas a poder recuperar la contraseña)</span>}</dd>
           <dt>Perfil</dt>
           <dd>{me?.profile.name}</dd>
-          <dt>Inicio de sesión</dt>
-          <dd>
-            {me?.has_password === false
-              ? "Con Google (sin contraseña de RisQit)"
-              : me?.google
-                ? "Con tu contraseña o con Google (cuenta vinculada)"
-                : "Con tu contraseña"}
-          </dd>
           <dt>Pantallas disponibles</dt>
           <dd>{screens.map((s) => s.label).join(", ") || "ninguna"}</dd>
         </dl>
@@ -127,6 +124,27 @@ export function AccountPage() {
           </button>
         </form>
       </section>
+      {can(P.MANAGE_ALERTS) && (
+        <section className="card" data-tour="cuenta-notificaciones">
+          <h2>Notificaciones por correo</h2>
+          <p className="muted small">
+            Un resumen por correo con las alertas nuevas desde la severidad que fijó el administrador (por defecto,
+            Alta): uno por ventana como máximo, con la severidad, la familia, las ocurrencias, la hora y el enlace a
+            cada alerta. Nunca incluye datos de los flujos.
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={me?.notifications ?? false}
+              disabled={toggle.isPending || (!me?.email && !me?.notifications)}
+              onChange={(e) => toggle.mutate(e.target.checked)}
+            />{" "}
+            Recibir los resúmenes de alertas
+          </label>
+          {!me?.email && <p className="small muted">Cargá tu correo para poder activarlas.</p>}
+          <ErrorBox error={toggle.error} />
+        </section>
+      )}
       {me?.has_password !== false && (
       <section className="card">
         <h2>Cambiar contraseña</h2>

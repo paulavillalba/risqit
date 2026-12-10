@@ -35,8 +35,9 @@ export interface paths {
         put?: never;
         /**
          * Login
-         * @description Inicio de sesión. Cualquier falla responde 401 con el mismo mensaje genérico; solo con la
-         *     contraseña correcta se informa que la cuenta espera aprobación o fue rechazada (403).
+         * @description Inicio de sesión con el nombre de usuario o el correo. Cualquier falla responde 401 con
+         *     el mismo mensaje genérico (también una cuenta del autorregistro retirado que nunca se
+         *     aprobó). Las cuentas las crea solo un administrador (contrato 5.0.0).
          */
         post: operations["login_api_auth_login_post"];
         delete?: never;
@@ -84,56 +85,10 @@ export interface paths {
         head?: never;
         /**
          * Update Me
-         * @description Cambia los datos propios (nombre(s), apellido(s) y correo). Queda auditado.
+         * @description Cambia los datos propios (nombre(s), apellido(s), correo y notificaciones). Queda
+         *     auditado.
          */
         patch: operations["update_me_api_auth_me_patch"];
-        trace?: never;
-    };
-    "/api/auth/registration": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Registration Info
-         * @description Cómo se crean las cuentas en esta instalación (parámetro `registro_usuarios`). Público:
-         *     la pantalla de inicio de sesión lo usa para mostrar u ocultar «Crear cuenta».
-         */
-        get: operations["registration_info_api_auth_registration_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/register": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Register
-         * @description «Crear cuenta»: nombre(s), apellido(s), correo, contraseña (misma política) y para qué va a
-         *     usar la plataforma. El nombre de usuario lo asigna RisQit (apellido + inicial del nombre; ver
-         *     `GET /api/users/username-suggestion`). Según `registro_usuarios`: con_aprobacion deja la cuenta
-         *     pendiente y avisa por correo a quienes gestionan usuarios; abierto la activa con el perfil
-         *     Investigador; cerrado responde 403. Quien se registra eligió su contraseña: no se le pide
-         *     cambiarla. Límite: 10 intentos por dirección IP cada 15 minutos (429). Queda auditado
-         *     (`solicitud_registro`).
-         */
-        post: operations["register_api_auth_register_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/auth/recovery": {
@@ -223,98 +178,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/auth/google/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Google Start
-         * @description «Continuar con Google»: redirige a Google con el flujo de código de autorización (PKCE
-         *     S256, `state` y `nonce` en una cookie firmada que dura 10 minutos). 404 si no está
-         *     configurado.
-         */
-        get: operations["google_start_api_auth_google_start_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/google/callback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Google Callback
-         * @description Vuelta de Google. Valida `state`, canjea el código y valida el token de identidad
-         *     (firma, emisor, audiencia, vencimiento, `nonce` y correo verificado). Redirige a `/` con la
-         *     sesión iniciada, a `/registro/google` (cuenta nueva: falta para qué la va a usar) o a
-         *     `/login?google=…` (pendiente, rechazada, vincular, cerrado, cancelado, correo_no_verificado,
-         *     otra_cuenta o error). Queda auditado.
-         */
-        get: operations["google_callback_api_auth_google_callback_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/google/pending": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Google Pending
-         * @description La identidad de Google que espera la contraseña (vincular) o el motivo (registro), por
-         *     15 minutos, en este navegador. 404 si no hay ninguna.
-         */
-        get: operations["google_pending_api_auth_google_pending_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/google/register": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Google Register
-         * @description Cuenta nueva con Google: pide para qué va a usar la plataforma y confirma el nombre y el
-         *     apellido (vienen del perfil de Google y se pueden corregir). Sigue
-         *     `registro_usuarios` (con_aprobacion: pendiente; abierto: activa con Investigador y con la
-         *     sesión ya iniciada; cerrado: 403). Sin contraseña local; el nombre de usuario sigue
-         *     la regla de siempre (apellido + inicial). Mismo límite por IP y misma auditoría que el
-         *     registro con formulario.
-         */
-        post: operations["google_register_api_auth_google_register_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/users": {
         parameters: {
             query?: never;
@@ -350,7 +213,7 @@ export interface paths {
          * Username Suggestion
          * @description Nombre de usuario que propone la regla (contrato 4.0.0): primer apellido + inicial del
          *     primer nombre; si está en uso, + inicial del segundo nombre; si sigue en uso, 2, 3… Sin
-         *     tildes ni espacios. `exclude_id`: la cuenta que se aprueba (su nombre reservado no cuenta).
+         *     tildes ni espacios. `exclude_id`: una cuenta cuyo nombre no cuenta como ocupado.
          */
         get: operations["username_suggestion_api_users_username_suggestion_get"];
         put?: never;
@@ -439,52 +302,6 @@ export interface paths {
          *     él. Necesita un usuario activo con correo; respeta el límite por cuenta. Queda auditado.
          */
         post: operations["send_recovery_api_users__user_id__recovery_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/users/{user_id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve User
-         * @description Aprueba una solicitud de cuenta (pendiente, o una rechazada antes) con el perfil elegido
-         *     (Investigador si se omite) y el nombre de usuario que confirma quien aprueba (el propuesto,
-         *     o uno editado: mismo formato y único, si no 422/409): la cuenta queda activa y se le avisa
-         *     por correo con su usuario y que puede entrar con él o con su correo. Solo perfiles
-         *     con permisos que quien aprueba ya tiene. Queda auditado (`aprobacion_registro`).
-         */
-        post: operations["approve_user_api_users__user_id__approve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/users/{user_id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reject User
-         * @description Rechaza una solicitud pendiente, con un motivo opcional que se le envía por correo. La
-         *     cuenta se conserva (el nombre y el correo siguen reservados) y puede aprobarse más tarde.
-         *     Queda auditado (`rechazo_registro`).
-         */
-        post: operations["reject_user_api_users__user_id__reject_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1060,8 +877,8 @@ export interface paths {
         };
         /**
          * History
-         * @description Historial de solicitudes, de la más reciente a la más vieja: las propias, o las de todos
-         *     los usuarios con "ver todos los experimentos".
+         * @description Historial de solicitudes de todos los usuarios y del tráfico simulado (origen `sensor`),
+         *     de la más reciente a la más vieja.
          *
          *     `model` y `label` filtran por resultado: solicitudes en las que ese modelo (o cualquiera,
          *     si no se indica) predijo esa clase. `disagreement=true` deja solo los desacuerdos entre
@@ -1158,7 +975,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/datasets/limits": {
+    "/api/alerts": {
         parameters: {
             query?: never;
             header?: never;
@@ -1166,10 +983,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Dataset Limits
-         * @description Límites vigentes, para mostrarlos antes de elegir el archivo.
+         * List Alerts
+         * @description Alertas, de la más reciente a la más vieja. `state` y `severity` aceptan varios valores;
+         *     `mine=true` deja las asignadas a quien consulta y `unassigned=true` las sin asignar.
          */
-        get: operations["dataset_limits_api_datasets_limits_get"];
+        get: operations["list_alerts_api_alerts_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1178,7 +996,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/datasets/analyze": {
+    "/api/alerts/assignees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Assignees
+         * @description Usuarios activos que pueden atender alertas (para asignarlas).
+         */
+        get: operations["assignees_api_alerts_assignees_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/{alert_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Alert
+         * @description Detalle: los flujos agrupados (con la respuesta de cada modelo), el veredicto y el
+         *     historial de la alerta.
+         */
+        get: operations["get_alert_api_alerts__alert_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/{alert_id}/state": {
         parameters: {
             query?: never;
             header?: never;
@@ -1188,98 +1047,60 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Analyze Dataset
-         * @description Validación previa (no guarda nada): columnas, limpieza, clases, submuestreo, estimación
-         *     del tiempo de entrenamiento y checklist. El cuerpo es el CSV (`text/csv`). Las columnas de
-         *     puertos se excluyen salvo las que se nombren en `keep_ports` (atajo: identifican el servicio,
-         *     no el comportamiento).
+         * Change State
+         * @description Cambia el estado: tomarla (en_revision), devolverla (nueva) o cerrarla (cerrada, solo
+         *     después del veredicto). Confirmar o descartar se hace con el veredicto.
          */
-        post: operations["analyze_dataset_api_datasets_analyze_post"];
+        post: operations["change_state_api_alerts__alert_id__state_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/datasets": {
+    "/api/alerts/{alert_id}/assign": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * List Datasets
-         * @description Fichas de los conjuntos de datos: los propios, o todos con "ver todos los conjuntos".
-         */
-        get: operations["list_datasets_api_datasets_get"];
+        get?: never;
         put?: never;
         /**
-         * Confirm Dataset
-         * @description Confirma un conjunto ya analizado: el navegador reenvía el mismo archivo y su huella
-         *     debe coincidir con la del análisis. Guarda solo la versión procesada.
+         * Assign
+         * @description Asigna la alerta a un usuario que pueda atender alertas (o quita la asignación).
          */
-        post: operations["confirm_dataset_api_datasets_post"];
+        post: operations["assign_api_alerts__alert_id__assign_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/datasets/{dataset_id}": {
+    "/api/alerts/{alert_id}/verdict": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Dataset Detail
-         * @description Ficha completa: informe aprobado, clases y linaje (entrenamientos, modelos, resultados).
-         */
-        get: operations["dataset_detail_api_datasets__dataset_id__get"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete Dataset
-         * @description Elimina el archivo (y los modelos y resultados derivados); conserva la ficha y el linaje.
-         *     El dueño elimina los suyos; los ajenos requieren además "modificar configuración".
-         */
-        delete: operations["delete_dataset_api_datasets__dataset_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/trainings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Trainings
-         * @description Entrenamientos visibles con su estado y su dueño: los propios (o de los conjuntos
-         *     visibles), o los de todos los usuarios con "ver todos los experimentos". Se pueden filtrar
-         *     por nombre (`q`) y por dueño (`user_id`); los filtros nunca amplían lo visible.
-         */
-        get: operations["list_trainings_api_trainings_get"];
+        get?: never;
         put?: never;
         /**
-         * Create Training
-         * @description Encola un entrenamiento de los 4 modelos con el pipeline y la búsqueda del experimento.
-         *     Responde 409 si el usuario ya tiene el máximo de entrenamientos en cola o en curso
-         *     (`entrenamientos_maximos_usuario`); el rechazo queda en la auditoría.
+         * Verdict
+         * @description Registra el veredicto (la clase real y un comentario): Benigno pasa la alerta a falso
+         *     positivo y una familia, a confirmada. Cada flujo de la alerta queda como ejemplo
+         *     etiquetado para el reentrenamiento.
          */
-        post: operations["create_training_api_trainings_post"];
+        post: operations["verdict_api_alerts__alert_id__verdict_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/trainings/{training_id}": {
+    "/api/simulation": {
         parameters: {
             query?: never;
             header?: never;
@@ -1287,39 +1108,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Training Detail
-         * @description Comparación del entrenamiento en pantalla partida: clásicos (RF, XGBoost y el SVM de
-         *     control) frente al cuántico (QSVC): F1 de CV, tiempos e hiperparámetros elegidos.
+         * Get Simulation
+         * @description Estado del tráfico simulado (sensor).
          */
-        get: operations["training_detail_api_trainings__training_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Rename Training
-         * @description Cambia el nombre de un entrenamiento. Solo su dueño (403 para los demás, aunque lo vean).
-         *     Queda auditado (`modificacion_entrenamiento`).
-         */
-        patch: operations["rename_training_api_trainings__training_id__patch"];
-        trace?: never;
-    };
-    "/api/trainings/{training_id}/results": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Training Results
-         * @description Resultados de un entrenamiento para el Panel: métricas de la validación cruzada (media y
-         *     desvío entre pliegues), tiempos e hiperparámetros elegidos de cada modelo y, si se clasificó
-         *     un conjunto etiquetado con él, las métricas sobre ese conjunto (la clasificación terminada
-         *     más reciente) con su matriz de confusión. Nunca incluye datos de los conjuntos.
-         */
-        get: operations["training_results_api_trainings__training_id__results_get"];
+        get: operations["get_simulation_api_simulation_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1328,47 +1120,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/trainings/{training_id}/export.csv": {
+    "/api/simulation/start": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Export Training
-         * @description Comparación del entrenamiento en CSV para Excel.
-         */
-        get: operations["export_training_api_trainings__training_id__export_csv_get"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Start Simulation
+         * @description Inicia el tráfico simulado a la tasa indicada. Cada flujo lo clasifican los tres modelos
+         *     activos multiclase; las alertas salen solo de sus respuestas.
+         */
+        post: operations["start_simulation_api_simulation_start_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/trainings/{training_id}/export.pdf": {
+    "/api/simulation/stop": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Export Training Pdf
-         * @description Comparación del entrenamiento en PDF.
-         */
-        get: operations["export_training_pdf_api_trainings__training_id__export_pdf_get"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Stop Simulation
+         * @description Detiene el tráfico simulado (las clasificaciones del QSVC en cola se completan igual).
+         */
+        post: operations["stop_simulation_api_simulation_stop_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/dataset-classifications": {
+    "/api/soc/summary": {
         parameters: {
             query?: never;
             header?: never;
@@ -1376,99 +1169,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List Dataset Classifications
-         * @description Clasificaciones de conjuntos con su estado: las de los conjuntos visibles, o las de todos
-         *     los usuarios con "ver todos los experimentos" (solo resultados).
+         * Soc Summary
+         * @description Panel de operaciones: alertas abiertas por severidad, alertas en el tiempo, por familia y
+         *     por estado, acuerdo entre modelos, orígenes simulados con más alertas y la simulación.
          */
-        get: operations["list_dataset_classifications_api_dataset_classifications_get"];
-        put?: never;
-        /**
-         * Create Dataset Classification
-         * @description Encola la clasificación de un conjunto con los 4 modelos de un entrenamiento. El conjunto
-         *     debe tener todos los atributos con que se entrenó.
-         */
-        post: operations["create_dataset_classification_api_dataset_classifications_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/dataset-classifications/{job_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Dataset Classification Detail
-         * @description Comparación en pantalla partida: conteos por clase, tiempo por flujo y, si el conjunto
-         *     tiene etiqueta, F1, precisión, recall y matriz de confusión por modelo (calculados al leer
-         *     el resultado). Con "ver todos los experimentos" se ven los de todos los usuarios.
-         */
-        get: operations["dataset_classification_detail_api_dataset_classifications__job_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/dataset-classifications/{job_id}/disagreements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Disagreements
-         * @description Filas en las que los modelos no coinciden.
-         */
-        get: operations["disagreements_api_dataset_classifications__job_id__disagreements_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/dataset-classifications/{job_id}/export.csv": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Export Dataset Classification
-         * @description Resultado por fila en CSV para Excel (clase y puntaje de cada modelo).
-         */
-        get: operations["export_dataset_classification_api_dataset_classifications__job_id__export_csv_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/dataset-classifications/{job_id}/export.pdf": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Export Dataset Classification Pdf
-         * @description Comparación clásicos vs. cuántico en PDF: por modelo, F1, precisión y recall (si el
-         *     conjunto tiene etiqueta), tiempo por flujo y cantidad por clase predicha.
-         */
-        get: operations["export_dataset_classification_pdf_api_dataset_classifications__job_id__export_pdf_get"];
+        get: operations["soc_summary_api_soc_summary_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1512,18 +1217,128 @@ export interface components {
             /** Unavailable Reason */
             unavailable_reason: string | null;
         };
-        /** ApproveRequest */
-        ApproveRequest: {
+        /** AlertDetail */
+        AlertDetail: {
+            /** Id */
+            id: number;
             /**
-             * Profile Id
-             * @description Perfil de la cuenta; si se omite, Investigador.
+             * Created At
+             * Format: date-time
              */
-            profile_id?: number | null;
+            created_at: string;
             /**
-             * Username
-             * @description Nombre de usuario que confirma quien aprueba (contrato 4.0.0); si se omite, queda el reservado al registrarse. Mismo formato y único.
+             * Last Seen At
+             * Format: date-time
              */
-            username?: string | null;
+            last_seen_at: string;
+            /** Source Ip */
+            source_ip: string;
+            /** Destination Ip */
+            destination_ip: string | null;
+            /** Stream Flow Id */
+            stream_flow_id: number | null;
+            family: components["schemas"]["TrafficClass"];
+            severity: components["schemas"]["Severity"];
+            state: components["schemas"]["AlertState"];
+            /** Occurrences */
+            occurrences: number;
+            assignee: components["schemas"]["UserRef"] | null;
+            /** Qsvc Pending */
+            qsvc_pending: boolean;
+            /** Results */
+            results: components["schemas"]["ModelResult"][];
+            /** Has Verdict */
+            has_verdict: boolean;
+            /** Flows */
+            flows: components["schemas"]["AlertFlowOut"][];
+            /** Flows Total */
+            flows_total: number;
+            verdict: components["schemas"]["VerdictOut"] | null;
+            /** History */
+            history: components["schemas"]["HistoryEntry"][];
+        };
+        /** AlertFlowOut */
+        AlertFlowOut: {
+            /** Request Id */
+            request_id: number;
+            /** Stream Flow Id */
+            stream_flow_id: number | null;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /** Source Ip */
+            source_ip: string | null;
+            /** Destination Ip */
+            destination_ip: string | null;
+            /** Destination Port */
+            destination_port: number | null;
+            /** Protocol */
+            protocol: string | null;
+            severity: components["schemas"]["Severity"];
+            /** Qsvc Pending */
+            qsvc_pending: boolean;
+            /** Results */
+            results: components["schemas"]["ModelResult"][];
+        };
+        /** AlertOut */
+        AlertOut: {
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            /** Source Ip */
+            source_ip: string;
+            /** Destination Ip */
+            destination_ip: string | null;
+            /** Stream Flow Id */
+            stream_flow_id: number | null;
+            family: components["schemas"]["TrafficClass"];
+            severity: components["schemas"]["Severity"];
+            state: components["schemas"]["AlertState"];
+            /** Occurrences */
+            occurrences: number;
+            assignee: components["schemas"]["UserRef"] | null;
+            /** Qsvc Pending */
+            qsvc_pending: boolean;
+            /** Results */
+            results: components["schemas"]["ModelResult"][];
+            /** Has Verdict */
+            has_verdict: boolean;
+        };
+        /** AlertPage */
+        AlertPage: {
+            /** Items */
+            items: components["schemas"]["AlertOut"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /**
+         * AlertState
+         * @description Contract 5.0.0: Nueva -> En revisión -> Confirmada / Falso positivo -> Cerrada.
+         * @enum {string}
+         */
+        AlertState: "nueva" | "en_revision" | "confirmada" | "falso_positivo" | "cerrada";
+        /** AssignChange */
+        AssignChange: {
+            /**
+             * User Id
+             * @description null quita la asignación.
+             */
+            user_id: number | null;
         };
         /** AttributeList */
         AttributeList: {
@@ -1604,23 +1419,33 @@ export interface components {
             /** File */
             file: string;
         };
-        /** CheckItem */
-        CheckItem: {
-            /** Item */
-            item: string;
-            /** Ok */
-            ok: boolean;
-            /** Reason */
-            reason?: string | null;
-        };
-        /** ClassCount */
-        ClassCount: {
-            /** Name */
-            name: string;
-            /** Rows Before */
-            rows_before: number;
-            /** Rows After */
-            rows_after: number;
+        /** Bucket */
+        Bucket: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * Critica
+             * @default 0
+             */
+            critica: number;
+            /**
+             * Alta
+             * @default 0
+             */
+            alta: number;
+            /**
+             * Media
+             * @default 0
+             */
+            media: number;
+            /**
+             * Baja
+             * @default 0
+             */
+            baja: number;
         };
         /** ClassMetrics */
         ClassMetrics: {
@@ -1651,6 +1476,16 @@ export interface components {
             /** Test Flow Id */
             test_flow_id: number | null;
             true_label: components["schemas"]["TrafficClass"] | null;
+            /** Stream Flow Id */
+            stream_flow_id?: number | null;
+            /** Source Ip */
+            source_ip?: string | null;
+            /** Destination Ip */
+            destination_ip?: string | null;
+            /** Destination Port */
+            destination_port?: number | null;
+            /** Protocol */
+            protocol?: string | null;
             /** Results */
             results: components["schemas"]["ModelResult"][];
             /** Disagreement */
@@ -1659,41 +1494,6 @@ export interface components {
             features?: {
                 [key: string]: unknown;
             } | null;
-        };
-        /** CleaningRule */
-        CleaningRule: {
-            /** Rule */
-            rule: string;
-            /** Description */
-            description: string;
-            /** Rows Removed */
-            rows_removed: number;
-            /**
-             * By Class
-             * @default {}
-             */
-            by_class: {
-                [key: string]: number;
-            };
-        };
-        /** ColumnInfo */
-        ColumnInfo: {
-            /** Name */
-            name: string;
-            /**
-             * Role
-             * @enum {string}
-             */
-            role: "atributo" | "etiqueta" | "excluida" | "seudonimizada";
-            /** Reason */
-            reason?: string | null;
-            /** Personal Data */
-            personal_data?: string | null;
-            /**
-             * Port
-             * @default false
-             */
-            port: boolean;
         };
         /** Condition */
         Condition: {
@@ -1705,304 +1505,12 @@ export interface components {
             /** Condition */
             condition: string;
         };
-        /** ConfirmFailure */
-        ConfirmFailure: {
-            /** Message */
-            message: string;
-            report: components["schemas"]["DatasetReport"];
-        };
-        /** DatasetClassOut */
-        DatasetClassOut: {
-            /** Name */
-            name: string;
+        /** CountBy */
+        CountBy: {
+            /** Key */
+            key: string;
             /** Count */
             count: number;
-        };
-        /** DatasetClassificationCreate */
-        DatasetClassificationCreate: {
-            /** Training Id */
-            training_id: number;
-            /** Dataset Id */
-            dataset_id: number;
-        };
-        /** DatasetClassificationDetail */
-        DatasetClassificationDetail: {
-            /** Id */
-            id: number;
-            /** Training Id */
-            training_id: number;
-            /** Dataset Id */
-            dataset_id: number;
-            /** Dataset Name */
-            dataset_name: string;
-            state: components["schemas"]["JobState"];
-            /** Attempts */
-            attempts: number;
-            /** Error */
-            error: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Finished At */
-            finished_at: string | null;
-            /** Deleted */
-            deleted: boolean;
-            /** User */
-            user: string;
-            /** Rows */
-            rows: number;
-            /** Labeled */
-            labeled: boolean;
-            /** Rows With Unknown Label */
-            rows_with_unknown_label: number;
-            /** Disagreements */
-            disagreements: number;
-            /** Classical */
-            classical: components["schemas"]["ModelResultSummary"][];
-            /** Quantum */
-            quantum: components["schemas"]["ModelResultSummary"][];
-        };
-        /** DatasetClassificationOut */
-        DatasetClassificationOut: {
-            /** Id */
-            id: number;
-            /** Training Id */
-            training_id: number;
-            /** Dataset Id */
-            dataset_id: number;
-            /** Dataset Name */
-            dataset_name: string;
-            state: components["schemas"]["JobState"];
-            /** Attempts */
-            attempts: number;
-            /** Error */
-            error: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Finished At */
-            finished_at: string | null;
-            /** Deleted */
-            deleted: boolean;
-            /** User */
-            user: string;
-        };
-        /** DatasetDetail */
-        DatasetDetail: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            purpose: components["schemas"]["DatasetPurpose"];
-            /** Owner */
-            owner: string;
-            /** Label Column */
-            label_column: string | null;
-            /** Task */
-            task: string | null;
-            /** Rows Raw */
-            rows_raw: number;
-            /** Columns Raw */
-            columns_raw: number;
-            /** Rows */
-            rows: number;
-            /** Attributes */
-            attributes: number;
-            /** Raw Sha256 */
-            raw_sha256: string;
-            /** Sha256 */
-            sha256: string;
-            /**
-             * Uploaded At
-             * Format: date-time
-             */
-            uploaded_at: string;
-            /**
-             * Expires At
-             * Format: date-time
-             */
-            expires_at: string;
-            /** Deleted At */
-            deleted_at: string | null;
-            deletion_reason: components["schemas"]["DeletionReason"] | null;
-            /** Classes */
-            classes: components["schemas"]["DatasetClassOut"][];
-            report: components["schemas"]["DatasetReport"];
-            /** Trainings */
-            trainings: components["schemas"]["LineageTraining"][];
-            /** Classifications */
-            classifications: components["schemas"]["LineageClassification"][];
-        };
-        /** DatasetOut */
-        DatasetOut: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            purpose: components["schemas"]["DatasetPurpose"];
-            /** Owner */
-            owner: string;
-            /** Label Column */
-            label_column: string | null;
-            /** Task */
-            task: string | null;
-            /** Rows Raw */
-            rows_raw: number;
-            /** Columns Raw */
-            columns_raw: number;
-            /** Rows */
-            rows: number;
-            /** Attributes */
-            attributes: number;
-            /** Raw Sha256 */
-            raw_sha256: string;
-            /** Sha256 */
-            sha256: string;
-            /**
-             * Uploaded At
-             * Format: date-time
-             */
-            uploaded_at: string;
-            /**
-             * Expires At
-             * Format: date-time
-             */
-            expires_at: string;
-            /** Deleted At */
-            deleted_at: string | null;
-            deletion_reason: components["schemas"]["DeletionReason"] | null;
-            /** Classes */
-            classes: components["schemas"]["DatasetClassOut"][];
-        };
-        /**
-         * DatasetPurpose
-         * @enum {string}
-         */
-        DatasetPurpose: "entrenamiento" | "clasificacion";
-        /** DatasetReport */
-        DatasetReport: {
-            /**
-             * Purpose
-             * @enum {string}
-             */
-            purpose: "entrenamiento" | "clasificacion";
-            /** Raw Sha256 */
-            raw_sha256: string;
-            /** Size Bytes */
-            size_bytes: number;
-            /** Encoding */
-            encoding?: string | null;
-            /** Delimiter */
-            delimiter?: string | null;
-            /**
-             * Rows Raw
-             * @default 0
-             */
-            rows_raw: number;
-            /**
-             * Columns Raw
-             * @default 0
-             */
-            columns_raw: number;
-            /**
-             * Columns
-             * @default []
-             */
-            columns: components["schemas"]["ColumnInfo"][];
-            /**
-             * Label Options
-             * @default []
-             */
-            label_options: components["schemas"]["LabelOption"][];
-            /** Label Column */
-            label_column?: string | null;
-            /** Task */
-            task?: ("binaria" | "multiclase") | null;
-            /**
-             * Classes
-             * @default []
-             */
-            classes: components["schemas"]["ClassCount"][];
-            /**
-             * Cleaning
-             * @default []
-             */
-            cleaning: components["schemas"]["CleaningRule"][];
-            /**
-             * Constant Columns Removed
-             * @default []
-             */
-            constant_columns_removed: string[];
-            /**
-             * Attributes
-             * @default []
-             */
-            attributes: string[];
-            /**
-             * Rows Final
-             * @default 0
-             */
-            rows_final: number;
-            subsample?: components["schemas"]["Subsample"] | null;
-            /** Components */
-            components?: number | null;
-            /**
-             * Estimate
-             * @default []
-             */
-            estimate: components["schemas"]["Estimate"][];
-            /** Estimate Note */
-            estimate_note?: string | null;
-            /**
-             * Ports Kept
-             * @default []
-             */
-            ports_kept: string[];
-            /**
-             * Checklist
-             * @default []
-             */
-            checklist: components["schemas"]["CheckItem"][];
-            /**
-             * Ok
-             * @default false
-             */
-            ok: boolean;
-        };
-        /**
-         * DeletionReason
-         * @enum {string}
-         */
-        DeletionReason: "retencion" | "pedido";
-        /** DisagreementPage */
-        DisagreementPage: {
-            /** Items */
-            items: components["schemas"]["DisagreementRow"][];
-            /** Total */
-            total: number;
-            /** Page */
-            page: number;
-            /** Page Size */
-            page_size: number;
-        };
-        /** DisagreementRow */
-        DisagreementRow: {
-            /** Row */
-            row: number;
-            /** True Label */
-            true_label: string | null;
-            /** Predictions */
-            predictions: {
-                [key: string]: string;
-            };
-            /** Pseudonyms */
-            pseudonyms: {
-                [key: string]: string;
-            };
         };
         /** ErrorOut */
         ErrorOut: {
@@ -2014,13 +1522,6 @@ export interface components {
              */
             code?: string | null;
         };
-        /** Estimate */
-        Estimate: {
-            /** Model Type */
-            model_type: string;
-            /** Seconds */
-            seconds: number;
-        };
         /**
          * EventType
          * @enum {string}
@@ -2030,45 +1531,7 @@ export interface components {
          * FlowOrigin
          * @enum {string}
          */
-        FlowOrigin: "prueba" | "manual" | "lote" | "simulacion";
-        /** GoogleRegisterRequest */
-        GoogleRegisterRequest: {
-            /**
-             * Given Names
-             * @description Nombre(s).
-             */
-            given_names: string;
-            /**
-             * Surnames
-             * @description Apellido(s).
-             */
-            surnames: string;
-            /**
-             * Reason
-             * @description «¿Para qué vas a usar la plataforma?» (hasta 500 caracteres).
-             */
-            reason: string;
-        };
-        /** GoogleWaiting */
-        GoogleWaiting: {
-            /**
-             * Purpose
-             * @description vincular: ya hay una cuenta con ese correo y se vincula al iniciar sesión con su contraseña; registro: cuenta nueva, falta «¿Para qué vas a usar la plataforma?».
-             */
-            purpose: string;
-            /** Email */
-            email: string;
-            /**
-             * Given Names
-             * @description Nombre(s) del perfil de Google, si lo tiene.
-             */
-            given_names: string | null;
-            /**
-             * Surnames
-             * @description Apellido(s) del perfil de Google, si lo tiene.
-             */
-            surnames: string | null;
-        };
+        FlowOrigin: "prueba" | "manual" | "lote" | "simulacion" | "sensor";
         /** GridPoint */
         GridPoint: {
             model_type: components["schemas"]["ModelType"];
@@ -2094,6 +1557,20 @@ export interface components {
             status: string;
             /** Database */
             database: string;
+        };
+        /** HistoryEntry */
+        HistoryEntry: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            event_type: components["schemas"]["EventType"];
+            user: components["schemas"]["UserRef"] | null;
+            /** Detail */
+            detail: {
+                [key: string]: unknown;
+            };
         };
         /** HistoryPage */
         HistoryPage: {
@@ -2158,69 +1635,6 @@ export interface components {
          * @enum {string}
          */
         JobState: "pendiente" | "en_proceso" | "completado" | "fallido";
-        /** LabelOption */
-        LabelOption: {
-            /** Name */
-            name: string;
-            /** Distinct Values */
-            distinct_values: number;
-            /** Suggested */
-            suggested: boolean;
-        };
-        /** Limits */
-        Limits: {
-            /** Max Mb */
-            max_mb: number;
-            /** Min Attributes */
-            min_attributes: number;
-            /** Min Classes */
-            min_classes: number;
-            /** Max Classes */
-            max_classes: number;
-            /** Min Rows Per Class */
-            min_rows_per_class: number;
-            /** Max Train Rows */
-            max_train_rows: number;
-            /** Max Classify Rows */
-            max_classify_rows: number;
-            /** Retention Days */
-            retention_days: number;
-            /** Max Training Minutes */
-            max_training_minutes: number;
-            /** Delimiters */
-            delimiters: string[];
-            /** Header Required */
-            header_required: boolean;
-            /** Personal Data Policy */
-            personal_data_policy: string;
-        };
-        /** LineageClassification */
-        LineageClassification: {
-            /** Id */
-            id: number;
-            /** Training Id */
-            training_id: number;
-            state: components["schemas"]["JobState"];
-            /** Deleted */
-            deleted: boolean;
-        };
-        /** LineageModel */
-        LineageModel: {
-            /** Id */
-            id: number;
-            /** Model Type */
-            model_type: string;
-            /** Deleted */
-            deleted: boolean;
-        };
-        /** LineageTraining */
-        LineageTraining: {
-            /** Id */
-            id: number;
-            state: components["schemas"]["JobState"];
-            /** Models */
-            models: components["schemas"]["LineageModel"][];
-        };
         /** LoadedModelStatus */
         LoadedModelStatus: {
             model_type: components["schemas"]["ModelType"];
@@ -2327,16 +1741,16 @@ export interface components {
             must_change_password: boolean;
             /**
              * Has Password
-             * @description Tiene contraseña local (false: cuenta creada con Google; no puede cambiarla ni recuperarla).
+             * @description Tiene contraseña local (false solo en cuentas creadas con el inicio de sesión con Google, retirado en el contrato 5.0.0: no puede cambiarla ni recuperarla).
              * @default true
              */
             has_password: boolean;
             /**
-             * Google
-             * @description Inicia sesión con Google (cuenta creada o vinculada).
+             * Notifications
+             * @description Recibe por correo los resúmenes de alertas (solo con «gestionar alertas»).
              * @default false
              */
-            google: boolean;
+            notifications: boolean;
             /**
              * Tour Completed
              * @description Ya terminó (o salteó) el recorrido guiado; false: la interfaz ofrece la bienvenida al entrar.
@@ -2361,13 +1775,11 @@ export interface components {
              * @description Correo (para recuperar la contraseña): si se omite, no cambia. Se puede cambiar por otro, pero no borrar (null o vacío responde 422 si ya hay uno).
              */
             email?: string | null;
-        };
-        /** MeanStd */
-        MeanStd: {
-            /** Mean */
-            mean: number;
-            /** Std */
-            std: number;
+            /**
+             * Notifications
+             * @description Resúmenes de alertas por correo (contrato 5.0.0): solo con «gestionar alertas» y un correo; si se omite, no cambia.
+             */
+            notifications?: boolean | null;
         };
         /** MetricDetail */
         MetricDetail: {
@@ -2397,50 +1809,6 @@ export interface components {
             std?: number | null;
             /** N */
             n?: number | null;
-        };
-        /**
-         * ModelCvResult
-         * @description One model of a lab training, read from its manifest (nothing is recomputed).
-         */
-        ModelCvResult: {
-            /** Model Type */
-            model_type: string;
-            /** Display Name */
-            display_name: string;
-            /** Role */
-            role: string;
-            /** Hyperparameters */
-            hyperparameters: {
-                [key: string]: unknown;
-            };
-            /** Cv Folds */
-            cv_folds: number | null;
-            /** Cv */
-            cv: {
-                [key: string]: components["schemas"]["MeanStd"];
-            };
-            /** Cv Per Class */
-            cv_per_class: {
-                [key: string]: {
-                    [key: string]: components["schemas"]["MeanStd"];
-                };
-            };
-            /** Cv Search S */
-            cv_search_s: number | null;
-            /** Cv Kernel S */
-            cv_kernel_s: number | null;
-            /** Train S */
-            train_s: number | null;
-            /** Total Train S */
-            total_train_s: number | null;
-            /** Qubits */
-            qubits: number | null;
-            /** Flags */
-            flags: {
-                [key: string]: unknown;
-            };
-            /** Deleted */
-            deleted: boolean;
         };
         /**
          * ModelDetail
@@ -2558,70 +1926,6 @@ export interface components {
             /** Attempts */
             attempts: number;
         };
-        /** ModelResultSummary */
-        ModelResultSummary: {
-            /** Model Type */
-            model_type: string;
-            /** Display Name */
-            display_name: string;
-            /** Role */
-            role: string;
-            /** Counts */
-            counts: {
-                [key: string]: number;
-            };
-            /** Time Per Flow Ms */
-            time_per_flow_ms: number;
-            /** F1 Macro */
-            f1_macro?: number | null;
-            /** Precision Macro */
-            precision_macro?: number | null;
-            /** Recall Macro */
-            recall_macro?: number | null;
-            /** Per Class */
-            per_class?: {
-                [key: string]: {
-                    [key: string]: number;
-                };
-            } | null;
-            /** Confusion Matrix */
-            confusion_matrix?: {
-                [key: string]: unknown;
-            } | null;
-        };
-        /** ModelSummary */
-        ModelSummary: {
-            /** Id */
-            id: number;
-            /** Model Type */
-            model_type: string;
-            /** Display Name */
-            display_name: string;
-            /** Role */
-            role: string;
-            /** Hyperparameters */
-            hyperparameters: {
-                [key: string]: unknown;
-            };
-            /** Cv F1 Macro */
-            cv_f1_macro: number | null;
-            /** Cv F1 Macro Std */
-            cv_f1_macro_std: number | null;
-            /** Cv Folds */
-            cv_folds: number | null;
-            /** Cv Search S */
-            cv_search_s: number | null;
-            /** Train S */
-            train_s: number | null;
-            /** Qubits */
-            qubits: number | null;
-            /** Flags */
-            flags: {
-                [key: string]: unknown;
-            };
-            /** Deleted */
-            deleted: boolean;
-        };
         /** ModelTime */
         ModelTime: {
             model_type: components["schemas"]["ModelType"];
@@ -2644,11 +1948,10 @@ export interface components {
         };
         /**
          * Permission
-         * @description Stable permission codes (table `permiso`, seeded by migrations 0001, 0002, 0003 and 0008;
-         *     0008 removed the alert, verdict and simulation permissions).
+         * @description Stable permission codes (table `permiso`; catalog of migration 0012, the IDS).
          * @enum {string}
          */
-        Permission: "ver_panel" | "clasificar_flujos" | "ver_historial" | "gestionar_usuarios" | "gestionar_perfiles" | "ver_auditoria" | "modificar_configuracion" | "ver_laboratorio" | "gestionar_conjuntos_datos" | "entrenar_modelos" | "ver_estado_sistema" | "ver_todos_los_conjuntos" | "ver_todos_los_experimentos";
+        Permission: "ver_panel" | "clasificar_flujos" | "ver_historial" | "gestionar_usuarios" | "gestionar_perfiles" | "ver_auditoria" | "modificar_configuracion" | "ver_estado_sistema" | "ver_alertas" | "gestionar_alertas" | "controlar_simulacion";
         /** PermissionOut */
         PermissionOut: {
             /** Code */
@@ -2744,69 +2047,6 @@ export interface components {
             message: string;
         };
         /**
-         * RegisterRequest
-         * @description Contrato 4.0.0: sin nombre de usuario (lo asigna RisQit); nombre(s) y apellido(s)
-         *     obligatorios.
-         */
-        RegisterRequest: {
-            /**
-             * Given Names
-             * @description Nombre(s).
-             */
-            given_names: string;
-            /**
-             * Surnames
-             * @description Apellido(s).
-             */
-            surnames: string;
-            /** Email */
-            email: string;
-            /** Password */
-            password: string;
-            /**
-             * Reason
-             * @description «¿Para qué vas a usar la plataforma?» (hasta 500 caracteres después de normalizar los espacios); se le muestra a quien aprueba.
-             */
-            reason: string;
-        };
-        /** RegisterResult */
-        RegisterResult: {
-            /** @description pendiente (espera aprobación) o activo. */
-            state: components["schemas"]["UserState"];
-            /** Message */
-            message: string;
-            /**
-             * Username
-             * @description Nombre de usuario asignado, solo si la cuenta quedó activa (modo abierto); si espera aprobación, lo confirma quien aprueba y llega por correo.
-             */
-            username?: string | null;
-        };
-        /** RegistrationInfo */
-        RegistrationInfo: {
-            /** @description con_aprobacion: la cuenta espera la aprobación de un administrador; abierto: queda activa con el perfil Investigador; cerrado: no hay registro (la pantalla de inicio de sesión oculta «Crear cuenta»). */
-            mode: components["schemas"]["RegistrationMode"];
-            /**
-             * Google
-             * @description «Continuar con Google» disponible (GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET configurados).
-             * @default false
-             */
-            google: boolean;
-        };
-        /**
-         * RegistrationMode
-         * @description Values of the `registro_usuarios` setting.
-         * @enum {string}
-         */
-        RegistrationMode: "con_aprobacion" | "abierto" | "cerrado";
-        /** RejectRequest */
-        RejectRequest: {
-            /**
-             * Reason
-             * @description Motivo opcional (hasta 500 caracteres); va en el correo al solicitante.
-             */
-            reason?: string | null;
-        };
-        /**
          * ResetRequest
          * @description Con el enlace (`token`) o con el código de 6 dígitos (`identifier` + `code`).
          */
@@ -2849,7 +2089,7 @@ export interface components {
             key: components["schemas"]["SettingKey"];
             /**
              * Value
-             * @description Un entero dentro del rango de la clave; para `registro_usuarios`, con_aprobacion, abierto o cerrado.
+             * @description Un entero dentro del rango de la clave; para `notificacion_severidad_minima`, critica, alta, media o baja.
              */
             value: number | string;
         };
@@ -2857,7 +2097,7 @@ export interface components {
          * SettingKey
          * @enum {string}
          */
-        SettingKey: "lote_tamano_maximo_mb" | "lote_filas_maximas_qsvc" | "conjunto_tamano_maximo_mb" | "conjunto_atributos_minimos" | "conjunto_clases_maximas" | "conjunto_filas_minimas_clase" | "conjunto_filas_maximas_entrenamiento" | "conjunto_filas_maximas_clasificacion" | "conjunto_retencion_dias" | "entrenamiento_tiempo_maximo_min" | "entrenamientos_maximos_usuario" | "registro_usuarios";
+        SettingKey: "lote_tamano_maximo_mb" | "lote_filas_maximas_qsvc" | "entrenamiento_tiempo_maximo_min" | "simulacion_tasa_maxima" | "alerta_ventana_agrupacion_min" | "notificacion_severidad_minima" | "notificacion_ventana_min" | "notificacion_correos_maximos_hora";
         /** SettingOut */
         SettingOut: {
             key: components["schemas"]["SettingKey"];
@@ -2866,16 +2106,126 @@ export interface components {
             /** Description */
             description: string;
         };
-        /** Subsample */
-        Subsample: {
-            /** Applied */
-            applied: boolean;
-            /** Rows Before */
-            rows_before: number;
-            /** Rows After */
-            rows_after: number;
-            /** Method */
-            method?: string | null;
+        /**
+         * Severity
+         * @description Contract 5.0.0: alert severity (most severe first).
+         * @enum {string}
+         */
+        Severity: "critica" | "alta" | "media" | "baja";
+        /** SimulationOut */
+        SimulationOut: {
+            /** Running */
+            running: boolean;
+            /** Rate */
+            rate: number | null;
+            /** Max Rate */
+            max_rate: number;
+            /** Started At */
+            started_at: string | null;
+            /** Stopped At */
+            stopped_at: string | null;
+            /**
+             * Flows
+             * @description Flujos procesados desde el último inicio.
+             */
+            flows: number;
+            /**
+             * Alerts
+             * @description Flujos del último inicio que generaron o sumaron una alerta.
+             */
+            alerts: number;
+            /**
+             * Position
+             * @description Próximo flujo del tráfico simulado (orden fijo).
+             */
+            position: number;
+            /** Stream Size */
+            stream_size: number | null;
+            /**
+             * Synthetic
+             * @description true si el tráfico es sintético (pruebas), no del conjunto CIC-IDS2017.
+             */
+            synthetic: boolean;
+            /** Stop Reason */
+            stop_reason: string | null;
+            /** Error */
+            error: string | null;
+            /**
+             * Qsvc Pending
+             * @description Flujos del tráfico simulado con el QSVC pendiente.
+             */
+            qsvc_pending: number;
+            /**
+             * Flows Total
+             * @description Flujos del tráfico simulado guardados en la base.
+             */
+            flows_total: number;
+        };
+        /** SimulationStart */
+        SimulationStart: {
+            /**
+             * Rate
+             * @description Flujos por segundo (hasta simulacion_tasa_maxima).
+             */
+            rate: number;
+        };
+        /** SocSummary */
+        SocSummary: {
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Bucket Minutes */
+            bucket_minutes: number;
+            /** Open By Severity */
+            open_by_severity: {
+                [key: string]: number;
+            };
+            /** By State */
+            by_state: {
+                [key: string]: number;
+            };
+            /** By Family */
+            by_family: components["schemas"]["CountBy"][];
+            /** Over Time */
+            over_time: components["schemas"]["Bucket"][];
+            /** Top Sources */
+            top_sources: components["schemas"]["SourceCount"][];
+            /**
+             * Flows
+             * @description Flujos del tráfico simulado en el período.
+             */
+            flows: number;
+            /** Flows With Alert */
+            flows_with_alert: number;
+            /**
+             * Agreement Rate
+             * @description Proporción de flujos del período en los que los tres modelos predijeron la misma clase (entre los que ya tienen las tres respuestas).
+             */
+            agreement_rate: number | null;
+            /**
+             * Agreement Flows
+             * @description Flujos con las tres respuestas en el período.
+             */
+            agreement_flows: number;
+            simulation: components["schemas"]["SimulationOut"];
+        };
+        /** SourceCount */
+        SourceCount: {
+            /** Source Ip */
+            source_ip: string;
+            /** Alerts */
+            alerts: number;
+            /** Occurrences */
+            occurrences: number;
+        };
+        /** StateChange */
+        StateChange: {
+            /** @description en_revision, nueva (devolver) o cerrada. */
+            state: components["schemas"]["AlertState"];
+            /** Comment */
+            comment?: string | null;
         };
         /** Summary */
         Summary: {
@@ -2987,147 +2337,6 @@ export interface components {
          * @enum {string}
          */
         TrafficClass: "Benigno" | "Ataque" | "DoS" | "DDoS" | "PortScan" | "FuerzaBruta" | "Web" | "Botnet";
-        /** TrainingCreate */
-        TrainingCreate: {
-            /** Dataset Id */
-            dataset_id: number;
-            /**
-             * Name
-             * @description Nombre del entrenamiento (1 a 120 caracteres); si se omite, el nombre del conjunto y la fecha.
-             */
-            name?: string | null;
-        };
-        /** TrainingDetail */
-        TrainingDetail: {
-            /** Id */
-            id: number;
-            /**
-             * Name
-             * @description Nombre editable por su dueño (contrato 3.1.0).
-             */
-            name: string;
-            /** Dataset Id */
-            dataset_id: number;
-            /** Dataset Name */
-            dataset_name: string;
-            /** Task */
-            task: string | null;
-            state: components["schemas"]["JobState"];
-            /** Attempts */
-            attempts: number;
-            /** Error */
-            error: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Started At */
-            started_at: string | null;
-            /** Finished At */
-            finished_at: string | null;
-            /** User */
-            user: string;
-            /**
-             * User Id
-             * @description Id del dueño (para el filtro «Usuario»).
-             */
-            user_id: number;
-            /** Classical */
-            classical: components["schemas"]["ModelSummary"][];
-            /** Quantum */
-            quantum: components["schemas"]["ModelSummary"][];
-        };
-        /** TrainingOut */
-        TrainingOut: {
-            /** Id */
-            id: number;
-            /**
-             * Name
-             * @description Nombre editable por su dueño (contrato 3.1.0).
-             */
-            name: string;
-            /** Dataset Id */
-            dataset_id: number;
-            /** Dataset Name */
-            dataset_name: string;
-            /** Task */
-            task: string | null;
-            state: components["schemas"]["JobState"];
-            /** Attempts */
-            attempts: number;
-            /** Error */
-            error: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Started At */
-            started_at: string | null;
-            /** Finished At */
-            finished_at: string | null;
-            /** User */
-            user: string;
-            /**
-             * User Id
-             * @description Id del dueño (para el filtro «Usuario»).
-             */
-            user_id: number;
-        };
-        /** TrainingRename */
-        TrainingRename: {
-            /**
-             * Name
-             * @description Nombre nuevo (1 a 120 caracteres).
-             */
-            name: string;
-        };
-        /**
-         * TrainingResults
-         * @description Dashboard view of a lab training (contract 3.0.0).
-         */
-        TrainingResults: {
-            /** Id */
-            id: number;
-            /**
-             * Name
-             * @description Nombre editable por su dueño (contrato 3.1.0).
-             */
-            name: string;
-            /** Dataset Id */
-            dataset_id: number;
-            /** Dataset Name */
-            dataset_name: string;
-            /** Task */
-            task: string | null;
-            state: components["schemas"]["JobState"];
-            /** Attempts */
-            attempts: number;
-            /** Error */
-            error: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Started At */
-            started_at: string | null;
-            /** Finished At */
-            finished_at: string | null;
-            /** User */
-            user: string;
-            /**
-             * User Id
-             * @description Id del dueño (para el filtro «Usuario»).
-             */
-            user_id: number;
-            /** Models */
-            models: components["schemas"]["ModelCvResult"][];
-            test: components["schemas"]["DatasetClassificationDetail"] | null;
-            /** Labeled Classifications */
-            labeled_classifications: number;
-        };
         /** UserCreate */
         UserCreate: {
             /**
@@ -3161,7 +2370,7 @@ export interface components {
             id: number;
             /**
              * Username
-             * @description Nombre de usuario. En una solicitud pendiente es el propuesto por la regla (apellido + inicial), reservado hasta que se apruebe.
+             * @description Nombre de usuario (lo propone RisQit: apellido + inicial; editable al crear).
              */
             username: string;
             /**
@@ -3203,29 +2412,8 @@ export interface components {
              */
             must_change_password: boolean;
             /**
-             * @description pendiente (autorregistro que espera aprobación; pestaña «Solicitudes»), activo o rechazado. Solo una cuenta activa puede activarse e iniciar sesión.
-             * @default activo
-             */
-            state: components["schemas"]["UserState"];
-            /**
-             * Registration Reason
-             * @description Para qué va a usar la plataforma (solo cuentas autorregistradas).
-             */
-            registration_reason?: string | null;
-            /**
-             * Rejection Reason
-             * @description Motivo del rechazo, si quien rechazó lo escribió.
-             */
-            rejection_reason?: string | null;
-            /**
-             * Google
-             * @description Inicia sesión con Google (cuenta creada o vinculada).
-             * @default false
-             */
-            google: boolean;
-            /**
              * Has Password
-             * @description Tiene contraseña local (false: cuenta creada con Google; la recuperación no se aplica).
+             * @description Tiene contraseña local (false solo en cuentas creadas con el inicio de sesión con Google, retirado en el contrato 5.0.0; la recuperación no se aplica).
              * @default true
              */
             has_password: boolean;
@@ -3239,15 +2427,15 @@ export interface components {
             /** Active */
             active: boolean;
         };
-        /**
-         * UserState
-         * @description Contract 3.1.0 (migration 0009): where an account stands in the registration flow.
-         *
-         *     `activoUsuario` is still the administrator's on/off switch; only an `activo` account can be
-         *     switched on (a CHECK constraint), so pending and rejected accounts never log in.
-         * @enum {string}
-         */
-        UserState: "pendiente" | "activo" | "rechazado";
+        /** UserRef */
+        UserRef: {
+            /** Id */
+            id: number;
+            /** Username */
+            username: string;
+            /** Full Name */
+            full_name: string | null;
+        };
         /** UserUpdate */
         UserUpdate: {
             /** Active */
@@ -3314,6 +2502,25 @@ export interface components {
             message: string;
             /** Errors */
             errors: components["schemas"]["ProblemOut"][];
+        };
+        /** VerdictIn */
+        VerdictIn: {
+            /** @description La clase real: Benigno (falso positivo) o una familia (confirmada). */
+            true_class: components["schemas"]["TrafficClass"];
+            /** Comment */
+            comment?: string | null;
+        };
+        /** VerdictOut */
+        VerdictOut: {
+            true_class: components["schemas"]["TrafficClass"];
+            /** Comment */
+            comment: string | null;
+            user: components["schemas"]["UserRef"];
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
         };
         /** WorkerStatus */
         WorkerStatus: {
@@ -3392,7 +2599,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Contraseña correcta de una cuenta autorregistrada que no está activa: code = cuenta_pendiente («Tu cuenta está pendiente de aprobación.») o cuenta_rechazada. */
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3526,7 +2733,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3542,113 +2749,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    registration_info_api_auth_registration_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RegistrationInfo"];
-                };
-            };
-            /** @description Sin sesión, o la sesión venció o fue revocada. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-        };
-    };
-    register_api_auth_register_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RegisterRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RegisterResult"];
-                };
-            };
-            /** @description Sin sesión, o la sesión venció o fue revocada. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Los datos no son válidos (el mensaje dice cuál). */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Demasiados pedidos en poco tiempo. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };
@@ -3871,243 +2971,6 @@ export interface operations {
             };
         };
     };
-    google_start_api_auth_google_start_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Redirección a Google. */
-            302: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Sin sesión, o la sesión venció o fue revocada. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El recurso no existe. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-        };
-    };
-    google_callback_api_auth_google_callback_get: {
-        parameters: {
-            query?: {
-                code?: string | null;
-                state?: string | null;
-                error?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Redirección a la interfaz. */
-            303: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Sin sesión, o la sesión venció o fue revocada. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El recurso no existe. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    google_pending_api_auth_google_pending_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GoogleWaiting"];
-                };
-            };
-            /** @description Sin sesión, o la sesión venció o fue revocada. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El recurso no existe. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-        };
-    };
-    google_register_api_auth_google_register_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GoogleRegisterRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RegisterResult"];
-                };
-            };
-            /** @description Pedido incorrecto. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Sin sesión, o la sesión venció o fue revocada. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El recurso no existe. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Los datos no son válidos (el mensaje dice cuál). */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Demasiados pedidos en poco tiempo. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-        };
-    };
     list_users_api_users_get: {
         parameters: {
             query?: never;
@@ -4186,7 +3049,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4358,7 +3221,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4425,7 +3288,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4503,148 +3366,6 @@ export interface operations {
             };
             /** @description Demasiados pedidos en poco tiempo. */
             429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-        };
-    };
-    approve_user_api_users__user_id__approve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                user_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ApproveRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserOut"];
-                };
-            };
-            /** @description Sin sesión, o la sesión venció o fue revocada. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El recurso no existe. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Los datos no son válidos (el mensaje dice cuál). */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-        };
-    };
-    reject_user_api_users__user_id__reject_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                user_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RejectRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserOut"];
-                };
-            };
-            /** @description Sin sesión, o la sesión venció o fue revocada. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El recurso no existe. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Los datos no son válidos (el mensaje dice cuál). */
-            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4770,7 +3491,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4841,7 +3562,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6541,114 +5262,20 @@ export interface operations {
             };
         };
     };
-    dataset_limits_api_datasets_limits_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Limits"];
-                };
-            };
-            /** @description Sin sesión, o la sesión venció o fue revocada. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-        };
-    };
-    analyze_dataset_api_datasets_analyze_post: {
-        parameters: {
-            query: {
-                purpose: components["schemas"]["DatasetPurpose"];
-                label_column?: string | null;
-                pseudonymize?: string[];
-                keep_ports?: string[];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "text/csv": string;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DatasetReport"];
-                };
-            };
-            /** @description Sin sesión, o la sesión venció o fue revocada. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El archivo supera el tamaño máximo configurado. */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_datasets_api_datasets_get: {
+    list_alerts_api_alerts_get: {
         parameters: {
             query?: {
-                purpose?: components["schemas"]["DatasetPurpose"] | null;
-                include_deleted?: boolean;
+                state?: components["schemas"]["AlertState"][] | null;
+                severity?: components["schemas"]["Severity"][] | null;
+                family?: components["schemas"]["TrafficClass"] | null;
+                assignee_id?: number | null;
+                unassigned?: boolean | null;
+                mine?: boolean | null;
+                source_ip?: string | null;
+                from?: string | null;
+                to?: string | null;
+                page?: number;
+                page_size?: number;
             };
             header?: never;
             path?: never;
@@ -6662,7 +5289,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DatasetOut"][];
+                    "application/json": components["schemas"]["AlertPage"];
                 };
             };
             /** @description Sin sesión, o la sesión venció o fue revocada. */
@@ -6694,33 +5321,22 @@ export interface operations {
             };
         };
     };
-    confirm_dataset_api_datasets_post: {
+    assignees_api_alerts_assignees_get: {
         parameters: {
-            query: {
-                purpose: components["schemas"]["DatasetPurpose"];
-                name: string;
-                raw_sha256: string;
-                label_column?: string | null;
-                pseudonymize?: string[];
-                keep_ports?: string[];
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "text/csv": string;
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DatasetDetail"];
+                    "application/json": components["schemas"]["UserRef"][];
                 };
             };
             /** @description Sin sesión, o la sesión venció o fue revocada. */
@@ -6741,41 +5357,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El archivo supera el tamaño máximo configurado. */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El checklist no pasa: no se guardó nada. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConfirmFailure"];
-                };
-            };
         };
     };
-    dataset_detail_api_datasets__dataset_id__get: {
+    get_alert_api_alerts__alert_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                dataset_id: number;
+                alert_id: number;
             };
             cookie?: never;
         };
@@ -6787,7 +5376,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DatasetDetail"];
+                    "application/json": components["schemas"]["AlertDetail"];
                 };
             };
             /** @description Sin sesión, o la sesión venció o fue revocada. */
@@ -6828,264 +5417,18 @@ export interface operations {
             };
         };
     };
-    delete_dataset_api_datasets__dataset_id__delete: {
+    change_state_api_alerts__alert_id__state_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                dataset_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DatasetDetail"];
-                };
-            };
-            /** @description Sin sesión, o la sesión venció o fue revocada. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El recurso no existe. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_trainings_api_trainings_get: {
-        parameters: {
-            query?: {
-                /** @description Texto a buscar en el nombre (sin distinguir mayúsculas). */
-                q?: string | null;
-                /** @description Solo los de este dueño (útil con «ver todos los experimentos»). */
-                user_id?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrainingOut"][];
-                };
-            };
-            /** @description Sin sesión, o la sesión venció o fue revocada. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_training_api_trainings_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TrainingCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrainingOut"];
-                };
-            };
-            /** @description Sin sesión, o la sesión venció o fue revocada. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El recurso no existe. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    training_detail_api_trainings__training_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                training_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrainingDetail"];
-                };
-            };
-            /** @description Sin sesión, o la sesión venció o fue revocada. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El recurso no existe. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    rename_training_api_trainings__training_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                training_id: number;
+                alert_id: number;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TrainingRename"];
+                "application/json": components["schemas"]["StateChange"];
             };
         };
         responses: {
@@ -7095,7 +5438,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TrainingOut"];
+                    "application/json": components["schemas"]["AlertDetail"];
                 };
             };
             /** @description Sin sesión, o la sesión venció o fue revocada. */
@@ -7118,6 +5461,15 @@ export interface operations {
             };
             /** @description El recurso no existe. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7136,16 +5488,20 @@ export interface operations {
             };
         };
     };
-    training_results_api_trainings__training_id__results_get: {
+    assign_api_alerts__alert_id__assign_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                training_id: number;
+                alert_id: number;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignChange"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -7153,7 +5509,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TrainingResults"];
+                    "application/json": components["schemas"]["AlertDetail"];
                 };
             };
             /** @description Sin sesión, o la sesión venció o fue revocada. */
@@ -7183,35 +5539,48 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Los datos no son válidos (el mensaje dice cuál). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };
     };
-    export_training_api_trainings__training_id__export_csv_get: {
+    verdict_api_alerts__alert_id__verdict_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                training_id: number;
+                alert_id: number;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerdictIn"];
+            };
+        };
         responses: {
-            /** @description Archivo CSV para Excel en español (UTF-8 con BOM, separador «;», coma decimal). */
+            /** @description Successful Response */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/csv": string;
+                    "application/json": components["schemas"]["AlertDetail"];
                 };
             };
             /** @description Sin sesión, o la sesión venció o fue revocada. */
@@ -7241,76 +5610,27 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Los datos no son válidos (el mensaje dice cuál). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };
     };
-    export_training_pdf_api_trainings__training_id__export_pdf_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                training_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Reporte PDF (logo, filtros, autor y fecha, «Página X de Y»). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-            /** @description Sin sesión, o la sesión venció o fue revocada. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El recurso no existe. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_dataset_classifications_api_dataset_classifications_get: {
+    get_simulation_api_simulation_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -7325,7 +5645,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DatasetClassificationOut"][];
+                    "application/json": components["schemas"]["SimulationOut"];
                 };
             };
             /** @description Sin sesión, o la sesión venció o fue revocada. */
@@ -7348,7 +5668,7 @@ export interface operations {
             };
         };
     };
-    create_dataset_classification_api_dataset_classifications_post: {
+    start_simulation_api_simulation_start_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -7357,76 +5677,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DatasetClassificationCreate"];
+                "application/json": components["schemas"]["SimulationStart"];
             };
         };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DatasetClassificationOut"];
-                };
-            };
-            /** @description Sin sesión, o la sesión venció o fue revocada. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El recurso no existe. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    dataset_classification_detail_api_dataset_classifications__job_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -7434,7 +5687,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DatasetClassificationDetail"];
+                    "application/json": components["schemas"]["SimulationOut"];
                 };
             };
             /** @description Sin sesión, o la sesión venció o fue revocada. */
@@ -7455,16 +5708,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El recurso no existe. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7473,13 +5717,13 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Los datos no son válidos (el mensaje dice cuál). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
             /** @description Los modelos necesarios no están disponibles (no cargados o fallaron la verificación). */
@@ -7493,16 +5737,60 @@ export interface operations {
             };
         };
     };
-    disagreements_api_dataset_classifications__job_id__disagreements_get: {
+    stop_simulation_api_simulation_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationOut"];
+                };
+            };
+            /** @description Sin sesión, o la sesión venció o fue revocada. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflicto con el estado actual (nombre repetido, último gestor de perfiles, transición de alerta no permitida o simulación ya iniciada o detenida). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    soc_summary_api_soc_summary_get: {
         parameters: {
             query?: {
-                page?: number;
-                page_size?: number;
+                hours?: number;
             };
             header?: never;
-            path: {
-                job_id: number;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -7513,7 +5801,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DisagreementPage"];
+                    "application/json": components["schemas"]["SocSummary"];
                 };
             };
             /** @description Sin sesión, o la sesión venció o fue revocada. */
@@ -7534,24 +5822,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorOut"];
                 };
             };
-            /** @description El recurso no existe. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -7559,167 +5829,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Los modelos necesarios no están disponibles (no cargados o fallaron la verificación). */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-        };
-    };
-    export_dataset_classification_api_dataset_classifications__job_id__export_csv_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Archivo CSV para Excel en español (UTF-8 con BOM, separador «;», coma decimal). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/csv": string;
-                };
-            };
-            /** @description Sin sesión, o la sesión venció o fue revocada. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El recurso no existe. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Los modelos necesarios no están disponibles (no cargados o fallaron la verificación). */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-        };
-    };
-    export_dataset_classification_pdf_api_dataset_classifications__job_id__export_pdf_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Reporte PDF (logo, filtros, autor y fecha, «Página X de Y»). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-            /** @description Sin sesión, o la sesión venció o fue revocada. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El perfil no tiene el permiso requerido, el Origin no está permitido, o el usuario todavía tiene que elegir su contraseña (code = cambio_contrasena_requerido). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description El recurso no existe. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Conflicto con el estado actual (nombre repetido o último gestor de perfiles). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Los modelos necesarios no están disponibles (no cargados o fallaron la verificación). */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };

@@ -987,3 +987,17 @@ select option:disabled { color: var(--muted); }
 .radio-option { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .radio-option input { margin-top: 4px; }
 .radio-option .hint { display: block; }
+
+/* Contract 5.0.0: operations console (SOC dashboard, sensor, alerts and triage) */
+.soc-tiles { margin-bottom: 16px; }
+.chart-box { width: 100%; min-height: 260px; }
+.sim-card .sim-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.sim-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.inline-field { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+.inline-field input[type="number"] { width: 6.5em; }
+.answers { display: inline-flex; flex-wrap: wrap; gap: 6px 10px; }
+.answer { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.triage-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.verdict-form { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
+.verdict-form h3 { margin: 0 0 4px; }
+.timeline { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }

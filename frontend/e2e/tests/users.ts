@@ -5,10 +5,10 @@ export const PASSWORD = "E2e-sintetica-2026!";
 /** Initial password set by the administrator; the user changes it on the first login. */
 export const INITIAL_PASSWORD = "E2e-inicial-sintetica-2026";
 export const ADMIN = { username: process.env.E2E_ADMIN_USER ?? "e2e-admin", password: process.env.E2E_ADMIN_PASSWORD ?? "" };
-export const RESEARCHER = { username: "e2e-investigador", password: PASSWORD };
+export const ANALYST = { username: "e2e-analista", password: PASSWORD };
 /** Given names and surnames are required for every account (contract 4.0.0): synthetic ones. */
 export const NAMES = { given_names: "Persona", surnames: "Sintética E2E" };
-export const READER = { username: "e2e-lector", password: PASSWORD };
+export const AUDITOR = { username: "e2e-auditor", password: PASSWORD };
 
 export async function login(page: Page, user: { username: string; password: string }) {
   await page.goto("/login");

@@ -8,19 +8,23 @@ import { Layout } from "../components/Layout";
 import { NAV, visibleNav } from "../lib/nav";
 import { mockApi, renderWith, reply, SEEDED, synthMe } from "./helpers";
 
+const OPS = ["Panel de operaciones", "Alertas", "Evaluación de modelos"];
 const EXPECTED: Record<string, Record<string, string[]>> = {
   Administrador: {
-    Experimentos: ["Panel", "Conjuntos de datos", "Entrenamientos", "Comparación"],
+    Operaciones: OPS,
     Análisis: ["Clasificar", "Historial"],
     Administración: ["Usuarios", "Perfiles", "Auditoría", "Modelos", "Configuración", "Estado del sistema"],
   },
-  Investigador: {
-    Experimentos: ["Panel", "Conjuntos de datos", "Entrenamientos", "Comparación"],
+  Analista: {
+    Operaciones: OPS,
     Análisis: ["Clasificar", "Historial"],
+    Administración: ["Estado del sistema"],
   },
-  // Read-only: the reference experiment and everyone's results, never the datasets.
-  Lector: {
-    Experimentos: ["Panel", "Entrenamientos", "Comparación"],
+  // Read-only: alerts, history and the audit log; never classifies nor triages.
+  Auditor: {
+    Operaciones: OPS,
+    Análisis: ["Historial"],
+    Administración: ["Auditoría", "Estado del sistema"],
   },
 };
 
@@ -55,7 +59,7 @@ describe("barra lateral: acordeones y riel", () => {
   beforeEach(() => window.localStorage.clear());
 
   test("se abre sola la sección de la pantalla actual; las demás se abren con su botón", async () => {
-    mockApi({ "GET /api/auth/me": synthMe("Investigador"), "GET /api/health": { status: "ok", database: "ok" } });
+    mockApi({ "GET /api/auth/me": synthMe("Analista"), "GET /api/health": { status: "ok", database: "ok" } });
     renderWith(
       <Routes>
         <Route path="*" element={<Layout />} />
@@ -65,15 +69,15 @@ describe("barra lateral: acordeones y riel", () => {
     const analysis = await screen.findByRole("button", { name: "Análisis" });
     await waitFor(() => expect(analysis.getAttribute("aria-expanded")).toBe("true"));
     expect(screen.getByRole("link", { name: "Historial" })).toBeTruthy();
-    const lab = screen.getByRole("button", { name: "Experimentos" });
-    expect(lab.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByRole("link", { name: "Comparación" })).toBeNull();
-    await userEvent.click(lab);
-    expect(screen.getByRole("link", { name: "Comparación" })).toBeTruthy();
+    const ops = screen.getByRole("button", { name: "Operaciones" });
+    expect(ops.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("link", { name: "Alertas" })).toBeNull();
+    await userEvent.click(ops);
+    expect(screen.getByRole("link", { name: "Alertas" })).toBeTruthy();
   });
 
   test("el logo de la barra la contrae al riel y el ícono del riel la vuelve a expandir", async () => {
-    mockApi({ "GET /api/auth/me": synthMe("Investigador"), "GET /api/health": { status: "ok", database: "ok" } });
+    mockApi({ "GET /api/auth/me": synthMe("Analista"), "GET /api/health": { status: "ok", database: "ok" } });
     renderWith(
       <Routes>
         <Route path="*" element={<Layout />} />
@@ -94,7 +98,7 @@ describe("barra lateral: acordeones y riel", () => {
   });
 
   test("el ícono colapsa la barra a un riel con menús desplegables, y lo recuerda", async () => {
-    mockApi({ "GET /api/auth/me": synthMe("Investigador"), "GET /api/health": { status: "ok", database: "ok" } });
+    mockApi({ "GET /api/auth/me": synthMe("Analista"), "GET /api/health": { status: "ok", database: "ok" } });
     renderWith(
       <Routes>
         <Route path="*" element={<Layout />} />
@@ -103,21 +107,21 @@ describe("barra lateral: acordeones y riel", () => {
     );
     await userEvent.click(await screen.findByRole("button", { name: "Mostrar u ocultar navegación" }));
     expect(window.localStorage.getItem("risqit-sidebar")).toBe("rail");
-    const lab = screen.getByRole("button", { name: "Experimentos" });
-    expect(screen.queryByRole("link", { name: "Entrenamientos" })).toBeNull();
-    await userEvent.click(lab);
-    expect(screen.getByRole("link", { name: "Entrenamientos" })).toBeTruthy();
+    const ops = screen.getByRole("button", { name: "Operaciones" });
+    expect(screen.queryByRole("link", { name: "Alertas" })).toBeNull();
+    await userEvent.click(ops);
+    expect(screen.getByRole("link", { name: "Alertas" })).toBeTruthy();
     await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("link", { name: "Entrenamientos" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Alertas" })).toBeNull();
   });
 });
 
 describe("barra superior", () => {
   beforeEach(() => window.localStorage.clear());
 
-  test("menú de usuario y tema; no hay campana de alertas (replanteo 01/12)", async () => {
+  test("menú de usuario y tema", async () => {
     mockApi({
-      "GET /api/auth/me": synthMe("Investigador"),
+      "GET /api/auth/me": synthMe("Analista"),
       "GET /api/health": { status: "ok", database: "ok" },
     });
     renderWith(
@@ -127,9 +131,8 @@ describe("barra superior", () => {
       { path: "/panel" },
     );
     expect(await screen.findByText("Servicio operativo")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: /Alertas/ })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: /^Menú de synthetic-investigador/ }));
-    expect(screen.getByText("synthetic-investigador", { selector: ".user-name" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /^Menú de synthetic-analista/ }));
+    expect(screen.getByText("synthetic-analista", { selector: ".user-name" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Mi cuenta" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Cerrar sesión" })).toBeTruthy();
     await userEvent.keyboard("{Escape}");
@@ -137,7 +140,7 @@ describe("barra superior", () => {
   });
 
   test("la API caída se informa con texto", async () => {
-    mockApi({ "GET /api/auth/me": synthMe("Investigador"), "GET /api/health": reply(503, { status: "degraded", database: "unreachable" }) });
+    mockApi({ "GET /api/auth/me": synthMe("Analista"), "GET /api/health": reply(503, { status: "degraded", database: "unreachable" }) });
     renderWith(
       <Routes>
         <Route path="*" element={<Layout />} />
@@ -150,7 +153,7 @@ describe("barra superior", () => {
 
 test("el tema oscuro se activa desde la barra y se recuerda", async () => {
   window.localStorage.clear();
-  mockApi({ "GET /api/auth/me": synthMe("Lector"), "GET /api/health": { status: "ok", database: "ok" } });
+  mockApi({ "GET /api/auth/me": synthMe("Auditor"), "GET /api/health": { status: "ok", database: "ok" } });
   render(
     <ThemeProvider>
       <QueryClientProvider client={new QueryClient()}>
@@ -174,13 +177,13 @@ test("sin permisos no hay ningún ítem", () => {
   expect(visibleNav([])).toEqual([]);
 });
 
-test("el catálogo tiene los 3 grupos pedidos en orden (replanteo 01/12)", () => {
-  expect(NAV.map((g) => g.label)).toEqual(["Experimentos", "Análisis", "Administración"]);
+test("el catálogo tiene los 3 grupos pedidos en orden (contrato 5.0.0)", () => {
+  expect(NAV.map((g) => g.label)).toEqual(["Operaciones", "Análisis", "Administración"]);
 });
 
 test("el menú de usuario muestra el nombre completo si existe", async () => {
   mockApi({
-    "GET /api/auth/me": { ...synthMe("Lector"), full_name: "Ana María Sintética" },
+    "GET /api/auth/me": { ...synthMe("Auditor"), full_name: "Ana María Sintética" },
     "GET /api/health": { status: "ok", database: "ok" },
   });
   renderWith(

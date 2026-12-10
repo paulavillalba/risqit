@@ -4,7 +4,7 @@
 // tab titles, and a smoke test that visits every screen per profile. Data are synthetic.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { ADMIN, NAMES, RESEARCHER, READER, PASSWORD, expandNav, login, requirement, sidebar } from "./users";
+import { ADMIN, NAMES, ANALYST, AUDITOR, PASSWORD, expandNav, login, requirement, sidebar } from "./users";
 
 const MAILPIT = process.env.MAILPIT_URL ?? "http://mailpit:8025/mailpit";
 const MAILPIT_AUTH = "Basic " + Buffer.from(process.env.MAILPIT_AUTH ?? "e2e:e2e-mailpit-sintetico").toString("base64");
@@ -60,7 +60,7 @@ async function userWithEmail(playwright: typeof import("@playwright/test"), base
   const username = `e2e-${tag}-${info.project.name}`.toLowerCase();
   const email = `${username}@ejemplo.test`;
   const r = await admin.post("/api/users", {
-    data: { username, ...NAMES, password: PASSWORD, profile_id: profiles.find((p) => p.name === "Investigador")!.id, email },
+    data: { username, ...NAMES, password: PASSWORD, profile_id: profiles.find((p) => p.name === "Analista")!.id, email },
   });
   expect([201, 409]).toContain(r.status());
   await admin.dispose();
@@ -72,10 +72,10 @@ async function userWithEmail(playwright: typeof import("@playwright/test"), base
 for (const theme of THEMES) {
   test(`contraste WCAG AA (${theme}): inicio de sesión con «Tu sesión venció» y con un error`, async ({ page }) => {
     await setTheme(page, theme);
-    await login(page, RESEARCHER);
+    await login(page, ANALYST);
     await page.waitForLoadState("networkidle");
     await page.context().clearCookies(); // the session is gone, as after 30 min idle
-    await sidebar(page).getByRole("link", { name: "Entrenamientos" }).click(); // its requests answer 401
+    await sidebar(page).getByRole("link", { name: "Alertas" }).click(); // its requests answer 401
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByText("Tu sesión venció. Volvé a iniciar sesión.")).toBeVisible();
     await expectAccessible(page, "login con aviso");
@@ -86,7 +86,7 @@ for (const theme of THEMES) {
     await expectAccessible(page, "login con error");
   });
 
-  test(`contraste WCAG AA (${theme}): recuperación, Mi cuenta, Clasificar, Usuarios, Configuración y Panel`, async ({ page }) => {
+  test(`contraste WCAG AA (${theme}): recuperación, Mi cuenta, Clasificar, Usuarios, Configuración, Panel de operaciones, Alertas y Evaluación`, async ({ page }) => {
     test.setTimeout(120_000);
     await setTheme(page, theme);
     await page.goto("/restablecer?usuario=e2e-nadie");
@@ -117,8 +117,15 @@ for (const theme of THEMES) {
     await expect(page.getByRole("heading", { name: "Correo" })).toBeVisible();
     await expectAccessible(page, "Configuración");
     await page.goto("/panel");
+    await expect(page.getByText("Alertas abiertas")).toBeVisible();
+    await expectAccessible(page, "Panel de operaciones");
+    await page.goto("/alertas?estado=todas");
+    await expect(page.getByRole("heading", { name: "Alertas" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expectAccessible(page, "Alertas");
+    await page.goto("/evaluacion");
     await expect(page.getByRole("table", { name: /^Matriz de confusión/ })).toBeVisible();
-    await expectAccessible(page, "Panel");
+    await expectAccessible(page, "Evaluación de modelos");
   });
 }
 
@@ -179,7 +186,7 @@ test("usuarios: panel de alta con correo, menú ⋯ y envío del correo de recup
   await panel.getByLabel("Nombre de usuario").fill(username);
   await expect(panel.getByText("Disponible.")).toBeVisible();
   await panel.getByLabel(/^Correo/).fill(email);
-  await panel.getByLabel("Perfil").selectOption({ label: "Investigador" });
+  await panel.getByLabel("Perfil").selectOption({ label: "Analista" });
   await panel.getByLabel("Contraseña inicial").fill(PASSWORD);
   await expect(panel.getByRole("button", { name: "Crear usuario" })).toBeDisabled(); // not confirmed yet
   await panel.getByLabel("Repetí la contraseña nueva").fill(PASSWORD);
@@ -210,7 +217,7 @@ test("configuración: «Probar envío de correo» llega a Mailpit y lo informa",
 // --- classify --------------------------------------------------------------------------------
 
 test("modificar y reclasificar: copia los atributos al formulario y vuelve a clasificar", async ({ page }) => {
-  await login(page, RESEARCHER);
+  await login(page, ANALYST);
   await page.goto("/clasificar");
   await page.getByRole("button", { name: /^Ver atributos del flujo / }).first().click();
   const panel = page.getByRole("dialog", { name: /^Flujo de prueba #/ });
@@ -230,7 +237,7 @@ test("modificar y reclasificar: copia los atributos al formulario y vuelve a cla
 // --- exports -------------------------------------------------------------------------------------
 
 test("exportar el historial en PDF", async ({ page }) => {
-  await login(page, RESEARCHER);
+  await login(page, ANALYST);
   await page.goto("/historial");
   await page.getByRole("button", { name: "Exportar", exact: true }).click();
   const download = page.waitForEvent("download");
@@ -248,10 +255,10 @@ test("título de la pestaña: «RisQit · <pantalla>» en cada ruta", async ({ p
   await expect(page).toHaveTitle("RisQit · Iniciar sesión");
   await page.goto("/restablecer");
   await expect(page).toHaveTitle("RisQit · Restablecer contraseña");
-  await login(page, RESEARCHER);
-  await expect(page).toHaveTitle("RisQit · Panel del experimento");
-  await sidebar(page).getByRole("link", { name: "Entrenamientos" }).click();
-  await expect(page).toHaveTitle("RisQit · Entrenamientos");
+  await login(page, ANALYST);
+  await expect(page).toHaveTitle("RisQit · Panel de operaciones");
+  await sidebar(page).getByRole("link", { name: "Alertas" }).click();
+  await expect(page).toHaveTitle("RisQit · Alertas");
   await page.goto("/no-existe");
   await expect(page).toHaveTitle("RisQit · Página no encontrada");
 });
@@ -260,8 +267,8 @@ test("título de la pestaña: «RisQit · <pantalla>» en cada ruta", async ({ p
 
 for (const [profile, user] of [
   ["Administrador", ADMIN],
-  ["Investigador", RESEARCHER],
-  ["Lector", READER],
+  ["Analista", ANALYST],
+  ["Auditor", AUDITOR],
 ] as const) {
   test(`recorrido: ${profile} visita cada pantalla sin errores de consola, de CSP ni de pedidos`, async ({ page }) => {
     test.setTimeout(150_000);
@@ -281,7 +288,7 @@ for (const [profile, user] of [
     page.on("response", (r) => r.status() >= 500 && problems.push(`HTTP ${r.status()}: ${r.url()}`));
     await expandNav(page);
     const links = await sidebar(page).getByRole("link").evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).pathname));
-    expect(links.length).toBeGreaterThanOrEqual(3); // the Lector has 3 screens
+    expect(links.length).toBeGreaterThanOrEqual(3); // the Auditor has 6 screens
     for (const path of [...links, "/cuenta"]) {
       await page.goto(path);
       await expect(page.locator("main#contenido")).toBeVisible();

@@ -15,13 +15,13 @@ const anonymous = {
 };
 
 describe("pantallas públicas", () => {
-  test("el inicio de sesión acepta usuario o correo y describe la plataforma sin «híbrida»", async () => {
+  test("el inicio de sesión acepta usuario o correo y describe el sistema sin «híbrida»", async () => {
     const calls = mockApi({ ...anonymous, "POST /api/auth/login": reply(401, { detail: "Usuario o contraseña incorrectos." }) });
     const user = userEvent.setup();
     renderWith(<LoginPage />, { path: "/login" });
     const id = await screen.findByLabelText("Usuario o correo");
     expect(screen.getByText(TAGLINE)).toBeTruthy();
-    expect(TAGLINE).toMatch(/clasificadores clásicos y cuánticos simulados/);
+    expect(TAGLINE).toMatch(/detección de intrusiones de red/);
     expect(document.body.textContent).not.toMatch(/híbrid/i);
     await user.type(id, "ana@ejemplo.test");
     await user.type(screen.getByLabelText("Contraseña"), "una-contrasena-sintetica");
@@ -49,8 +49,8 @@ afterEach(() => {
 describe("identidad visual de la guía", () => {
   test("la bienvenida y cada paso llevan el marco con degradé, la insignia «Guía» y una ilustración", async () => {
     mockApi({
-      "GET /api/auth/me": { ...synthMe("Lector"), tour_completed: false },
-      "PUT /api/auth/me/tour": { ...synthMe("Lector"), tour_completed: true },
+      "GET /api/auth/me": { ...synthMe("Auditor"), tour_completed: false },
+      "PUT /api/auth/me/tour": { ...synthMe("Auditor"), tour_completed: true },
     });
     const user = userEvent.setup();
     renderWith(
@@ -73,7 +73,7 @@ describe("identidad visual de la guía", () => {
   });
 
   test("la cabecera de Ayuda comparte la identidad", async () => {
-    mockApi({ "GET /api/auth/me": { ...synthMe("Lector"), tour_completed: true } });
+    mockApi({ "GET /api/auth/me": { ...synthMe("Auditor"), tour_completed: true } });
     renderWith(<HelpPage />, { path: "/ayuda" });
     const heading = await screen.findByRole("heading", { name: "Ayuda", level: 1 });
     const hero = heading.closest(".guide-hero");
@@ -85,7 +85,7 @@ describe("identidad visual de la guía", () => {
 describe("cuentas sin nombre (migradas)", () => {
   test("piden nombre y apellido antes de la bienvenida y no se puede cerrar sin guardarlos", async () => {
     let me: Record<string, unknown> = {
-      ...synthMe("Lector"),
+      ...synthMe("Auditor"),
       given_names: "Ana",
       surnames: null,
       name_missing: true,

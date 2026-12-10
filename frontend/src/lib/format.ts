@@ -56,6 +56,8 @@ export const STATE_LABEL: Record<string, string> = {
   en_revision: "En revisión",
   confirmada: "Confirmada",
   falso_positivo: "Falso positivo",
+  cerrada: "Cerrada",
+  critica: "Crítica",
   alta: "Alta",
   media: "Media",
   baja: "Baja",
@@ -66,6 +68,7 @@ export const ORIGIN_LABEL: Record<string, string> = {
   manual: "Registro manual",
   lote: "Lote CSV",
   simulacion: "Simulación en vivo (retirada)",
+  sensor: "Tráfico simulado (sensor)",
 };
 
 export const TASK_LABEL: Record<string, string> = { binaria: "Binaria", multiclase: "Multiclase" };
@@ -77,3 +80,7 @@ export const ATTACK_CLASSES = ["DoS", "DDoS", "PortScan", "FuerzaBruta", "Web", 
 export function classesFor(task: string): readonly string[] {
   return task === "binaria" ? BINARY_CLASSES : MULTICLASS_CLASSES;
 }
+
+/** Contract 5.0.0: alert severities, most severe first. */
+export const SEVERITIES = ["critica", "alta", "media", "baja"] as const;
+export const ALERT_STATES = ["nueva", "en_revision", "confirmada", "falso_positivo", "cerrada"] as const;

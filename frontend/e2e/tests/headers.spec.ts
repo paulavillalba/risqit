@@ -1,6 +1,6 @@
 // Increment 9.2: security headers set by nginx on the SPA, the API (proxied) and errors.
 import { expect, test } from "@playwright/test";
-import { RESEARCHER, login } from "./users";
+import { ANALYST, login } from "./users";
 
 const STRICT_CSP = [
   "default-src 'self'",
@@ -27,7 +27,7 @@ test("la aplicación funciona bajo la CSP estricta (sin violaciones)", async ({ 
   page.on("console", (m) => {
     if (/Content[- ]Security[- ]Policy/i.test(m.text())) violations.push(m.text());
   });
-  await login(page, RESEARCHER); // login, dashboard with the PR chart (SVG with styles)
+  await login(page, ANALYST); // login, dashboard with the PR chart (SVG with styles)
   await expect(page.getByRole("img", { name: "Curva precisión-recall" })).toBeVisible();
   await page.goto("/clasificar");
   await expect(page.getByRole("tab", { name: "Lote CSV" })).toBeVisible();

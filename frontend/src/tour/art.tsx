@@ -17,9 +17,9 @@ export function GuideBadge() {
 const LABELS: Record<SectionId, string> = {
   inicio: "Ilustración: el menú lateral con la pantalla actual resaltada",
   panel: "Ilustración: barras de métricas de cuatro modelos que crecen",
-  experimentos: "Ilustración: un archivo CSV que sube y un checklist que se completa",
+  experimentos: "Ilustración: una alerta que pasa por el triaje hasta su veredicto",
   analisis: "Ilustración: un flujo que entra a un clasificador y sale como benigno o ataque",
-  administracion: "Ilustración: solicitudes de cuenta aprobadas y rechazadas",
+  administracion: "Ilustración: cuentas y perfiles administrados",
   ayuda: "Ilustración: el botón de ayuda que late",
 };
 

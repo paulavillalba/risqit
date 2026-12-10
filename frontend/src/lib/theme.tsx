@@ -11,6 +11,13 @@ export const MODEL_COLORS: Record<Theme, Record<string, string>> = {
 };
 
 /** Chart chrome per theme (grid, axis ink, tooltip). */
+/** Alert severity (ordinal: baja -> crítica), checked with the dataviz validator; always shown
+ * with its name (legend, badges and the counts table), never color alone. */
+export const SEVERITY_COLORS: Record<Theme, Record<string, string>> = {
+  light: { baja: "#D4A017", media: "#E4572E", alta: "#A3195B", critica: "#4B3FA8" },
+  dark: { baja: "#E8B730", media: "#F2704B", alta: "#D9468F", critica: "#8C84F0" },
+};
+
 export const CHART: Record<Theme, { grid: string; ink: string; ink2: string; surface: string }> = {
   light: { grid: "#E4E2F3", ink: "#0B1024", ink2: "#4A5072", surface: "#FFFFFF" },
   dark: { grid: "#2A3370", ink: "#EEF0FA", ink2: "#9AA3C7", surface: "#0D1330" },

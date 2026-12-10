@@ -87,11 +87,9 @@ test-frontend: ## Pruebas unitarias del frontend (Vitest)
 e2e: ## Pruebas de punta a punta (Playwright: Chromium, Firefox y Edge) en un proyecto descartable
 	./scripts/e2e.sh $(ARGS)
 
-preview: ## Capturas de vista previa del diseño (ambos temas) en docs/design-preview/
-	mkdir -p docs/design-preview
-	PREVIEW=1 ./scripts/e2e.sh --project=setup --project=chromium -g "vista previa"
+preview: capturas ## Alias de «capturas» (la vista previa del laboratorio se retiró con el contrato 5.0.0)
 
-capturas: ## Capturas de inicio de sesión, registro y un paso del recorrido en docs/capturas/ (usuarios sintéticos)
+capturas: ## Capturas de las pantallas del IDS (ambos temas) en docs/capturas/ (pila desechable, tráfico sintético)
 	mkdir -p docs/capturas
 	CAPTURAS=1 ./scripts/e2e.sh --project=setup --project=chromium -g "capturas"
 

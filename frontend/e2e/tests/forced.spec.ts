@@ -24,7 +24,7 @@ test("cambio obligatorio: alta por el administrador, nada más disponible hasta 
   await panel.getByLabel("Nombre(s)").fill("Persona");
   await panel.getByLabel("Apellido(s)").fill("Obligada");
   await panel.getByLabel("Nombre de usuario").fill(username);
-  await panel.getByLabel("Perfil").selectOption({ label: "Investigador" });
+  await panel.getByLabel("Perfil").selectOption({ label: "Analista" });
   await panel.getByLabel("Contraseña inicial").fill(username);
   await expect(requirement(page, "No es igual al nombre de usuario")).toHaveClass("check-fail");
   await panel.getByLabel("Contraseña inicial").fill(INITIAL);

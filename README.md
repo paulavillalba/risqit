@@ -1,27 +1,29 @@
 # RisQit
 
-**Plataforma de experimentación de código abierto** para comparar clasificadores clásicos y
-cuánticos simulados en la detección de intrusiones de red. No es un IDS operativo: es un banco de
-pruebas reproducible. Trae un **experimento de referencia** (el del Trabajo Integrador Final de la
-Licenciatura en Sistemas de Información, sobre **CIC-IDS2017**) y permite que cada usuario corra
-**sus propios experimentos** con sus conjuntos de datos bajo el mismo protocolo.
+**Sistema de detección de intrusiones de red (NIDS) con aprendizaje automático**, organizado según
+NIST SP 800-94: un **sensor** (tráfico simulado), un **motor de detección** con tres modelos
+(**Random Forest**, **XGBoost** y un **QSVC simulado**: kernel cuántico de fidelidad sobre vector de
+estado, sin ruido), una **base de datos** de alertas, veredictos y auditoría, y una **consola** con
+el panel de operaciones, el triaje de alertas y las notificaciones por correo. Trabajo Integrador
+Final de la Licenciatura en Sistemas de Información, sobre **CIC-IDS2017**.
 
-Compara **Random Forest**, **XGBoost** y un **QSVC simulado** (kernel cuántico de fidelidad sobre
-vector de estado, sin ruido), con un **SVM clásico (control)** que separa "método de kernel vs.
-árboles" de "cuántico vs. clásico", bajo un protocolo experimental común. Tiene dos partes:
+**El tráfico es simulado**: el sensor transmite flujos depurados de CIC-IDS2017 que el experimento
+nunca usó (ni el conjunto de prueba común de 10.000 flujos ni ninguna submuestra de entrenamiento),
+con IPs sintéticas de los rangos de documentación (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24).
+No vigila una red real.
 
 | Parte | Carpeta | Qué hace |
 |---|---|---|
-| Módulo experimental reproducible | `experiment/` (paquete `risqit_exp`) | Prepara el dataset, corre la grilla de 28 condiciones × 5 repeticiones, la estadística y exporta tablas y figuras a `results/` y modelos a `artifacts/`. |
-| Aplicación web | `backend/` (FastAPI) + `frontend/` (React) | Panel con el experimento de referencia y los experimentos de los usuarios, experimentos propios (conjuntos de datos, entrenamientos y comparación), clasificación con los modelos de referencia (flujos de prueba, registro manual, lote CSV), historial y administración. |
+| Módulo experimental reproducible | `experiment/` (paquete `risqit_exp`) | Prepara el dataset, corre la grilla de 28 condiciones × 5 repeticiones, la estadística, exporta tablas y figuras a `results/` y modelos a `artifacts/`, y arma el tráfico del sensor (`make stream`). Es el **experimento de referencia**: la versión 1 de cada modelo. |
+| Aplicación web | `backend/` (FastAPI) + `frontend/` (React) | Sensor y motor de detección, alertas con severidad y agrupación, triaje (Nueva → En revisión → Confirmada / Falso positivo → Cerrada) con veredicto, notificaciones por correo, panel de operaciones, evaluación de modelos (experimento de referencia), clasificación a pedido, historial y administración. |
 
 **La aplicación nunca entrena con los datos del experimento de referencia ni escribe en
-`artifacts/`.** Los experimentos de los usuarios entrenan modelos aislados en el volumen `lab`.
+`artifacts/`.** La etiqueta del conjunto de datos de cada flujo simulado nunca decide una alerta.
 
-Documentación: plan y decisiones en `docs/PLAN.md`; replanteo como plataforma de experimentación
-(01/12/2026) en `docs/decisiones-replanteo.md`; esquema de la base en `docs/db-schema.md`; contrato
-de la API en `docs/openapi.json` (3.2.0); versiones en `docs/VERSIONES.md`; trazabilidad de
-requisitos en `docs/TRAZABILIDAD.md`; puntos de control de cada incremento en `docs/checkpoints/`.
+Documentación: plan y decisiones en `docs/PLAN.md` y `docs/decisiones-replanteo.md`; esquema de la
+base en `docs/db-schema.md` (sección 26: contrato 5.0.0); contrato de la API en `docs/openapi.json`
+(5.0.0); versiones en `docs/VERSIONES.md`; trazabilidad de requisitos en `docs/TRAZABILIDAD.md`;
+puntos de control de cada incremento en `docs/checkpoints/`.
 
 ---
 
@@ -45,21 +47,12 @@ Cualquiera puede levantar su propia instalación (un investigador solo, un curso
 2. **El primer administrador.** En una instalación sin usuarios, `make create-admin` crea la
    primera cuenta con el perfil Administrador (pide la contraseña por la terminal). No hay otra
    forma de crearla: el registro desde la web nunca da el perfil Administrador.
-3. **Cómo se crean las cuentas.** Entrá con ese usuario y elegí el modo en **Administración →
-   Configuración → Registro de usuarios** (parámetro `registro_usuarios`):
-
-| Modo | Qué pasa con «Crear cuenta» |
-|---|---|
-| **Con aprobación** (por defecto) | Cualquiera pide una cuenta (nombre(s), apellido(s), correo, contraseña propia y para qué va a usar la plataforma). Queda **pendiente** y no puede iniciar sesión hasta que alguien con «gestionar usuarios» la apruebe (eligiendo el perfil, Investigador por defecto, y revisando el nombre de usuario que propone RisQit, que se puede cambiar) o la rechace, en **Usuarios → Solicitudes**. Les llega un correo a quienes aprueban, y al solicitante cuando se resuelve (con su usuario). |
-| **Abierto** | La cuenta queda activa apenas se crea, con el perfil Investigador; el usuario asignado se muestra al terminar y llega en el correo de bienvenida. |
-| **Cerrado** | No aparece «Crear cuenta»: solo los administradores dan de alta usuarios. |
-
-Para un investigador solo: «Cerrado» si nadie más va a usar la instalación, o «Abierto» si la
-comparte con gente de confianza. **El nombre de usuario lo asigna RisQit:** apellido + inicial del
-primer nombre («villalbap»); si está en uso, se suma la inicial del segundo nombre («villalbapd») y
-después 2, 3, … Se puede iniciar sesión con ese usuario **o con el correo**. Quien se registra elige su contraseña (misma política), así que no
-se le pide cambiarla en el primer ingreso; las cuentas creadas por un administrador sí. El
-formulario admite 10 intentos por dirección IP cada 15 minutos y todo queda en la auditoría.
+3. **Cómo se crean las cuentas.** Solo un administrador las crea, en **Administración →
+   Usuarios** (perfil, nombre(s), apellido(s), correo y una contraseña inicial que el usuario
+   cambia en su primer ingreso). **El nombre de usuario lo asigna RisQit:** apellido + inicial del
+   primer nombre («villalbap»); si está en uso, se suma la inicial del segundo nombre y después 2,
+   3, … Se puede iniciar sesión con ese usuario **o con el correo**.
+4. **El tráfico del sensor.** `make stream` (necesita `data/` del experimento) y `make up`.
 
 ## 2. Puesta en marcha (un solo comando)
 
@@ -147,16 +140,45 @@ Se puede bloquear la pantalla, pero no cerrar la sesión de Windows. Todos los s
 ### Perfiles
 
 Los permisos se agrupan en perfiles editables desde **Administración → Perfiles**. Vienen tres
-(replanteo del 01/12/2026; la migración 0008 renombró Analista → Investigador y Auditor → Lector):
+(contrato 5.0.0; la migración 0012 renombró Investigador → Analista y Lector → Auditor). **Solo un
+administrador crea cuentas** (con cambio obligatorio de contraseña en el primer ingreso): no hay
+autorregistro ni inicio con Google.
 
 | Perfil | Qué puede hacer |
 |---|---|
-| **Administrador** | Todo: usuarios, perfiles, auditoría, modelos activos, configuración (incluido el cupo de entrenamientos por usuario) y estado del sistema, además de experimentar. Ve los experimentos y conjuntos de todos. |
-| **Investigador** | Sube conjuntos de datos, entrena, compara, clasifica y consulta su historial. Ve sus propios experimentos y el experimento de referencia. |
-| **Lector** | Solo lectura: el experimento de referencia y los resultados de los experimentos de todos los usuarios, con su dueño (solo métricas, nunca los conjuntos de datos). No entrena ni clasifica. |
+| **Administrador** | Todo: inicia y detiene el sensor, atiende alertas, usuarios, perfiles, auditoría, modelos activos, configuración y estado del sistema. |
+| **Analista** | Panel de operaciones, alertas con triaje y veredicto, notificaciones por correo, evaluación de modelos, clasificación a pedido, historial y estado del sistema. |
+| **Auditor** | Solo lectura: panel de operaciones, alertas (sin triaje), evaluación de modelos, historial, auditoría y estado del sistema. |
 
 Siempre tiene que quedar al menos un usuario activo que pueda gestionar perfiles (lo controlan el
 servicio y la base de datos).
+
+### Sensor, detección y alertas
+
+1. **Tráfico del sensor:** `make stream` (una vez, después de `make prepare` y de la grilla) escribe
+   `data/stream/stream.parquet` + `stream.json` con los flujos del pool depurado **sin** el
+   conjunto de prueba común (por `flow_id` y por filas idénticas en float32) **ni** ninguna
+   submuestra de entrenamiento (`splits/*.parquet`, ambas tareas, todas las repeticiones), en un
+   orden fijo (semilla 42). La API lo monta de solo lectura en `/stream`, verifica el SHA-256 y
+   vuelve a comprobar que no comparte ningún flujo con el conjunto de prueba.
+2. **Sensor:** un administrador lo inicia y lo detiene desde el **Panel de operaciones**, con la tasa
+   en flujos por segundo (hasta `simulacion_tasa_maxima`). Cada flujo lleva IPs sintéticas
+   deterministas (el mismo host siempre tiene la misma IP), rotuladas «simulada». El puerto y el
+   protocolo se muestran solo si la fuente los trae (los datos depurados no los traen) y nunca son
+   atributos de los modelos.
+3. **Detección:** los tres modelos **multiclase** activos. Severidad: los tres en la misma familia
+   de ataque = **Crítica**; los tres dicen ataque con familias distintas = **Alta**; dos de tres =
+   **Media**; uno = **Baja**. La alerta nace con Random Forest y XGBoost (la consola muestra el QSVC
+   pendiente) y se recalcula cuando responde el QSVC (trabajador cuántico).
+4. **Agrupación:** el mismo origen con la misma familia mayoritaria dentro de la ventana
+   (`alerta_ventana_agrupacion_min`, 5 min por defecto) suma una ocurrencia a la alerta abierta.
+5. **Triaje:** Nueva → En revisión (tomarla la asigna) → Confirmada o Falso positivo (con el
+   veredicto: clase real + comentario, que queda como ejemplo etiquetado) → Cerrada. Todo auditado.
+6. **Notificaciones:** cada Analista o Administrador las activa en **Mi cuenta**. El trabajador
+   manda un resumen por correo (Mailpit en desarrollo) con las alertas nuevas desde
+   `notificacion_severidad_minima` (Alta), como mucho uno por `notificacion_ventana_min` (5 min) y
+   hasta `notificacion_correos_maximos_hora` por hora. Lleva severidad, familia, ocurrencias, hora
+   y enlace; nunca IPs ni datos de los flujos.
 
 ### Correo (recuperación de contraseña)
 
@@ -203,53 +225,9 @@ El envío ocurre fuera del pedido, con hasta 3 intentos, así que un servidor le
 pantalla. Cada envío y cada falla quedan en Auditoría. Para volver al modo local, `MAIL_MODE=mailpit`
 y `make up`.
 
-### Iniciar sesión con Google (opcional)
-
-El botón **«Continuar con Google»** aparece en la pantalla de inicio de sesión solo si
-`GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` están en `.env` (con los dos vacíos, que es lo que trae
-`.env.example`, no se ofrece). Usa OpenID Connect con el flujo de código de autorización (PKCE,
-`state` y `nonce`) y valida el token de identidad (emisor, audiencia, vencimiento y correo
-verificado). Para crear el cliente en Google Cloud:
-
-1. En <https://console.cloud.google.com/> creá (o elegí) un proyecto.
-2. **APIs y servicios → Pantalla de consentimiento de OAuth** (en la consola nueva, **Google Auth
-   Platform → Branding / Audience / Data Access**): tipo **Externo**, nombre de la aplicación
-   (RisQit), correo de asistencia y del desarrollador. Alcances: solo `openid`, `email` y
-   `profile` (no hace falta verificación de Google). Mientras la aplicación esté **en prueba**,
-   solo pueden entrar las cuentas que agregues como **usuarios de prueba**; para abrirla a
-   cualquiera, **Publicar la aplicación**.
-3. **APIs y servicios → Credenciales → Crear credenciales → ID de cliente de OAuth**, tipo
-   **Aplicación web**. En **URI de redireccionamiento autorizados** agregá uno por cada origen de
-   `PUBLIC_ORIGIN`, terminado en `/api/auth/google/callback`:
-   - `https://localhost/api/auth/google/callback`
-   - por ejemplo, `https://<maquina>.<tailnet>.ts.net/api/auth/google/callback` (Tailscale).
-
-   Google acepta `https://localhost` aunque el certificado sea autofirmado; para otros nombres
-   exige que sean dominios (no direcciones IP sueltas). «Orígenes de JavaScript autorizados» no
-   hace falta.
-4. Copiá el **ID de cliente** y el **secreto** a `.env` (`GOOGLE_CLIENT_ID=…`,
-   `GOOGLE_CLIENT_SECRET=…`) y corré `make up`. El registro de la API dice «Inicio de sesión con
-   Google: configurado».
-
-Cómo se comporta:
-
-- **Primera vez con Google:** se piden el nombre y el apellido (precargados desde Google,
-  editables) y «¿Para qué vas a usar la plataforma?»; la cuenta se crea según `registro_usuarios`
-  (con aprobación: pendiente; abierto: activa con Investigador; cerrado: no se crea). El nombre de
-  usuario sigue la misma regla que el formulario (apellido + inicial).
-- **Ya hay una cuenta con ese correo** (creada por un administrador o con el formulario): no se
-  vincula sola. Hay que iniciar sesión **una vez con la contraseña** de esa cuenta en el mismo
-  navegador (dentro de los 15 minutos); ahí queda vinculada y desde entonces sirven las dos formas.
-- **Sin contraseña local:** las cuentas creadas con Google no tienen contraseña, así que no
-  pueden cambiarla ni recuperarla por correo. Si alguien pierde el acceso a su cuenta de Google,
-  un administrador le puede poner una contraseña desde **Usuarios** (con cambio obligatorio).
-- Los inicios con Google y las vinculaciones quedan en la auditoría (`inicio_sesion_google`,
-  `vinculacion_google`; los fallidos, en `inicio_sesion_fallido` con `metodo: google`).
-
 ### Exportaciones
 
-El historial, el resumen del Panel, los entrenamientos y la comparación de los experimentos se
-exportan desde el menú **Exportar**: **CSV** para Excel en castellano (UTF-8 con BOM, separador
+El historial y el resumen de la Evaluación de modelos se exportan desde el menú **Exportar**: **CSV** para Excel en castellano (UTF-8 con BOM, separador
 `;`, coma decimal, fechas `dd/mm/aaaa` y etiquetas en lugar de códigos) o **PDF** generado en el
 servidor (logo, filtros, quién y cuándo, encabezado repetido en cada página y «Página X de Y»).
 Cada exportación queda auditada.
@@ -377,45 +355,21 @@ investigadores y pide que quien use el conjunto cite el artículo que lo describ
 Los ejemplos se usan con ese fin (investigación, en este trabajo final) y con esa cita. Los 8 CSV
 completos no se versionan: hay que descargarlos de la página del conjunto (sección 1).
 
-## 7. Experimentos: conjuntos de datos de usuario
+## 7. Conjuntos de datos de usuario (retirado)
 
-En **Experimentos → Conjuntos de datos** se sube un CSV propio para entrenar los cuatro modelos con
-el mismo pipeline, pliegues y búsqueda de hiperparámetros del experimento, o para clasificarlo con un
-entrenamiento existente. Antes de elegir el archivo se muestran los límites. El análisis previo no
-guarda nada: informa columnas usadas y excluidas con el motivo, limpieza por regla y por clase,
-tarea, qubits, submuestreo y un checklist. Solo se puede confirmar si el checklist pasa entero.
-**Las columnas de puertos se excluyen por defecto**: son un atajo que identifica el servicio y no
-el comportamiento, igual que `Destination Port` en el experimento (Engelen et al., 2021; Arp et al.,
-2022). El investigador puede volver a incluir cada una desde el informe previo. En ese caso se muestra una
-advertencia, y la decisión queda en la ficha del conjunto y en la auditoría.
-
-Cada usuario puede tener a la vez **como máximo 2 entrenamientos en cola o en curso** (parámetro
-`entrenamientos_maximos_usuario`, que cambia un administrador en Configuración). Pedir uno más
-responde con un mensaje claro y queda en la auditoría. Los resultados de cada entrenamiento
-también se ven en el **Panel**, eligiéndolo en «Experimento» (métricas de la validación cruzada,
-tiempos, hiperparámetros elegidos y, si se clasificó con él un conjunto etiquetado, métricas de
-prueba y matriz de confusión).
+El contrato 5.0.0 retiró la subida de conjuntos de datos, los entrenamientos de los usuarios, el
+cupo y la comparación (pantallas, permisos y rutas de la API). Las tablas quedan en la base sin
+uso; el servicio `trainer` se conserva.
 
 ## 8. Protección de datos personales (Ley 25.326)
 
-Los experimentos pueden recibir datos de terceros. Medidas:
-
-- **Minimización:** las columnas que parecen datos personales o identificadores (IP, MAC, correo,
-  host o URL, usuario, identificadores, fechas y horas) se detectan por nombre y por el patrón de sus
-  valores, y **se excluyen por defecto**. A pedido se guardan **seudonimizadas** con HMAC-SHA256 y
-  un secreto del servidor (`PSEUDONYM_SECRET`); nunca se usan como atributos.
-- **El archivo original no se guarda nunca:** se procesa en memoria (la subida es el cuerpo crudo
-  del pedido, sin archivos temporales) y solo se guarda la versión procesada, con su huella SHA-256.
-- **Mínimo privilegio:** cada usuario ve solo los conjuntos que subió, con sus entrenamientos y
-  clasificaciones; ver los de todos requiere el permiso "Ver todos los conjuntos" (Administrador).
-  El Lector ("Ver todos los experimentos") ve los resultados de los entrenamientos de todos, pero
-  nunca los conjuntos ni los resultados fila por fila. Solo el dueño o un administrador puede
-  eliminar un conjunto.
-- **Retención y supresión:** cada conjunto vence a los 30 días (configurable) y lo borra la purga
-  diaria del trabajador; el dueño puede eliminarlo antes. Eliminar borra también los modelos y
-  resultados derivados, y conserva la ficha (qué se subió, cuándo, quién y con qué huellas).
-- **Trazabilidad:** cargas, eliminaciones, entrenamientos, exportaciones y accesos denegados quedan
-  en una auditoría de solo agregado.
+- **Sin datos de terceros:** el tráfico es simulado y sus IPs son sintéticas (rangos de
+  documentación, RFC 5737), derivadas solo del identificador del flujo. Los correos de
+  notificación no llevan IPs ni atributos de los flujos.
+- **Mínimo privilegio:** perfiles con permisos explícitos; el Auditor solo lee.
+- **Trazabilidad:** inicios de sesión, cambios de cuentas y de configuración, el sensor, el
+  triaje, los veredictos, los correos, las exportaciones y los accesos denegados quedan en una
+  auditoría de solo agregado.
 - **Exportaciones:** los CSV exportados se protegen contra la inyección de fórmulas.
 
 ## 9. Seguridad

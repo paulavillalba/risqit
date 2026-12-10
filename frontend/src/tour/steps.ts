@@ -4,7 +4,7 @@
 // Each step highlights a real element marked with `data-tour="<target>"` (the first candidate
 // that is visible wins: e.g. the sidebar link, or its group's icon when the sidebar is a rail);
 // if none is visible the tooltip is shown centered, without a spotlight.
-import { DATASETS_READ, LAB_READ, P, hasAny } from "../lib/nav";
+import { P, hasAny } from "../lib/nav";
 
 export interface TourStep {
   id: string;
@@ -29,11 +29,11 @@ export interface TourSection {
 }
 
 export const SECTIONS: TourSection[] = [
-  { id: "inicio", title: "Primeros pasos", summary: "Qué es RisQit y cómo moverte por la aplicación." },
-  { id: "panel", title: "Panel", summary: "El experimento de referencia y cómo leer sus métricas." },
-  { id: "experimentos", title: "Experimentos", summary: "Tus conjuntos de datos, tus entrenamientos y la comparación." },
+  { id: "inicio", title: "Primeros pasos", summary: "Qué es RisQit (un IDS de red con aprendizaje automático) y cómo moverte." },
+  { id: "panel", title: "Operaciones", summary: "El panel de operaciones, el sensor de tráfico simulado y la evaluación de los modelos." },
+  { id: "experimentos", title: "Alertas y triaje", summary: "Cómo nace una alerta, su severidad, el triaje y el veredicto." },
   { id: "analisis", title: "Clasificar e historial", summary: "Clasificar flujos con los modelos activos y revisar lo hecho." },
-  { id: "administracion", title: "Administración", summary: "Cuentas, solicitudes, perfiles, configuración, modelos y auditoría." },
+  { id: "administracion", title: "Administración", summary: "Cuentas, perfiles, configuración, modelos, estado y auditoría." },
   { id: "ayuda", title: "Ayuda", summary: "Dónde volver a ver esta guía." },
 ];
 
@@ -44,73 +44,73 @@ export const STEPS: TourStep[] = [
     id: "menu",
     section: "inicio",
     title: "El menú",
-    body: "Las pantallas están agrupadas en Experimentos, Análisis y Administración. Solo ves las que tu perfil permite.",
+    body: "RisQit es un IDS de red (NIST SP 800-94): sensor, motor de detección, base de alertas y esta consola. Las pantallas están agrupadas en Operaciones, Análisis y Administración; solo ves las que tu perfil permite.",
     targets: ["sidebar"],
   },
-  // --- Panel --------------------------------------------------------------------------------
+  // --- Operaciones ----------------------------------------------------------------------------
   {
-    id: "panel-selector",
+    id: "soc",
     section: "panel",
-    title: "Elegí el experimento",
-    body: "El Panel muestra primero el experimento de referencia de la tesis. Con «Experimento» cambiás a un entrenamiento y lo buscás por nombre.",
+    title: "Panel de operaciones",
+    body: "Alertas abiertas por severidad, alertas en el tiempo, por familia y por estado, el acuerdo entre los tres modelos y los orígenes con más alertas. Se actualiza solo.",
     path: "/panel",
-    targets: ["panel-selector", ...nav("/panel", "Experimentos")],
+    targets: ["soc-tiles", ...nav("/panel", "Operaciones")],
     anyOf: [P.VIEW_DASHBOARD],
   },
   {
-    id: "panel-reference",
+    id: "sensor-control",
     section: "panel",
-    title: "El experimento de referencia",
-    body: "Random Forest, XGBoost, el QSVC simulado y el SVM clásico (control), con el mismo protocolo y el mismo conjunto de prueba de 10.000 flujos.",
+    title: "El sensor",
+    body: "Iniciá o detené el tráfico simulado y elegí cuántos flujos por segundo. Son flujos de CIC-IDS2017 que el experimento nunca usó (ni la prueba ni el entrenamiento), con IPs sintéticas.",
     path: "/panel",
-    targets: ["panel-filters", "panel-selector"],
+    targets: ["soc-sensor"],
+    anyOf: [P.CONTROL_SIMULATION],
+  },
+  {
+    id: "sensor-read",
+    section: "panel",
+    title: "El sensor",
+    body: "El estado del tráfico simulado: si está en curso, a qué tasa y cuántos flujos generaron alertas. Lo inicia y lo detiene un administrador.",
+    path: "/panel",
+    targets: ["soc-sensor"],
     anyOf: [P.VIEW_DASHBOARD],
   },
   {
-    id: "panel-metrics",
+    id: "evaluation",
     section: "panel",
-    title: "Cómo leer las métricas",
-    body: "La tabla compara F1, precisión y exhaustividad (macro o micro) en la prueba; la (i) de cada métrica explica qué mide. El F1 de CV es la media ± el desvío entre pliegues.",
-    path: "/panel",
-    targets: ["panel-metrics", "panel-selector"],
+    title: "Evaluación de modelos",
+    body: "Los resultados del experimento de referencia (la versión 1 de cada modelo) sobre el conjunto de prueba común de 10.000 flujos: F1, precisión, exhaustividad, matriz de confusión y tiempos.",
+    path: "/evaluacion",
+    targets: ["panel-metrics", ...nav("/evaluacion", "Operaciones")],
     anyOf: [P.VIEW_DASHBOARD],
   },
-  // --- Experimentos ---------------------------------------------------------------------------
+  // --- Alertas ---------------------------------------------------------------------------------
   {
-    id: "datasets",
+    id: "alerts",
     section: "experimentos",
-    title: "Conjuntos de datos",
-    body: "Subí un CSV propio. Antes de guardarlo ves un análisis previo (clases, atributos, columnas excluidas) y solo lo confirmás si el checklist pasa.",
-    path: "/laboratorio/conjuntos",
-    targets: ["datasets-new", ...nav("/laboratorio/conjuntos", "Experimentos")],
-    anyOf: DATASETS_READ,
+    title: "Alertas",
+    body: "Nace cuando algún modelo detecta un ataque; la severidad es Crítica si los tres coinciden en la familia, Alta si los tres dicen ataque, Media si dos y Baja si uno. El mismo origen con la misma familia dentro de la ventana suma ocurrencias.",
+    path: "/alertas",
+    targets: nav("/alertas", "Operaciones"),
+    anyOf: [P.VIEW_ALERTS],
   },
   {
-    id: "trainings",
+    id: "triage",
     section: "experimentos",
-    title: "Entrenamientos",
-    body: "Desde un conjunto entrenás los 4 modelos con el protocolo de referencia. Hay un cupo de entrenamientos en cola o en curso por usuario: esperá a que termine uno para lanzar otro.",
-    path: "/laboratorio/entrenamientos",
-    targets: nav("/laboratorio/entrenamientos", "Experimentos"),
-    anyOf: [P.TRAIN_MODELS, P.MANAGE_DATASETS],
+    title: "Triaje",
+    body: "Tomá una alerta (pasa a En revisión y queda asignada a vos), registrá el veredicto con la clase real y un comentario (Benigno = Falso positivo, una familia = Confirmada) y cerrala. Todo queda auditado.",
+    path: "/alertas",
+    targets: nav("/alertas", "Operaciones"),
+    anyOf: [P.MANAGE_ALERTS],
   },
   {
-    id: "trainings-read",
+    id: "notifications",
     section: "experimentos",
-    title: "Entrenamientos",
-    body: "Acá están los experimentos de los usuarios, con su nombre, su estado y sus resultados. Podés buscarlos por nombre y filtrarlos por usuario.",
-    path: "/laboratorio/entrenamientos",
-    targets: nav("/laboratorio/entrenamientos", "Experimentos"),
-    anyOf: [P.VIEW_LAB],
-  },
-  {
-    id: "comparison",
-    section: "experimentos",
-    title: "Comparación",
-    body: "Clasificá un conjunto con los modelos de un entrenamiento y mirá los clásicos frente al cuántico, lado a lado.",
-    path: "/laboratorio/comparacion",
-    targets: nav("/laboratorio/comparacion", "Experimentos"),
-    anyOf: LAB_READ,
+    title: "Notificaciones",
+    body: "En «Mi cuenta» activás los resúmenes por correo de las alertas desde la severidad mínima configurada (Alta por defecto).",
+    path: "/cuenta",
+    targets: ["cuenta-notificaciones"],
+    anyOf: [P.MANAGE_ALERTS],
   },
   // --- Análisis --------------------------------------------------------------------------------
   {
@@ -133,19 +133,10 @@ export const STEPS: TourStep[] = [
   },
   // --- Administración --------------------------------------------------------------------------
   {
-    id: "requests",
-    section: "administracion",
-    title: "Solicitudes de cuenta",
-    body: "Las cuentas pedidas con «Crear cuenta» o con Google esperan acá. Al aprobar elegís el perfil (Investigador por defecto) y revisás el usuario que propone RisQit (apellido + inicial), que podés cambiar; también podés rechazarlas con un motivo.",
-    path: "/admin/usuarios",
-    targets: ["tab:solicitudes", ...nav("/admin/usuarios", "Administración")],
-    anyOf: [P.MANAGE_USERS],
-  },
-  {
     id: "users",
     section: "administracion",
     title: "Usuarios",
-    body: "Altas, perfil, activación, desbloqueo y contraseñas. Las cuentas que crea un administrador eligen su contraseña en el primer ingreso.",
+    body: "Solo un administrador crea cuentas: el usuario elige su contraseña en el primer ingreso. También perfil, activación, desbloqueo y contraseñas.",
     path: "/admin/usuarios",
     targets: nav("/admin/usuarios", "Administración"),
     anyOf: [P.MANAGE_USERS],
@@ -154,7 +145,7 @@ export const STEPS: TourStep[] = [
     id: "profiles",
     section: "administracion",
     title: "Perfiles",
-    body: "Cada perfil es un conjunto de permisos. Administrador, Investigador y Lector vienen sembrados y se pueden editar.",
+    body: "Cada perfil es un conjunto de permisos. Administrador, Analista y Auditor vienen sembrados y se pueden editar.",
     path: "/admin/perfiles",
     targets: nav("/admin/perfiles", "Administración"),
     anyOf: [P.MANAGE_PROFILES],
@@ -163,9 +154,9 @@ export const STEPS: TourStep[] = [
     id: "settings",
     section: "administracion",
     title: "Configuración",
-    body: "Límites de los lotes y de los experimentos, el cupo de entrenamientos y el registro de usuarios: con aprobación, abierto o cerrado.",
+    body: "La tasa máxima del sensor, la ventana de agrupación de alertas y las notificaciones: severidad mínima, ventana del resumen y tope de correos por hora.",
     path: "/admin/configuracion",
-    targets: ["setting:registro_usuarios", ...nav("/admin/configuracion", "Administración")],
+    targets: ["setting:notificacion_severidad_minima", ...nav("/admin/configuracion", "Administración")],
     anyOf: [P.EDIT_SETTINGS],
   },
   {
@@ -190,7 +181,7 @@ export const STEPS: TourStep[] = [
     id: "audit",
     section: "administracion",
     title: "Auditoría",
-    body: "Registro de solo agregado: inicios de sesión, cambios de cuentas y de configuración, entrenamientos y exportaciones.",
+    body: "Registro de solo agregado: inicios de sesión, cambios de cuentas y de configuración, el sensor, el triaje de alertas, los veredictos y los correos.",
     path: "/admin/auditoria",
     targets: nav("/admin/auditoria", "Administración"),
     anyOf: [P.VIEW_AUDIT],
@@ -209,8 +200,8 @@ export const STEPS: TourStep[] = [
 export function stepsFor(permissions: Iterable<string>, section?: SectionId): TourStep[] {
   const perms = [...permissions];
   return STEPS.filter((s) => (!s.anyOf || hasAny(perms, s.anyOf)) && (!section || s.section === section)).filter(
-    // The Lector reads trainings; whoever trains gets the version about training instead.
-    (s) => s.id !== "trainings-read" || !hasAny(perms, [P.TRAIN_MODELS, P.MANAGE_DATASETS]),
+    // Who controls the sensor gets that version of the step instead of the read-only one.
+    (s) => s.id !== "sensor-read" || !hasAny(perms, [P.CONTROL_SIMULATION]),
   );
 }
 

@@ -28,9 +28,11 @@ export function HelpPage() {
       </div>
       <section className="card help-intro">
         <p>
-          RisQit es una <strong>plataforma de experimentación</strong> para comparar clasificadores clásicos (Random
-          Forest, XGBoost) y cuánticos simulados (QSVC) en la detección de intrusiones de red con CIC-IDS2017, bajo un
-          mismo protocolo. <strong>No es un sistema de detección de intrusiones para producción.</strong>
+          RisQit es un <strong>sistema de detección de intrusiones de red</strong> con aprendizaje automático, organizado
+          según NIST SP 800-94: un <strong>sensor</strong> (tráfico simulado a partir de flujos de CIC-IDS2017 que el
+          experimento nunca usó), un <strong>motor de detección</strong> con tres modelos (Random Forest, XGBoost y un
+          QSVC simulado), una <strong>base</strong> de alertas, veredictos y auditoría, y esta <strong>consola</strong>.
+          Las IPs son sintéticas: el tráfico es una simulación, no una red real.
         </p>
         <p className="muted small">
           Tu perfil es <strong>{me?.profile.name}</strong>: esta guía muestra solo lo que podés hacer con él.

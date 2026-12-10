@@ -1,7 +1,7 @@
 import { expect, test as setup } from "@playwright/test";
-import { ADMIN, NAMES, RESEARCHER, READER, INITIAL_PASSWORD } from "./users";
+import { ADMIN, NAMES, ANALYST, AUDITOR, INITIAL_PASSWORD } from "./users";
 
-// Creates the synthetic Investigador and Lector through the API, as the bootstrap admin. Since
+// Creates the synthetic Analista and Auditor through the API, as the bootstrap admin. Since
 // contract 2.5.0 an account created by an administrator must choose its own password on the
 // first login: each user logs in once with the initial password and changes it to PASSWORD.
 setup("crear usuarios sintéticos", async ({ playwright, baseURL }) => {
@@ -17,8 +17,8 @@ setup("crear usuarios sintéticos", async ({ playwright, baseURL }) => {
   // the tour never see the welcome (tour.spec.ts uses its own fresh users).
   expect((await api.put("/api/auth/me/tour", { data: { completed: true } })).status()).toBe(200);
   for (const [user, profile] of [
-    [RESEARCHER, "Investigador"],
-    [READER, "Lector"],
+    [ANALYST, "Analista"],
+    [AUDITOR, "Auditor"],
   ] as const) {
     const r = await api.post("/api/users", {
       data: { ...user, ...NAMES, password: INITIAL_PASSWORD, profile_id: id(profile), email: `${user.username}@ejemplo.test` },

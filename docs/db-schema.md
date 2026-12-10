@@ -1170,3 +1170,84 @@ RF-AUT-01, RF-AUT-04, RF-AUT-05, RF-USR-01 y RF-USR-02 (`docs/TRAZABILIDAD.md`, 
   (`username`, `exclude_id`), que devuelve `ok` y el motivo. Las usa el control en vivo de la
   interfaz.
 
+
+## 26. Cambios del contrato 5.0.0 (09/12/2026): sistema de detección de intrusiones
+
+Migración `0012` (`0012_intrusion_detection_system.py`). RisQit deja de ser una plataforma de
+experimentación y pasa a ser un **IDS de red** según NIST SP 800-94: sensor (tráfico simulado),
+motor de detección (los tres modelos multiclase activos), base de datos (alertas, veredictos,
+auditoría) y consola. Las migraciones anteriores no se editan. Resultado: **21 tablas** (4 nuevas;
+las del laboratorio y las columnas de Google y del autorregistro quedan **sin uso**, para no perder
+datos de instalaciones existentes), **61 operaciones** (eran 78), **8 parámetros** (eran 14),
+**11 permisos**.
+
+1. **Tipos enumerados.**
+   - `enumOrigenFlujo` suma `sensor` (los flujos del tráfico simulado).
+   - Nuevos `enumSeveridad` (`critica`, `alta`, `media`, `baja`) y `enumEstadoAlerta` (`nueva`,
+     `en_revision`, `confirmada`, `falso_positivo`, `cerrada`).
+   - `enumClaveConfiguracion` se reconstruye: salen los siete `conjunto_*`,
+     `entrenamientos_maximos_usuario` y `registro_usuarios` (y sus filas); entran
+     `simulacion_tasa_maxima` (5), `alerta_ventana_agrupacion_min` (5),
+     `notificacion_severidad_minima` (`alta`), `notificacion_ventana_min` (5) y
+     `notificacion_correos_maximos_hora` (12). Quedan `lote_tamano_maximo_mb`,
+     `lote_filas_maximas_qsvc` y `entrenamiento_tiempo_maximo_min`.
+2. **Permisos y perfiles.** Salen `ver_laboratorio`, `gestionar_conjuntos_datos`,
+   `entrenar_modelos`, `ver_todos_los_conjuntos` y `ver_todos_los_experimentos` (con sus filas de
+   `perfilPermiso`); entran `ver_alertas`, `gestionar_alertas` y `controlar_simulacion`.
+   Investigador → **Analista** {`ver_panel`, `ver_alertas`, `gestionar_alertas`,
+   `clasificar_flujos`, `ver_historial`, `ver_estado_sistema`}; Lector → **Auditor** {`ver_panel`,
+   `ver_alertas`, `ver_historial`, `ver_auditoria`, `ver_estado_sistema`}; **Administrador**, los 11.
+   Si la instalación ya tiene usuarios, cada cambio queda en la auditoría con
+   `"origen": "migracion 0012"`.
+3. **`solicitud`** (cada flujo del sensor es una solicitud de origen `sensor`, multiclase):
+
+| Columna | Tipo | NN | Por defecto / restricción |
+|---|---|:---:|---|
+| `codigoFlujoSolicitud` | bigint |  | `flow_id` del tráfico simulado; índice parcial `ix_solicitud_codigoFlujoSolicitud` |
+| `ipOrigenSolicitud` | inet |  | IP sintética (198.51.100.0/24 o 203.0.113.0/24) |
+| `ipDestinoSolicitud` | inet |  | IP sintética (192.0.2.0/24) |
+| `puertoDestinoSolicitud` | integer |  | `ck_solicitud_puerto`: 0 a 65535; solo si la fuente lo trae |
+| `protocoloSolicitud` | text |  | `ck_solicitud_protocolo`: 1 a 16 caracteres; solo si la fuente lo trae |
+
+   `ck_solicitud_origen` suma la rama `sensor` (código de flujo e IPs obligatorios, sin flujo de
+   prueba ni lote) y `ck_solicitud_red` exige que las columnas de red solo aparezcan en `sensor`.
+   La etiqueta del conjunto de datos se guarda en `etiquetaRealSolicitud` solo para la evaluación
+   en vivo (incremento 11); la API nunca la devuelve para los flujos del sensor y nunca decide una
+   alerta.
+4. **`usuario.notificacionesUsuario`** boolean NOT NULL, por defecto `false`: si recibe los
+   resúmenes de alertas por correo (solo con `gestionar_alertas` y correo cargado; lo controla el
+   servicio).
+5. **`alerta`** (nueva):
+
+| Columna | Tipo | NN | Por defecto / restricción |
+|---|---|:---:|---|
+| `idAlerta` | serial | ✓ | PK |
+| `idSolicitud` | integer | ✓ | FK `solicitud`, único, `ON DELETE CASCADE`: el flujo que la originó |
+| `idUsuario` | integer |  | FK `usuario`: a quién está asignada |
+| `ipOrigenAlerta` | inet | ✓ | origen simulado (clave de agrupación) |
+| `familiaAlerta` | `enumClaseTrafico` | ✓ | `ck_alerta_familia`: una familia de ataque (nunca Benigno ni Ataque) |
+| `severidadAlerta` | `enumSeveridad` | ✓ | la mayor de sus flujos |
+| `estadoAlerta` | `enumEstadoAlerta` | ✓ | `nueva` |
+| `ocurrenciasAlerta` | integer | ✓ | 1; `ck_alerta_ocurrencias` ≥ 1 |
+| `fechaCreacionAlerta` | timestamptz | ✓ | `now()` |
+| `fechaUltimaAlerta` | timestamptz | ✓ | `now()`; `ck_alerta_ultima` ≥ creación |
+| `fechaCierreAlerta` | timestamptz |  | `ck_alerta_cierre`: solo y siempre con `cerrada` |
+| `fechaNotificacionAlerta` | timestamptz |  | cuándo entró en un resumen por correo |
+
+   Índices: `(estadoAlerta, fechaCreacionAlerta)`, agrupación `(ipOrigenAlerta, familiaAlerta,
+   fechaUltimaAlerta)` parcial sobre `nueva`/`en_revision`, `idUsuario` y notificación pendiente.
+6. **`alertaSolicitud`** (nueva): cada ocurrencia. `idAlertaSolicitud` PK, `idAlerta` FK
+   (`CASCADE`), `idSolicitud` FK único (un flujo pertenece a una sola alerta),
+   `severidadAlertaSolicitud`, `fechaAlertaSolicitud`.
+7. **`veredicto`** (nuevo): `idVeredicto` PK, `idAlerta` FK único (`CASCADE`), `idUsuario` FK,
+   `claseVeredicto` (`enumClaseTrafico`, distinta de `Ataque`), `comentarioVeredicto` (≤ 2000),
+   `fechaVeredicto`. Es el ejemplo etiquetado que usará el reentrenamiento (incremento 9).
+8. **`notificacion`** (nueva): cada resumen enviado, para el límite por hora.
+   `idNotificacion` PK, `fechaNotificacion`, `alertasNotificacion`, `destinatariosNotificacion`,
+   `enviadosNotificacion` (sin direcciones ni contenido).
+9. **`downgrade`:** vuelve a `0011` completo; se niega si hay solicitudes de origen `sensor`.
+
+**3FN.** La severidad y la familia de la alerta se derivan de sus flujos pero se guardan porque
+cambian con la regla de agrupación y con la respuesta tardía del QSVC: son el estado del caso, no
+una vista. Cada ocurrencia guarda su propia severidad. El historial de la alerta no se duplica: es
+la auditoría (`cambio_estado_alerta`, `asignacion_alerta`, `retroalimentacion`, con `idAlerta`).

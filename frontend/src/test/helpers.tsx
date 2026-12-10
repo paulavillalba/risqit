@@ -6,17 +6,14 @@ import { MemoryRouter } from "react-router";
 import { vi } from "vitest";
 import { AuthProvider } from "../lib/auth";
 
-/** Permissions of the seeded profiles (replanteo 01/12, migration 0008, docs/db-schema.md §22). */
+/** Permissions of the seeded profiles (contract 5.0.0, migration 0012, docs/db-schema.md §26). */
 export const SEEDED: Record<string, string[]> = {
   Administrador: [
     "ver_panel", "clasificar_flujos", "ver_historial", "gestionar_usuarios", "gestionar_perfiles", "ver_auditoria",
-    "modificar_configuracion", "ver_laboratorio", "gestionar_conjuntos_datos", "entrenar_modelos", "ver_estado_sistema",
-    "ver_todos_los_conjuntos", "ver_todos_los_experimentos",
+    "modificar_configuracion", "ver_estado_sistema", "ver_alertas", "gestionar_alertas", "controlar_simulacion",
   ],
-  Investigador: [
-    "ver_panel", "clasificar_flujos", "ver_historial", "ver_laboratorio", "gestionar_conjuntos_datos", "entrenar_modelos",
-  ],
-  Lector: ["ver_panel", "ver_laboratorio", "ver_todos_los_experimentos"],
+  Analista: ["ver_panel", "ver_alertas", "gestionar_alertas", "clasificar_flujos", "ver_historial", "ver_estado_sistema"],
+  Auditor: ["ver_panel", "ver_alertas", "ver_historial", "ver_auditoria", "ver_estado_sistema"],
 };
 
 export function synthMe(profile: string) {

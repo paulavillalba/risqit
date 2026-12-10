@@ -1,10 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { UserPlus } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router";
 import { api, call, type Schemas } from "../api/client";
 import { ConfirmDialog, RowMenu, SidePanel } from "../components/overlays";
-import { Badge, Empty, ErrorBox, Field, Notice, PageHeader, QueryState, Tabs } from "../components/ui";
+import { Badge, ErrorBox, Field, Notice, PageHeader, QueryState } from "../components/ui";
 import { useAuth } from "../lib/auth";
 import { dateTime } from "../lib/format";
 import { formatInstant, parseUtc } from "../lib/dates";
@@ -18,12 +17,7 @@ type Action =
   | { kind: "password"; user: User }
   | { kind: "recovery"; user: User }
   | { kind: "toggle"; user: User }
-  | { kind: "unlock"; user: User }
-  | { kind: "approve"; user: User }
-  | { kind: "reject"; user: User };
-
-type Tab = "usuarios" | "solicitudes";
-export const DEFAULT_APPROVAL_PROFILE = "Investigador";
+  | { kind: "unlock"; user: User };
 
 function locked(u: User) {
   return !!u.locked_until && parseUtc(u.locked_until) > new Date();
@@ -35,11 +29,7 @@ export function UsersPage() {
   const profiles = useQuery({ queryKey: ["profiles"], queryFn: () => call(api.GET("/api/profiles")) });
   const [action, setAction] = useState<Action | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
-  const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get("pestana") === "solicitudes" ? "solicitudes" : "usuarios";
-  const setTab = (t: Tab) => setParams(t === "solicitudes" ? { pestana: t } : {}, { replace: true });
-  const pending = (users.data ?? []).filter((u) => u.state === "pendiente");
-  const accounts = (users.data ?? []).filter((u) => u.state !== "pendiente");
+  const accounts = users.data ?? [];
   const done = (message: string) => {
     setAction(null);
     setFlash(message);
@@ -51,34 +41,7 @@ export function UsersPage() {
           <UserPlus size={16} aria-hidden="true" /> Nuevo usuario
         </button>
       </PageHeader>
-      <Tabs
-        value={tab}
-        onChange={(t) => {
-          setFlash(null);
-          setTab(t);
-        }}
-        tabs={[
-          { id: "usuarios", label: "Usuarios" },
-          {
-            id: "solicitudes",
-            label: (
-              <>
-                Solicitudes{" "}
-                {pending.length > 0 && (
-                  <span className="tab-count">
-                    {pending.length}
-                    <span className="sr-only"> pendientes</span>
-                  </span>
-                )}
-              </>
-            ),
-          },
-        ]}
-      />
       {flash && <Notice kind="ok">{flash}</Notice>}
-      {tab === "solicitudes" ? (
-        <RequestsTable query={users} rows={pending} onAction={setAction} />
-      ) : (
       <section className="card flush">
         <QueryState query={users} empty={accounts.length === 0}>
           <div className="table-wrap">
@@ -108,14 +71,6 @@ export function UsersPage() {
                           Sin correo
                         </Badge>
                       )}
-                      {u.google && (
-                        <>
-                          {" "}
-                          <Badge value="google" kind="info">
-                            Google
-                          </Badge>
-                        </>
-                      )}
                     </td>
                     <td>
                       <Badge value={u.profile.name} kind={u.profile.active ? "violet" : "neutral"}>
@@ -124,11 +79,7 @@ export function UsersPage() {
                       </Badge>
                     </td>
                     <td>
-                      {u.state === "rechazado" ? (
-                        <Badge value="rechazado" kind="bad">
-                          Solicitud rechazada
-                        </Badge>
-                      ) : !u.active ? (
+                      {!u.active ? (
                         <Badge value="desactivado" kind="neutral">
                           Desactivado
                         </Badge>
@@ -162,15 +113,10 @@ export function UsersPage() {
                               ? "El usuario no tiene correo"
                               : !u.active
                                 ? "El usuario está desactivado"
-                                : u.has_password === false
-                                  ? "Entra con Google: no tiene contraseña que recuperar"
-                                  : undefined,
+                                : undefined,
                           },
                           // Only for locked accounts (5 failed attempts): clears the lock and the counter.
                           ...(locked(u) ? [{ label: "Desbloquear", onSelect: () => setAction({ kind: "unlock", user: u }) }] : []),
-                          ...(u.state === "rechazado"
-                            ? [{ label: "Aprobar la solicitud", onSelect: () => setAction({ kind: "approve", user: u }) }]
-                            : [
                           {
                             label: u.active ? "Desactivar" : "Activar",
                             danger: u.active,
@@ -178,7 +124,6 @@ export function UsersPage() {
                             hint: u.id === me?.id ? "No podés desactivar tu propio usuario" : undefined,
                             onSelect: () => setAction({ kind: "toggle", user: u }),
                           },
-                              ]),
                         ]}
                       />
                     </td>
@@ -189,7 +134,6 @@ export function UsersPage() {
           </div>
         </QueryState>
       </section>
-      )}
       {(action?.kind === "new" || action?.kind === "edit") && (
         <UserForm
           user={action.kind === "edit" ? action.user : null}
@@ -202,199 +146,7 @@ export function UsersPage() {
       {action?.kind === "recovery" && <SendRecovery user={action.user} onClose={() => setAction(null)} onDone={done} />}
       {action?.kind === "toggle" && <ToggleActive user={action.user} onClose={() => setAction(null)} onDone={done} />}
       {action?.kind === "unlock" && <Unlock user={action.user} onClose={() => setAction(null)} onDone={done} />}
-      {action?.kind === "approve" && (
-        <Approve user={action.user} profiles={profiles.data ?? []} onClose={() => setAction(null)} onDone={done} />
-      )}
-      {action?.kind === "reject" && <Reject user={action.user} onClose={() => setAction(null)} onDone={done} />}
     </>
-  );
-}
-
-/** Self-registered accounts waiting for approval (contract 3.1.0). */
-function RequestsTable({
-  query,
-  rows,
-  onAction,
-}: {
-  query: Parameters<typeof QueryState>[0]["query"];
-  rows: User[];
-  onAction: (a: Action) => void;
-}) {
-  return (
-    <section className="card flush" aria-label="Solicitudes de cuenta">
-      <QueryState query={query}>
-        {rows.length === 0 ? (
-          <Empty>No hay solicitudes pendientes.</Empty>
-        ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Nombre</th>
-                  <th>Correo</th>
-                  <th>Usuario propuesto</th>
-                  <th>Para qué la va a usar</th>
-                  <th>Fecha</th>
-                  <th>
-                    <span className="sr-only">Acciones</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((u) => (
-                  <tr key={u.id}>
-                    <td>{u.full_name ?? <span className="muted">—</span>}</td>
-                    <td>{u.email}</td>
-                    <td className="mono">{u.username}</td>
-                    <td className="reason-cell">{u.registration_reason}</td>
-                    <td className="nowrap">{dateTime(u.created_at)}</td>
-                    <td className="row-actions nowrap">
-                      <button type="button" className="small" onClick={() => onAction({ kind: "approve", user: u })}>
-                        Aprobar
-                      </button>{" "}
-                      <button type="button" className="small secondary" onClick={() => onAction({ kind: "reject", user: u })}>
-                        Rechazar
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </QueryState>
-    </section>
-  );
-}
-
-function Approve({
-  user,
-  profiles,
-  onClose,
-  onDone,
-}: {
-  user: User;
-  profiles: Schemas["ProfileOut"][];
-  onClose: () => void;
-  onDone: (m: string) => void;
-}) {
-  const qc = useQueryClient();
-  const active = profiles.filter((p) => p.active);
-  const fallback = active.find((p) => p.name === DEFAULT_APPROVAL_PROFILE) ?? active[0];
-  const [profileId, setProfileId] = useState(fallback ? String(fallback.id) : "");
-  // The rule's proposal for this person (its own reserved name does not count as taken);
-  // the administrator may edit it before approving (contract 4.0.0).
-  const suggestion = useUsernameSuggestion(user.given_names ?? "", user.surnames ?? "", user.id);
-  const [username, setUsername] = useState<string | null>(null);
-  const [usernameOk, setUsernameOk] = useState(false);
-  const proposed = suggestion.data?.username ?? (user.given_names && user.surnames ? null : user.username);
-  const value = username ?? proposed ?? "";
-  const approve = useMutation({
-    mutationFn: () =>
-      call(
-        api.POST("/api/users/{user_id}/approve", {
-          params: { path: { user_id: user.id } },
-          body: { profile_id: profileId ? Number(profileId) : null, username: value.trim() },
-        }),
-      ),
-    onSuccess: (u) => {
-      qc.invalidateQueries({ queryKey: ["users"] });
-      onDone(
-        `${u.full_name ?? u.username} quedó aprobado con el usuario ${u.username} y el perfil ${u.profile.name}; le avisamos por correo.`,
-      );
-    },
-  });
-  return (
-    <SidePanel
-      open
-      title={`Aprobar a ${user.full_name ?? user.username}`}
-      subtitle="La cuenta queda activa y se le avisa por correo con su usuario. Queda en el registro de eventos."
-      onClose={onClose}
-      footer={
-        <>
-          <button type="button" className="secondary" onClick={onClose}>
-            Cancelar
-          </button>
-          <button type="submit" form="approve-form" disabled={approve.isPending || !usernameOk}>
-            {approve.isPending ? "Aprobando…" : "Aprobar"}
-          </button>
-        </>
-      }
-    >
-      <form
-        id="approve-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (usernameOk) approve.mutate();
-        }}
-      >
-        <dl className="facts">
-          <dt>Nombre(s)</dt>
-          <dd>{user.given_names ?? "—"}</dd>
-          <dt>Apellido(s)</dt>
-          <dd>{user.surnames ?? "—"}</dd>
-          <dt>Correo</dt>
-          <dd>{user.email}</dd>
-          <dt>Para qué la va a usar</dt>
-          <dd className="reason-cell">{user.registration_reason ?? "—"}</dd>
-        </dl>
-        <UsernameField
-          value={value}
-          onChange={setUsername}
-          excludeId={user.id}
-          onValidity={setUsernameOk}
-          hint="Se arma con el apellido y la inicial del nombre. Podés cambiarlo; se le envía por correo al aprobar."
-        />
-        <Field label="Perfil" hint="Investigador por defecto. Solo podés asignar perfiles con permisos que tenés.">
-          <select value={profileId} onChange={(e) => setProfileId(e.target.value)} required>
-            {active.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <ErrorBox error={approve.error} />
-      </form>
-    </SidePanel>
-  );
-}
-
-function Reject({ user, onClose, onDone }: { user: User; onClose: () => void; onDone: (m: string) => void }) {
-  const qc = useQueryClient();
-  const [reason, setReason] = useState("");
-  const reject = useMutation({
-    mutationFn: () =>
-      call(
-        api.POST("/api/users/{user_id}/reject", {
-          params: { path: { user_id: user.id } },
-          body: { reason: reason.trim() || null },
-        }),
-      ),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["users"] });
-      onDone(`La solicitud de ${user.username} quedó rechazada; le avisamos por correo.`);
-    },
-  });
-  return (
-    <ConfirmDialog
-      open
-      title={`¿Rechazar la solicitud de ${user.username}?`}
-      confirmLabel={reject.isPending ? "Rechazando…" : "Rechazar"}
-      danger
-      busy={reject.isPending}
-      onConfirm={() => reject.mutate()}
-      onClose={onClose}
-    >
-      <p>
-        No va a poder iniciar sesión. La cuenta se conserva (el nombre y el correo siguen reservados) y podés aprobarla
-        más tarde desde la pestaña Usuarios.
-      </p>
-      <Field label="Motivo (opcional)" hint="Va en el correo que le avisa del rechazo. Hasta 500 caracteres.">
-        <textarea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
-      </Field>
-      <ErrorBox error={reject.error} />
-    </ConfirmDialog>
   );
 }
 

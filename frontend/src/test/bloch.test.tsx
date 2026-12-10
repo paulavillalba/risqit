@@ -3,7 +3,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { BlochSphere } from "../components/BlochSphere";
-import { LoginPage, RegisterPage } from "../pages/Login";
+import { LoginPage, RecoverPage } from "../pages/Login";
 import { mockApi, renderWith, reply } from "./helpers";
 
 let frames: Map<number, FrameRequestCallback>;
@@ -88,9 +88,8 @@ test("se anima, se pausa con la pestaña oculta y sigue al volver", () => {
 test("es decorativa y está en las pantallas públicas", async () => {
   mockApi({
     "GET /api/auth/me": reply(401, { detail: "Tenés que iniciar sesión." }),
-    "GET /api/auth/registration": { mode: "con_aprobacion", google: false },
   });
-  for (const page of [<LoginPage />, <RegisterPage />]) {
+  for (const page of [<LoginPage />, <RecoverPage />]) {
     const { unmount } = renderWith(page);
     const canvas = await screen.findByTestId("esfera-bloch");
     expect(canvas.getAttribute("aria-hidden")).toBe("true");

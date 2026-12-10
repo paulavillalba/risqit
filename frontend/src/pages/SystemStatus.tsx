@@ -5,7 +5,7 @@ import { dateTime, int, num, TASK_LABEL } from "../lib/format";
 
 const QUEUE_LABEL: Record<string, string> = {
   clasificacion_qsvc: "Cola cuántica (QSVC)",
-  entrenamiento: "Entrenamientos de los experimentos",
+  entrenamiento: "Entrenamientos (trabajador de entrenamiento)",
   clasificacion_conjunto: "Clasificaciones de conjuntos",
 };
 

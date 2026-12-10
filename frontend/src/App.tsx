@@ -6,21 +6,20 @@ import { Layout } from "./components/Layout";
 import { Loading, Notice, PageHeader } from "./components/ui";
 import { AuthProvider, markSessionExpired, useAuth } from "./lib/auth";
 import { ThemeProvider } from "./lib/theme";
-import { DATASETS_READ, LAB_READ, P, homePath } from "./lib/nav";
+import { P, homePath } from "./lib/nav";
 import { AccountPage } from "./pages/Account";
 import { AuditPage } from "./pages/Audit";
 import { ClassifyPage } from "./pages/Classify";
-import { ComparisonDetailPage, ComparisonPage } from "./pages/Comparison";
+import { AlertDetailPage, AlertsPage } from "./pages/Alerts";
 import { DashboardPage } from "./pages/Dashboard";
-import { DatasetDetailPage, DatasetsPage, NewDatasetPage } from "./pages/Datasets";
 import { HelpPage } from "./pages/Help";
 import { HistoryPage } from "./pages/History";
-import { FORCED_CHANGE_PATH, ForcedChangePage, GoogleRegisterPage, LoginPage, RecoverPage, RegisterPage, ResetPage } from "./pages/Login";
+import { FORCED_CHANGE_PATH, ForcedChangePage, LoginPage, RecoverPage, ResetPage } from "./pages/Login";
 import { ModelsPage } from "./pages/Models";
 import { ProfilesPage } from "./pages/Profiles";
 import { SettingsPage } from "./pages/Settings";
 import { SystemStatusPage } from "./pages/SystemStatus";
-import { TrainingDetailPage, TrainingsPage } from "./pages/Trainings";
+import { SocPage } from "./pages/Soc";
 import { UsersPage } from "./pages/Users";
 
 export function makeQueryClient() {
@@ -34,7 +33,7 @@ export function makeQueryClient() {
   });
 }
 
-const PUBLIC_PATHS = ["/login", "/recuperar", "/restablecer", "/registro", "/registro/google"];
+const PUBLIC_PATHS = ["/login", "/recuperar", "/restablecer"];
 
 /** Sends the user to the login screen when a request answers 401. "Tu sesión venció" is shown
  * only if there was a session; the public screens (login, password recovery) stay put. */
@@ -105,8 +104,6 @@ export function AppRoutes({ client }: { client: QueryClient }) {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/recuperar" element={<RecoverPage />} />
-        <Route path="/registro" element={<RegisterPage />} />
-        <Route path="/registro/google" element={<GoogleRegisterPage />} />
         <Route path="/restablecer" element={<ResetPage />} />
         <Route path={FORCED_CHANGE_PATH} element={<ForcedChangePage />} />
         <Route
@@ -119,16 +116,12 @@ export function AppRoutes({ client }: { client: QueryClient }) {
           <Route index element={<Home />} />
           <Route path="cuenta" element={<AccountPage />} />
           <Route path="ayuda" element={<HelpPage />} />
-          <Route path="panel" element={<Guard anyOf={[P.VIEW_DASHBOARD]}><DashboardPage /></Guard>} />
+          <Route path="panel" element={<Guard anyOf={[P.VIEW_DASHBOARD]}><SocPage /></Guard>} />
+          <Route path="alertas" element={<Guard anyOf={[P.VIEW_ALERTS]}><AlertsPage /></Guard>} />
+          <Route path="alertas/:id" element={<Guard anyOf={[P.VIEW_ALERTS]}><AlertDetailPage /></Guard>} />
+          <Route path="evaluacion" element={<Guard anyOf={[P.VIEW_DASHBOARD]}><DashboardPage /></Guard>} />
           <Route path="clasificar" element={<Guard anyOf={[P.CLASSIFY]}><ClassifyPage /></Guard>} />
           <Route path="historial" element={<Guard anyOf={[P.VIEW_HISTORY]}><HistoryPage /></Guard>} />
-          <Route path="laboratorio/conjuntos" element={<Guard anyOf={DATASETS_READ}><DatasetsPage /></Guard>} />
-          <Route path="laboratorio/conjuntos/nuevo" element={<Guard anyOf={[P.MANAGE_DATASETS]}><NewDatasetPage /></Guard>} />
-          <Route path="laboratorio/conjuntos/:id" element={<Guard anyOf={DATASETS_READ}><DatasetDetailPage /></Guard>} />
-          <Route path="laboratorio/entrenamientos" element={<Guard anyOf={LAB_READ}><TrainingsPage /></Guard>} />
-          <Route path="laboratorio/entrenamientos/:id" element={<Guard anyOf={LAB_READ}><TrainingDetailPage /></Guard>} />
-          <Route path="laboratorio/comparacion" element={<Guard anyOf={LAB_READ}><ComparisonPage /></Guard>} />
-          <Route path="laboratorio/comparacion/:id" element={<Guard anyOf={LAB_READ}><ComparisonDetailPage /></Guard>} />
           <Route path="admin/usuarios" element={<Guard anyOf={[P.MANAGE_USERS]}><UsersPage /></Guard>} />
           <Route path="admin/perfiles" element={<Guard anyOf={[P.MANAGE_PROFILES]}><ProfilesPage /></Guard>} />
           <Route path="admin/auditoria" element={<Guard anyOf={[P.VIEW_AUDIT]}><AuditPage /></Guard>} />

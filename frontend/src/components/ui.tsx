@@ -76,9 +76,11 @@ const TONE: Record<string, string> = {
   en_revision: "warn",
   media: "warn",
   fallido: "bad",
+  critica: "bad",
   alta: "bad",
   baja: "info",
   falso_positivo: "neutral",
+  cerrada: "neutral",
 };
 
 export function Badge({ value, kind, children }: { value: string; kind?: string; children?: ReactNode }) {
