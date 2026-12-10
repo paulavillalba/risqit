@@ -1,6 +1,7 @@
 """The IDS sensor control and the SOC dashboard (contract 5.0.0, RF-SIM-01, RF-PAN-01)."""
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -9,6 +10,7 @@ from sqlalchemy import Integer, case, func, select
 
 from app.api.deps import DB, require_permission
 from app.api.errors import errors
+from app.config import get_settings
 from app.db.enums import (
     OPEN_ALERT_STATES,
     AlertState,
@@ -21,7 +23,7 @@ from app.db.enums import (
 )
 from app.db.models import Alert, AlertFlow, Classification, ClassificationRequest, Model
 from app.registry.store import ActiveModels, get_store
-from app.sensor.stream import StreamUnavailableError
+from app.sensor.stream import StreamUnavailableError, peek
 from app.services import audit as audit_service
 from app.services import classification as classification_svc
 from app.services.alerts import setting
@@ -80,6 +82,12 @@ def _sim_out(db, sim: Simulator) -> SimulationOut:
         .select_from(ClassificationRequest)
         .where(ClassificationRequest.origin == FlowOrigin.SENSOR)
     ).scalar_one()
+    synthetic, size = s.synthetic, s.stream_size
+    if size is None:  # never started in this process: what the manifest says
+        manifest = peek(Path(get_settings().stream_dir))
+        if manifest is not None:
+            synthetic = bool(manifest.get("synthetic", False))
+            size = int(manifest["rows"]) if isinstance(manifest.get("rows"), int) else None
     return SimulationOut(
         running=s.running,
         rate=s.rate,
@@ -89,8 +97,8 @@ def _sim_out(db, sim: Simulator) -> SimulationOut:
         flows=s.flows,
         alerts=s.alerts,
         position=s.position,
-        stream_size=s.stream_size,
-        synthetic=s.synthetic,
+        stream_size=size,
+        synthetic=synthetic,
         stop_reason=s.stop_reason,
         error=s.error,
         qsvc_pending=pending,

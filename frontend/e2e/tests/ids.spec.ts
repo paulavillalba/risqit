@@ -113,7 +113,7 @@ test("sensor → alertas → triaje con veredicto → resumen por correo; el Aud
   await login(page, AUDITOR);
   await page.goto(`/alertas/${target.id}`);
   await expect(page.getByRole("heading", { name: "Flujos de la alerta" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Triaje" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Triaje", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Tomar|Cerrar/ })).toHaveCount(0);
   await navTo(page, "Auditoría");
   await expect(page.getByRole("cell", { name: "retroalimentacion" }).first()).toBeVisible();

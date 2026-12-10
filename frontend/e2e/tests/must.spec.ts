@@ -113,7 +113,7 @@ test("administrador: barra completa, configuración, modelos, usuarios, perfiles
   const nav = sidebar(page);
   await expandNav(page);
   for (const item of ["Usuarios", "Perfiles", "Auditoría", "Modelos", "Configuración", "Estado del sistema"]) {
-    await expect(nav.getByRole("link", { name: item })).toBeVisible();
+    await expect(nav.getByRole("link", { name: item, exact: true })).toBeVisible();
   }
   await navTo(page, "Configuración");
   await expect(page.getByText("lote_tamano_maximo_mb")).toBeVisible();

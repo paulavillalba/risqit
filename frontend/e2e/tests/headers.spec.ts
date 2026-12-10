@@ -27,7 +27,9 @@ test("la aplicación funciona bajo la CSP estricta (sin violaciones)", async ({ 
   page.on("console", (m) => {
     if (/Content[- ]Security[- ]Policy/i.test(m.text())) violations.push(m.text());
   });
-  await login(page, ANALYST); // login, dashboard with the PR chart (SVG with styles)
+  await login(page, ANALYST); // login and the operations dashboard (charts: SVG with styles)
+  await expect(page.getByText("Alertas abiertas")).toBeVisible();
+  await page.goto("/evaluacion"); // the PR chart
   await expect(page.getByRole("img", { name: "Curva precisión-recall" })).toBeVisible();
   await page.goto("/clasificar");
   await expect(page.getByRole("tab", { name: "Lote CSV" })).toBeVisible();

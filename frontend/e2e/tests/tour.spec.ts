@@ -86,7 +86,7 @@ test("primer ingreso → bienvenida → recorrido completo → no vuelve a apare
   await expect(page).toHaveURL(/\/ayuda$/);
   await expect(page.locator(".guide-hero .guide-badge")).toBeVisible(); // the same identity in Ayuda
   await expect(page.getByRole("heading", { name: "Evaluación de modelos" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Triaje" })).toHaveCount(0); // the Auditor does not triage
+  await expect(page.getByRole("heading", { name: "Triaje", exact: true })).toHaveCount(0); // the Auditor does not triage
   await page.getByRole("button", { name: "Ver recorrido de nuevo" }).click();
   await expect(page.getByRole("dialog", { name: "El menú" })).toBeVisible();
   await expect.poll(async () => (await (await page.request.get("/api/auth/me")).json()).tour_completed).toBe(false);

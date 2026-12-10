@@ -430,6 +430,9 @@ def test_simulation_start_stop_and_dashboard(sensor, db):
     admin = logged_in(db, "synthetic-admin")
     analyst = logged_in(db, "synthetic-analyst", "Analista")
     assert analyst.post("/api/simulation/start", json={"rate": 1}).status_code == 403
+    # before the first start the console already knows the stream is synthetic (stream.json)
+    before = admin.get("/api/simulation").json()
+    assert before["running"] is False and before["synthetic"] is True and before["stream_size"] > 0
     assert admin.post("/api/simulation/start", json={"rate": 50}).status_code == 422
     started = admin.post("/api/simulation/start", json={"rate": 5})
     assert started.status_code == 200 and started.json()["running"] is True

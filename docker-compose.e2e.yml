@@ -22,6 +22,13 @@ services:
       - lab:/lab
       - ./data/testset:/testset:ro
 
+  worker:
+    # Contract 5.0.0: the worker sends the alert digests. In e2e it always goes to Mailpit too.
+    environment:
+      PUBLIC_ORIGIN: https://web:8443
+      MAIL_MODE: mailpit
+      MAIL_RETRY_DELAYS: "[0.5, 0.5]"
+
   mailpit:
     environment:
       MP_UI_AUTH: e2e:e2e-mailpit-sintetico  # throwaway stack without published ports

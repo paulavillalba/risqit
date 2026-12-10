@@ -167,6 +167,16 @@ def load(
     )
 
 
+def peek(directory: Path) -> dict | None:
+    """The manifest only (rows, synthetic), for the console before the first start; None if
+    there is no stream. Not a verification: `load` does that before any flow is used."""
+    try:
+        manifest = json.loads((directory / MANIFEST_FILE).read_text())
+    except (OSError, ValueError):
+        return None
+    return manifest if isinstance(manifest, dict) else None
+
+
 class StreamCache:
     """The verified stream of the API process (loaded on the first start of the simulation)."""
 
