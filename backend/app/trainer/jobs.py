@@ -6,7 +6,6 @@ of the lab volume. The parent then registers them and moves them to their id-bas
 """
 
 import multiprocessing as mp
-import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -41,43 +40,6 @@ def _read_verified(ref: FileRef) -> Path:
     if not path.is_file() or file_sha256(path) != ref.sha256:
         raise RuntimeError(f"integridad: {path.name} falta o su SHA-256 no coincide")
     return path
-
-
-def run_training(
-    conn, dataset: FileRef, features: list[str], config_path: str, staging_dir: str
-) -> None:
-    try:
-        from app.lab.training import train
-
-        frame = pd.read_parquet(_read_verified(dataset))
-        staged = []
-        for key, model_obj, manifest in train(frame, features, config_path):
-            path = Path(staging_dir) / f"{uuid.uuid4().hex}-{key}.joblib"
-            joblib.dump(model_obj, path)
-            staged.append((key, str(path), file_sha256(path), manifest))
-        conn.send(("ok", staged))
-    except Exception as exc:
-        conn.send(("error", f"{exc.__class__.__name__}: {exc}"[:1000]))
-    finally:
-        conn.close()
-
-
-def run_classification(
-    conn, dataset: FileRef, models: dict[str, FileRef], staging_dir: str
-) -> None:
-    try:
-        from app.lab.training import classify
-
-        frame = pd.read_parquet(_read_verified(dataset))
-        loaded = {k: joblib.load(_read_verified(ref)) for k, ref in models.items()}
-        result = classify(frame, loaded)
-        path = Path(staging_dir) / f"{uuid.uuid4().hex}.parquet"
-        result.to_parquet(path, index=False)
-        conn.send(("ok", (str(path), file_sha256(path))))
-    except Exception as exc:
-        conn.send(("error", f"{exc.__class__.__name__}: {exc}"[:1000]))
-    finally:
-        conn.close()
 
 
 def _row_keys(frame: pd.DataFrame, features: list[str]) -> set[str]:

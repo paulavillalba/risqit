@@ -1,4 +1,5 @@
-"""Training and classifying with user datasets, using the EXPERIMENT's own code (risqit_exp).
+"""Training with the EXPERIMENT's own code (risqit_exp); used by the retraining of phase 2
+(the lab datasets and their classification were dropped by migration 0015).
 
 Same pipeline (float64 → StandardScaler → PCA → MinMaxScaler(0, π) with clipping), same
 stratified 5-fold CV (seed 42), same grids and selection rule (mean validation macro F1; ties →
@@ -11,14 +12,13 @@ These functions run in a child process of the trainer service; they never touch 
 """
 
 import copy
-import time
 from typing import Any
 
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import StratifiedKFold
 
-from app.lab.analysis import LABEL, ROW
+from app.lab.analysis import LABEL
 
 MODEL_ORDER = ("rf", "xgb", "qsvc", "svm")
 CLASSICAL = ("rf", "xgb", "svm")
@@ -155,26 +155,3 @@ def train(
         }
         out.append((key, model_obj, jsonable(manifest)))
     return out
-
-
-def classify(frame: pd.DataFrame, models: dict[str, dict]) -> pd.DataFrame:
-    """Predict every row with the 4 models; per-model time per flow in a constant column."""
-    from app.registry.inference import QuantumKernelCache, predict
-
-    features = models["rf"]["features"]
-    missing = [f for f in features if f not in frame.columns]
-    if missing:
-        raise ValueError(f"faltan atributos del modelo: {', '.join(missing[:10])}")
-    x = frame[features].to_numpy(dtype=np.float64)
-    keep = [c for c in frame.columns if c == ROW or c == LABEL or c.startswith("__seud__")]
-    result = frame[keep].copy()
-    for key in MODEL_ORDER:
-        obj = models[key]
-        t0 = time.perf_counter()
-        cache = QuantumKernelCache(obj["model"]) if key == "qsvc" else None
-        out = predict(obj, x, kernel_cache=cache)
-        elapsed_ms = (time.perf_counter() - t0) * 1000 / max(len(x), 1)
-        result[f"pred_{key}"] = out.predicted
-        result[f"score_{key}"] = out.score
-        result[f"tiempo_ms_{key}"] = elapsed_ms
-    return result

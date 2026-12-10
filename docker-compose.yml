@@ -79,15 +79,15 @@ services:
       start_period: 30s
     volumes:
       - ./artifacts:/artifacts:ro
-      - lab:/lab  # daily retention purge of lab datasets
+      - lab:/lab  # retrained models ("lab:" paths, phase 2), e.g. a retrained QSVC
     depends_on:
       db:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
 
-  # Lab trainings and dataset classifications (increment 6B): one job at a time, separate from
-  # the quantum worker so a long training never delays QSVC classifications.
+  # Retraining with the analysts' verdicts (phase 2): one job at a time, separate from the
+  # quantum worker so a long retraining never delays QSVC classifications.
   trainer:
     <<: *backend
     command: ["python", "-m", "app.trainer"]
@@ -190,7 +190,7 @@ services:
       - ./backend/alembic:/srv/alembic:ro
       - ./backend/tests:/srv/tests:ro
       - ./docs:/docs:ro  # frozen contract docs/openapi.json (directory mount, not a single file)
-      - ./config:/config:ro  # the experiment's configuration (lab training tests)
+      - ./config:/config:ro  # the experiment's configuration (retraining tests)
     depends_on:
       db-test:
         condition: service_healthy

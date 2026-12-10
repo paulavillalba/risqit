@@ -25,9 +25,8 @@ from app.config import get_settings
 from app.db.enums import EventType, JobState, WorkerType
 from app.db.models import (
     Classification,
-    DatasetClassification,
     Profile,
-    Training,
+    Retraining,
     User,
     Worker,
 )
@@ -117,10 +116,10 @@ def run_selfcheck(wait_s: float) -> int:
 
 
 # Queues each worker type takes jobs from: while one of its jobs is in progress the loop does
-# not beat (a lab training can take minutes), and that is "busy", not "dead".
+# not beat (a retraining can take minutes), and that is "busy", not "dead".
 BUSY_QUEUES = {
     WorkerType.QUANTUM: (Classification,),
-    WorkerType.TRAINING: (Training, DatasetClassification),
+    WorkerType.TRAINING: (Retraining,),
 }
 
 

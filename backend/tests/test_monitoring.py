@@ -26,6 +26,8 @@ def test_system_status(registry, db):
     admin = logged_in(db, "synthetic-admin")
     status = admin.get("/api/system/status").json()
     assert status["queues"]["clasificacion_qsvc"]["pending"] == 1
+    # The lab queues went with their tables (0015); the trainer's queue is the retraining one.
+    assert set(status["queues"]) == {"clasificacion_qsvc", "reentrenamiento"}
     assert {w["name"]: w["alive"] for w in status["workers"]} == {
         "cuantico": True,
         "entrenamiento": False,

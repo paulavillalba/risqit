@@ -379,8 +379,11 @@ completos no se versionan: hay que descargarlos de la página del conjunto (secc
 ## 7. Conjuntos de datos de usuario (retirado)
 
 El contrato 5.0.0 retiró la subida de conjuntos de datos, los entrenamientos de los usuarios, el
-cupo y la comparación (pantallas, permisos y rutas de la API). Las tablas quedan en la base sin
-uso; el servicio `trainer` se conserva.
+cupo y la comparación (pantallas, permisos y rutas de la API). La migración `0015` (10/12) eliminó
+sus 5 tablas (`docs/db-schema.md`, sección 29); el servicio `trainer` se conserva para el
+reentrenamiento con veredictos. `make up` aplica `0015`: **las filas que hubiera en esas tablas se
+pierden**, y los archivos viejos del laboratorio quedan en el volumen `lab` (`/lab/conjuntos`,
+`/lab/modelos`, `/lab/resultados`) hasta que se borren a mano.
 
 ## 8. Protección de datos personales (Ley 25.326)
 

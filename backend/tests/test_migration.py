@@ -26,13 +26,7 @@ TABLES = {
     "clasificacion",
     "registroEvento",
     "configuracion",
-    # increment 6B (docs/db-schema.md, part II)
-    "conjuntoDatos",
-    "claseConjunto",
-    "entrenamiento",
-    "modeloEntrenado",
-    "clasificacionConjunto",
-    "trabajador",
+    "trabajador",  # increment 6B (the lab tables of 6B were dropped by 0015)
     # contract 5.0.0 (migration 0012): the IDS
     "alerta",
     "alertaSolicitud",
@@ -676,4 +670,64 @@ def test_0012_ids_renames_profiles_sets_grants_and_goes_back(empty_db):
         )
         assert "registro_usuarios" in keys and "notificacion_ventana_min" not in keys
         assert "alerta" not in set(inspect(conn).get_table_names())
+    engine.dispose()
+
+
+LAB_TABLES = (
+    "conjuntoDatos",
+    "claseConjunto",
+    "entrenamiento",
+    "modeloEntrenado",
+    "clasificacionConjunto",
+)
+
+
+def _lab_shape(conn) -> dict:
+    """Columns (name, type, nullability, default), constraints and indexes of the lab tables."""
+    columns = conn.execute(
+        text(
+            "SELECT table_name, column_name, udt_name, is_nullable, column_default, "
+            "is_identity, identity_generation FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND table_name = ANY(:t) ORDER BY 1, 2"
+        ),
+        {"t": list(LAB_TABLES)},
+    ).all()
+    constraints = conn.execute(
+        text(
+            "SELECT conrelid::regclass::text, conname, pg_get_constraintdef(oid) "
+            "FROM pg_constraint WHERE conrelid::regclass::text = ANY(:t) ORDER BY 1, 2"
+        ),
+        {"t": [f'"{t}"' if t != "entrenamiento" else t for t in LAB_TABLES]},
+    ).all()
+    indexes = conn.execute(
+        text(
+            "SELECT tablename, indexname, indexdef FROM pg_indexes "
+            "WHERE schemaname = 'public' AND tablename = ANY(:t) ORDER BY 1, 2"
+        ),
+        {"t": list(LAB_TABLES)},
+    ).all()
+    return {"columns": columns, "constraints": constraints, "indexes": indexes}
+
+
+def test_0015_drops_the_lab_tables_and_goes_back_to_the_same_schema(empty_db):
+    """0015 drops the 5 unused lab tables and their 2 enum types (rows included); the downgrade
+    recreates them empty with exactly the columns, constraints and indexes 0014 had."""
+    cfg = alembic_config(empty_db)
+    command.upgrade(cfg, "0014")
+    engine = create_engine(empty_db)
+    with engine.connect() as conn:
+        before = _lab_shape(conn)
+    assert len(before["columns"]) == 51 and before["constraints"] and before["indexes"]
+    command.upgrade(cfg, "0015")
+    with engine.connect() as conn:
+        tables = set(inspect(conn).get_table_names())
+        assert tables.isdisjoint(LAB_TABLES) and len(tables - {"alembic_version"}) == 17
+        types = conn.execute(text("SELECT typname FROM pg_type WHERE typtype = 'e'")).scalars()
+        assert {"enumPropositoConjunto", "enumMotivoEliminacion"}.isdisjoint(set(types))
+        assert "enumEstadoTrabajo" in set(
+            conn.execute(text("SELECT typname FROM pg_type WHERE typtype = 'e'")).scalars()
+        )  # still used by clasificacion and reentrenamiento
+    command.downgrade(cfg, "0014")
+    with engine.connect() as conn:
+        assert _lab_shape(conn) == before
     engine.dispose()

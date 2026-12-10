@@ -190,16 +190,6 @@ class Permission(StrEnum):
     CONTROL_SIMULATION = "controlar_simulacion"
 
 
-class DatasetPurpose(StrEnum):
-    TRAINING = "entrenamiento"
-    CLASSIFICATION = "clasificacion"
-
-
-class DeletionReason(StrEnum):
-    RETENTION = "retencion"
-    REQUEST = "pedido"
-
-
 class UserState(StrEnum):
     """Contract 3.1.0 (migration 0009): where an account stands in the registration flow.
 
@@ -227,8 +217,6 @@ PG_ENUM_NAMES: dict[type[StrEnum], str] = {
     MetricName: "enumMetrica",
     EventType: "enumTipoEvento",
     SettingKey: "enumClaveConfiguracion",
-    DatasetPurpose: "enumPropositoConjunto",
-    DeletionReason: "enumMotivoEliminacion",
     WorkerType: "enumTipoTrabajador",
     UserState: "enumEstadoUsuario",
     Severity: "enumSeveridad",

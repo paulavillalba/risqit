@@ -26,51 +26,61 @@ el total de cada suite.
 
 ---
 
-## 0. Los 24 requisitos funcionales de la tesis (capítulo 5)
+## 0. Los 26 requisitos funcionales de la tesis (capítulo 5)
 
-Cada fila de las secciones 1 a 3h empieza con el requisito al que pertenece. Las filas que no
-corresponden a ningún RF dicen **Soporte** (esquema, migraciones y contrato), **Interfaz** (aspectos
-comunes a todas las pantallas) o el RNF que verifican; las del módulo experimental, **Módulo
-experimental** (sección 1).
+Lista vigente desde el 10/12/2026 (contrato 5.0.0, migraciones `0012` a `0015`), con su prioridad
+MoSCoW. Las filas de las secciones 1 a 3k empiezan con el requisito al que pertenecen; las que no
+corresponden a ningún RF dicen **Soporte** (esquema, migraciones y contrato), **Interfaz**
+(aspectos comunes a todas las pantallas) o el RNF que verifican; las del módulo experimental,
+**Módulo experimental** (sección 1).
 
-| Grupo | Requisito | Filas |
-|---|---|---|
-| Acceso y cuentas | **RF-AUT-01** Inicio y cierre de sesión (inicio, bloqueo, cambio obligatorio de contraseña, cierre, inactividad) | 1; 3d; 3e |
-| | **RF-AUT-02** Gestión de perfiles y permisos (catálogo de 13 permisos; Administrador, Investigador, Lector) | 1; 3c; 3f |
-| | **RF-AUT-03** Recuperación de contraseña | 3c |
-| | **RF-AUT-04** Registro con aprobación (modos con aprobación, abierto y cerrado; aprobar y rechazar; correos) | 3g |
-| | **RF-AUT-05** Inicio de sesión con Google (OpenID Connect, opcional) | 3h |
-| | **RF-USR-01** Gestión de usuarios (alta, edición, activación, restablecimiento, desbloqueo, sin escalada de privilegios) | 1; 3b; 3c; 3d; 3e |
-| | **RF-USR-02** Gestión de la cuenta propia | 3b; 3c; 3e |
-| | **RF-AUD-01** Registro y consulta de auditoría | 1 |
-| Experimentos | **RF-TAB-01** Panel de resultados (experimento de referencia; también en un clon limpio sin artefactos, verificado con RNF-05) | 1; 3d |
-| | **RF-TAB-02** Curvas de desempeño (F1 vs. tamaño, vs. proporción, mapa de calor) | 1 |
-| | **RF-TAB-03** Importancia de atributos | 1 |
-| | **RF-TAB-04** Elección de experimento (selector, visibilidad por perfil) | 3e; 3f |
-| | **RF-LAB-01** Carga y gestión de conjuntos de datos (análisis previo, requisitos, datos personales y seudonimización según la Ley 25.326, retención, eliminación, seguridad de las subidas) | 2; 3; 3e |
-| | **RF-LAB-02** Entrenamiento de modelos (mismo protocolo, cola en segundo plano, cupo por usuario) | 2; 3e; 3f |
-| | **RF-LAB-03** Clasificación y comparación de conjuntos | 2; 3e |
-| | **RF-LAB-04** Organización de los entrenamientos (nombre editable, búsqueda, filtro por usuario) | 3g |
-| Análisis | **RF-CLA-01** Clasificación interactiva de un flujo | 1; 3c; 3e |
-| | **RF-CLA-02** Clasificación por lotes | 1; 3e |
-| | **RF-HIS-01** Historial de clasificaciones | 1; 3b |
-| Administración | **RF-CFG-01** Configuración del modelo activo | 1; 3c; 3e |
-| | **RF-CFG-02** Parámetros del sistema (modo de registro, cupo, límites de subida y del QSVC, retención, prueba de correo) | 1; 3c; 3f |
-| | **RF-MON-01** Estado del sistema | 2; 3e |
-| | **RF-REP-01** Exportación de reportes (CSV y PDF) | 2; 3c |
-| Ayuda | **RF-AYU-01** Guía de uso (bienvenida, recorrido guiado, página Ayuda) | 3h |
+| Grupo | Requisito | Prioridad | Filas |
+|---|---|---|---|
+| Acceso y cuentas | **RF-AUT-01** Inicio y cierre de sesión (bloqueo, cambio obligatorio de contraseña, cierre, inactividad) | Must | 1; 3d; 3e |
+| | **RF-AUT-02** Gestión de perfiles y permisos (catálogo fijo de 11 permisos; perfiles Administrador, Analista y Auditor, editables) | Must | 1; 3c; 3f; 3j |
+| | **RF-AUT-03** Recuperación de contraseña | Should | 3c |
+| | **RF-USR-01** Gestión de usuarios (solo el administrador crea cuentas; edición, activación, restablecimiento, desbloqueo, sin escalada de privilegios) | Must | 1; 3b; 3c; 3d; 3e; 3j |
+| | **RF-USR-02** Gestión de la cuenta propia (incluye las notificaciones por correo) | Should | 3b; 3c; 3e; 3j |
+| | **RF-AUD-01** Registro y consulta de auditoría | Must | 1 |
+| Detección de intrusiones | **RF-SEN-01** Sensor de tráfico simulado | Must | 3j |
+| | **RF-DET-01** Detección con los 3 modelos multiclase, severidad y agrupación | Must | 3j |
+| | **RF-TRI-01** Triaje de alertas con veredicto | Must | 3j |
+| | **RF-NOT-01** Notificaciones por correo | Must | 3j |
+| | **RF-SOC-01** Panel de operaciones | Must | 3j |
+| Evaluación de modelos | **RF-TAB-01** Resultados del experimento de referencia (también en un clon limpio sin artefactos, verificado con RNF-05) | Must | 1; 3d |
+| | **RF-TAB-02** Curvas de desempeño (F1 vs. tamaño, vs. proporción, mapa de calor) | Should | 1 |
+| | **RF-TAB-03** Importancia de atributos | Could | 1 |
+| | **RF-EVO-01** Evolución de las versiones de los modelos y reversión | Should | 3k |
+| | **RF-VIV-01** Evaluación en vivo precuencial (simulación) | Could | 3k |
+| Modelos | **RF-CFG-01** Configuración del modelo activo | Must | 1; 3c; 3e |
+| | **RF-REE-01** Reentrenamiento con los veredictos | Should | 3k |
+| Análisis | **RF-CLA-01** Clasificación interactiva de un flujo | Must | 1; 3c; 3e |
+| | **RF-CLA-02** Clasificación por lotes | Should | 1; 3e |
+| | **RF-HIS-01** Historial de clasificaciones | Must | 1; 3b |
+| | **RF-REP-01** Exportación de reportes (CSV y PDF) | Should | 2; 3c |
+| Administración | **RF-CFG-02** Parámetros del sistema (simulación, agrupación, notificaciones, retención, lotes, QSVC, prueba de correo) | Should | 1; 3c; 3f; 3j; 3k |
+| | **RF-MON-01** Estado del sistema | Could | 2; 3e |
+| | **RF-RET-01** Retención de alertas | Could | 3k |
+| Ayuda | **RF-AYU-01** Ayuda y recorrido guiado por perfil | Should | 3h; 3j |
 
-**Retirados el 01/12** (quedan tachados en la sección 2 con el motivo): RF-ALE-01, RF-ALE-02 y
-RF-SIM-01.
+**Totales:** 26 requisitos: 13 Must, 9 Should y 4 Could.
 
-**Cambios respecto de los identificadores propuestos antes del 03/12:** RF-LAB-05 (cupo) quedó dentro
-de **RF-LAB-02**; RF-REF-01 (resultados de referencia sin artefactos) quedó dentro de **RNF-05**
-(reproducibilidad); RF-LAB-06 (nombre y filtros de los entrenamientos) pasó a ser **RF-LAB-04**. La
-fila de RF-AUT-02 se separó en **RF-AUT-02** (perfiles), **RF-USR-01** (usuarios) y **RF-AUD-01**
-(auditoría); la de RF-CFG-01, en **RF-CFG-01** (modelo activo) y **RF-CFG-02** (parámetros); el
-mapa de calor pasó de RF-TAB-03 a **RF-TAB-02**. Los requisitos del módulo experimental
-(RF-EXP-01 a RF-EXP-03) no están entre los 24 del capítulo 5: verifican el experimento que la
-aplicación expone.
+**Retirados o cubiertos por otros requisitos:**
+
+| Requisito | Situación |
+|---|---|
+| RF-PER-01 (perfiles Administrador / Analista / Auditor; solo el administrador crea cuentas) | Cubierto por **RF-AUT-02** y **RF-USR-01** (09/12); no es un requisito aparte |
+| RF-LAB-00 (retiro del laboratorio) | Decisión de alcance del 09/12, no un requisito funcional; tablas eliminadas por `0015` (10/12) |
+| RF-LAB-01 a RF-LAB-04 (conjuntos, entrenamientos, comparación, organización) | Retirados el 09/12 con el laboratorio |
+| RF-TAB-04 (elección de experimento) | Retirado el 09/12 con el laboratorio: queda solo el experimento de referencia |
+| RF-AUT-04 (registro con aprobación) y RF-AUT-05 (Google) | Retirados el 09/12: solo el administrador crea cuentas |
+| RF-ALE-01, RF-ALE-02 y RF-SIM-01 | Retirados el 01/12 (sección 2); las alertas y el sensor volvieron el 09/12 como RF-DET-01, RF-TRI-01 y RF-SEN-01 |
+
+**Cambios de identificadores:** la ayuda y el recorrido guiado reescritos por perfil (09/12) siguen
+siendo **RF-AYU-01**, el requisito de la guía de uso del 02/12 (sección 3h). Antes del 03/12: RF-LAB-05 (cupo) quedó dentro de RF-LAB-02; RF-REF-01 (resultados de
+referencia sin artefactos) quedó dentro de **RNF-05**; RF-LAB-06 pasó a ser RF-LAB-04. Los
+requisitos del módulo experimental (RF-EXP-01 a RF-EXP-03) no están entre los del capítulo 5:
+verifican el experimento que la aplicación expone.
 
 ---
 
@@ -259,14 +269,14 @@ quedan **retirados**.
 
 | Requisito | Pruebas |
 |---|---|
-| **RF-PER-01** [Must] · Perfiles Administrador / Analista / Auditor (renombrados desde Investigador / Lector) con 11 permisos; solo el administrador crea cuentas, con cambio obligatorio de contraseña; sin autorregistro, aprobación, modos de registro ni Google (rutas, interfaz, configuración y documentación) | `srv/test_migration.py::test_0012_…`; `srv/test_authorization.py` (mapa de rutas); `ui/nav.test.tsx`; `ui/ids.test.tsx` (inicio de sesión sin «Crear cuenta» ni Google); `e2e/extended.spec.ts` (rutas retiradas 404), `e2e/must.spec.ts` (Auditor de solo lectura), `e2e/forced.spec.ts` × 3 navegadores |
-| **RF-LAB-00** [Must] · Se retiran la subida de conjuntos, los entrenamientos de usuario, el cupo, el selector de experimento y sus pantallas; el `trainer` se conserva; el experimento de referencia queda de solo lectura en «Evaluación de modelos» | `ui/nav.test.tsx`; `e2e/extended.spec.ts`; `e2e/must.spec.ts` (Evaluación de modelos) × 3 navegadores |
+| **RF-PER-01** [Must; desde el 10/12 cubierto por RF-AUT-02 y RF-USR-01] · Perfiles Administrador / Analista / Auditor (renombrados desde Investigador / Lector) con 11 permisos; solo el administrador crea cuentas, con cambio obligatorio de contraseña; sin autorregistro, aprobación, modos de registro ni Google (rutas, interfaz, configuración y documentación) | `srv/test_migration.py::test_0012_…`; `srv/test_authorization.py` (mapa de rutas); `ui/nav.test.tsx`; `ui/ids.test.tsx` (inicio de sesión sin «Crear cuenta» ni Google); `e2e/extended.spec.ts` (rutas retiradas 404), `e2e/must.spec.ts` (Auditor de solo lectura), `e2e/forced.spec.ts` × 3 navegadores |
+| **RF-LAB-00** [decisión de alcance, no RF desde el 10/12] · Se retiran la subida de conjuntos, los entrenamientos de usuario, el cupo, el selector de experimento y sus pantallas; el `trainer` se conserva; el experimento de referencia queda de solo lectura en «Evaluación de modelos» | `ui/nav.test.tsx`; `e2e/extended.spec.ts`; `e2e/must.spec.ts` (Evaluación de modelos) × 3 navegadores |
 | **RF-SEN-01** [Must] · Sensor: el administrador lo inicia y detiene con una tasa (≤ `simulacion_tasa_maxima`); flujos del pool **sin** el conjunto de prueba común ni las submuestras de entrenamiento (verificado al armarlo y al cargarlo); IPs sintéticas deterministas de los rangos de documentación, rotuladas «simulada»; puerto y protocolo solo si la fuente los trae, nunca como atributos | `exp/test_stream.py` (exclusión por `flow_id`, por contenido float32 y por `splits/`); `srv/test_ids.py` (exclusión al cargar, IPs deterministas, 503 sin tráfico, tasa máxima, auditoría); `ui/ids.test.tsx`; `e2e/ids.spec.ts` × 3 navegadores |
 | **RF-DET-01** [Must] · Detección con los 3 modelos multiclase activos; severidad 3/3 misma familia = Crítica, 3/3 familias distintas = Alta, 2/3 = Media, 1/3 = Baja; nace con RF + XGB (QSVC pendiente) y se recalcula con el QSVC; agrupación por origen + familia mayoritaria en una ventana (5 min) con ocurrencias | `srv/test_ids.py` (severidad, desempates, agrupación, recálculo con el QSVC); `ui/ids.test.tsx` (QSVC pendiente); `e2e/ids.spec.ts` × 3 navegadores |
 | **RF-TRI-01** [Must] · Triaje Nueva → En revisión → Confirmada / Falso positivo → Cerrada, con asignación; veredicto (clase real + comentario) guardado como ejemplo etiquetado; todo auditado | `srv/test_ids.py` (transiciones válidas e inválidas, veredicto, auditoría, permisos); `ui/ids.test.tsx`; `e2e/ids.spec.ts` (tomar, veredicto, cerrar, historial; el Auditor sin controles) × 3 navegadores |
 | **RF-NOT-01** [Must] · Resúmenes por correo (Mailpit en desarrollo) a quienes atienden alertas y los activaron; severidad mínima (Alta), ventana (5 min) y tope por hora; con severidad, familia, ocurrencias, hora y enlace, sin secretos ni datos de los flujos | `srv/test_ids.py` (destinatarios, ventana, tope, contenido sin IPs); `ui/ids.test.tsx` (Mi cuenta); `e2e/ids.spec.ts` (llega a Mailpit, sin IPs) × 3 navegadores |
 | **RF-SOC-01** [Must] · Panel de operaciones como inicio: alertas abiertas por severidad, alertas en el tiempo, por familia y por estado, acuerdo entre modelos, orígenes principales y estado del sensor | `srv/test_ids.py` (resumen); `ui/ids.test.tsx`; `e2e/round.spec.ts` (contraste AA) y `e2e/ids.spec.ts` × 3 navegadores |
-| **RF-AYU-02** [Should] · Ayuda y recorrido guiado reescritos por perfil | `ui/tour.test.tsx`; `e2e/tour.spec.ts` × 3 navegadores |
+| **RF-AYU-01** [Should] · Ayuda y recorrido guiado reescritos por perfil | `ui/tour.test.tsx`; `e2e/tour.spec.ts` × 3 navegadores |
 | **Soporte** · Migración `0012` y contrato 5.0.0 (61 operaciones) | `srv/test_migration.py`; `srv/test_contract.py`; `npm run lint` |
 
 ## 3k. Reentrenamiento con veredictos (09/12, contrato 5.0.0), fase 2
@@ -280,6 +290,7 @@ Esquema en `docs/db-schema.md`, sección 27 (migración `0013`).
 | **RF-VIV-01** [Could] · «Evaluación en vivo (simulación)»: evaluación precuencial (Gama et al., 2014) de los tres modelos multiclase activos sobre el tráfico simulado, F1 macro y exactitud en una ventana deslizante (1.000 flujos por defecto; 500, 2.000 o 5.000), con marcas de cada activación o reversión; la etiqueta del conjunto de datos se usa **solo** para estas métricas | `srv/test_live_eval.py` (contra `f1_score` de scikit-learn, ventana que se desliza, marcas solo multiclase, 422 fuera de rango, permiso); `ui/live.test.tsx`; `e2e/must.spec.ts`, `e2e/round.spec.ts` (contraste AA) × 3 navegadores |
 | **RF-RET-01** [Could] · Retención de alertas: una alerta **cerrada** hace más de `alerta_retencion_dias` días (365; 0 = sin límite) se **anonimiza** (IPs → 0.0.0.0, sin responsable ni comentario del veredicto; quedan la clase del veredicto y los atributos) o se **elimina** (la alerta, sus flujos y su veredicto), según `alerta_retencion_accion`; la corre el trabajador una vez por día y cada corrida queda auditada (`retencion_alertas`, solo conteos); las alertas abiertas nunca se tocan | `srv/test_retention.py` (anonimizar una sola vez, solo cerradas y vencidas, eliminar, 0 = sin límite, validación de los parámetros); `srv/test_migration.py` (parámetros sembrados); `ui/retention.test.tsx`; `e2e/must.spec.ts` × 3 navegadores |
 | **Soporte** · Migraciones `0013` y `0014`, contrato 5.0.0 (65 operaciones) | `srv/test_migration.py`; `srv/test_contract.py`; `npm run lint` |
+| **Soporte** · Migración `0015` (10/12): elimina las 5 tablas del laboratorio sin uso (`conjuntoDatos`, `claseConjunto`, `entrenamiento`, `modeloEntrenado`, `clasificacionConjunto`) y sus 2 tipos enumerados; la vuelta atrás las recrea vacías con el mismo esquema; el estado del sistema muestra la cola de reentrenamiento en lugar de las del laboratorio | `srv/test_migration.py::test_0015_…`; `srv/test_monitoring.py` |
 
 ## 4. Verificación de RNF-05 (clon limpio)
 

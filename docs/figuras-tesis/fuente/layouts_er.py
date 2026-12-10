@@ -1,9 +1,9 @@
 """Hand-placed ER layouts (x, y of each card's top-left corner; multiples of 8)."""
 
 ALL_ENUMS_ROWS = [
-    ["enumTipoEvento", "enumMetrica", "enumClaveConfiguracion", "enumClase", "enumAlcanceMetrica", "enumTipoModelo"],
-    ["enumTarea", "enumOrigenFlujo", "enumEstadoTrabajo", "enumPropositoConjunto", "enumMotivoEliminacion",
-     "enumTipoTrabajador", "enumEstadoUsuario"],
+    ["enumTipoEvento", "enumMetrica", "enumClaveConfiguracion", "enumClase", "enumAlcanceMetrica"],
+    ["enumTipoModelo", "enumTarea", "enumOrigenFlujo", "enumEstadoTrabajo", "enumTipoTrabajador", "enumEstadoUsuario",
+     "enumSeveridad", "enumEstadoAlerta"],
 ]
 
 # widths/heights filled in at import by build (see pack_enums)
@@ -33,16 +33,16 @@ FULL_TABLES = {
     # acceso y auditoría
     "permiso": (64, 96), "perfilPermiso": (376, 96), "perfil": (680, 96),
     "sesion": (264, 384), "registroEvento": (264, 616), "usuario": (680, 384),
-    # laboratorio
-    "entrenamiento": (1160, 96), "modeloEntrenado": (1560, 96),
-    "conjuntoDatos": (1160, 432), "claseConjunto": (1640, 432), "clasificacionConjunto": (1640, 680),
-    # modelos y clasificación
-    # (80 lower since 0009/0010: usuario has 5 more columns)
-    "modelo": (64, 1016), "clasificacion": (432, 1016), "solicitud": (808, 1016), "metricaModelo": (64, 1456),
-    # sistema (alerta, comentarioAlerta y retroalimentacion: eliminadas por la migración 0008)
-    "configuracion": (1160, 1168), "trabajador": (1560, 1168),
+    # detección y triaje (contrato 5.0.0, 0012; el laboratorio se eliminó con la migración 0015)
+    "alerta": (1160, 96), "alertaSolicitud": (1560, 96), "veredicto": (1560, 320),
+    "notificacion": (1160, 512),
+    # modelos y clasificación (+ reentrenamiento, 0013)
+    "modelo": (64, 1016), "clasificacion": (432, 1016), "solicitud": (808, 1016),
+    "metricaModelo": (64, 1496), "reentrenamiento": (432, 1432),
+    # sistema
+    "configuracion": (1160, 1240), "trabajador": (1560, 1240),
 }
-_EY = 1840
+_EY = 1888
 FULL_ENUMS = pack_rows(ALL_ENUMS_ROWS, 64, _EY)
 
 PAGES = {
@@ -65,15 +65,15 @@ PAGES["acceso"] = area_page(
     [["enumTipoEvento"], ["enumEstadoUsuario"]], 992, 992)
 PAGES["modelos"] = area_page(
     "Modelos y clasificación", "modelos",
-    {"modelo": (64, 96), "clasificacion": (440, 96), "solicitud": (824, 96), "usuario": (824, 456),
-     "metricaModelo": (64, 536)},
-    [["enumMetrica", "enumClase", "enumAlcanceMetrica", "enumTipoModelo"],
-     ["enumTarea", "enumOrigenFlujo", "enumEstadoTrabajo"]], 920, 1144)
-PAGES["laboratorio"] = area_page(
-    "Laboratorio", "laboratorio",
-    {"conjuntoDatos": (64, 96), "claseConjunto": (64, 632), "entrenamiento": (544, 96),
-     "clasificacionConjunto": (544, 432), "modeloEntrenado": (976, 96), "usuario": (1104, 872)},
-    [["enumPropositoConjunto", "enumMotivoEliminacion", "enumEstadoTrabajo", "enumTipoModelo"]], 968, 1376)
+    {"modelo": (64, 96), "clasificacion": (440, 96), "solicitud": (824, 96), "usuario": (824, 560),
+     "metricaModelo": (64, 600), "reentrenamiento": (440, 536)},
+    [["enumMetrica", "enumClase", "enumAlcanceMetrica"],
+     ["enumTipoModelo", "enumTarea", "enumOrigenFlujo", "enumEstadoTrabajo"]], 992, 1144)
+PAGES["deteccion"] = area_page(
+    "Detección y triaje", "deteccion",
+    {"alerta": (64, 96), "alertaSolicitud": (440, 96), "veredicto": (440, 320),
+     "notificacion": (64, 512), "solicitud": (824, 96), "usuario": (824, 320)},
+    [["enumSeveridad", "enumEstadoAlerta", "enumClase"]], 752, 1128)
 PAGES["sistema"] = dict(
     title="Sistema", tables={"configuracion": (64, 96), "trabajador": (64, 296)},
     enums={"enumClaveConfiguracion": (504, 96), "enumTipoTrabajador": (784, 96)},

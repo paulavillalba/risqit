@@ -11,9 +11,8 @@ from app.api.deps import DB, require_permission
 from app.db.enums import JobState, ModelType, Permission, Task
 from app.db.models import (
     Classification,
-    DatasetClassification,
     Model,
-    Training,
+    Retraining,
     Worker,
 )
 from app.registry.store import ActiveModels, get_store
@@ -82,10 +81,7 @@ def system_status(ctx: CanViewStatus, db: DB, store: Store) -> SystemStatus:
         "clasificacion_qsvc": _queue(
             db, Classification, Classification.state, Classification.attempts
         ),
-        "entrenamiento": _queue(db, Training, Training.state, Training.attempts),
-        "clasificacion_conjunto": _queue(
-            db, DatasetClassification, DatasetClassification.state, DatasetClassification.attempts
-        ),
+        "reentrenamiento": _queue(db, Retraining, Retraining.state, Retraining.attempts),
     }
     workers = [
         WorkerStatus(

@@ -1,6 +1,8 @@
 # Esquema de la base de datos (incrementos 4–6 y ampliación 6B)
 
-**Fecha:** 23/11/2026, actualizado el 02/12/2026 · **Estado:** contrato **3.2.0** (sección 24, migración `0010`: «Continuar con Google» y recorrido guiado; siguen siendo **17 tablas**). Contrato 3.1.0: sección 23, migración `0009` (autorregistro con aprobación y nombre editable de los entrenamientos). Contrato 3.0.0: sección 22, migración `0008` (replanteo como plataforma de experimentación; se eliminaron `alerta`, `comentarioAlerta` y `retroalimentacion`). Contratos anteriores: secciones 17 a 21, migraciones `0003` a `0007`. Partes 1–7 **aprobadas el 23/11/2026** e implementadas (incrementos 4–6). **La parte II (ampliación 6B) fue aprobada el 23/11** con las respuestas de la sección 16; se implementa en el incremento 6B. Partes 1–7: aprobadas con tres cambios (tabla `flujo` → `solicitud`, columnas de fecha con prefijo `fecha`, sección de excepciones a la 1FN) y las respuestas de la sección 7. Se implementa en el incremento 4.
+**Estado actual (10/12/2026):** contrato **5.0.0**, migración `0015` (sección 29): **17 tablas, 147 columnas**. Las secciones 26 a 29 describen el sistema de detección de intrusiones y la fase 2; las tablas del laboratorio (sección 11.1 a 11.5) se eliminaron en `0015`.
+
+**Fecha:** 23/11/2026, actualizado el 02/12/2026 · **Estado anterior:** contrato **3.2.0** (sección 24, migración `0010`: «Continuar con Google» y recorrido guiado; siguen siendo **17 tablas**). Contrato 3.1.0: sección 23, migración `0009` (autorregistro con aprobación y nombre editable de los entrenamientos). Contrato 3.0.0: sección 22, migración `0008` (replanteo como plataforma de experimentación; se eliminaron `alerta`, `comentarioAlerta` y `retroalimentacion`). Contratos anteriores: secciones 17 a 21, migraciones `0003` a `0007`. Partes 1–7 **aprobadas el 23/11/2026** e implementadas (incrementos 4–6). **La parte II (ampliación 6B) fue aprobada el 23/11** con las respuestas de la sección 16; se implementa en el incremento 6B. Partes 1–7: aprobadas con tres cambios (tabla `flujo` → `solicitud`, columnas de fecha con prefijo `fecha`, sección de excepciones a la 1FN) y las respuestas de la sección 7. Se implementa en el incremento 4.
 
 PostgreSQL 16 · SQLAlchemy 2 · Alembic. Reemplaza la lista de 10 tablas de la especificación (`usuarios`, `sesiones`, `auditoria`, `versiones_modelo`, `modelo_activo`, `metricas`, `predicciones_prueba`, `lotes`, `clasificaciones`, `resultados_clasificacion`) por **11 tablas**: las del punto de partida del 23/11, sin agregar ninguna. Dónde quedó cada tabla vieja: sección 6.
 
@@ -1313,4 +1315,30 @@ Migración `0014` (`0014_alert_retention.py`). Sin tablas ni operaciones nuevas 
    borran las `solicitud` de la alerta y, en cascada, la alerta, `alertaSolicitud`, `veredicto` y
    `clasificacion`. La bajada no puede quitar los valores agregados a los tipos enumerados
    (PostgreSQL no lo permite); quita las filas y la columna.
+
+## 29. Contrato 5.0.0 (10/12/2026): eliminación de las tablas del laboratorio
+
+Migración `0015` (`0015_drop_lab_tables.py`). El laboratorio se retiró en `0012`, que conservó sus
+tablas sin uso para no perder filas. `0015` las elimina junto con lo que solo ellas usaban:
+
+| Se elimina | Detalle |
+|---|---|
+| Tablas | `clasificacionConjunto`, `modeloEntrenado`, `entrenamiento`, `claseConjunto` y `conjuntoDatos` (51 columnas), con sus índices, restricciones y secuencias de identidad (secciones 11.1 a 11.5) |
+| Tipos enumerados | `enumPropositoConjunto` y `enumMotivoEliminacion` |
+
+**Se conservan:**
+- `enumEstadoTrabajo`, porque lo usan `clasificacion` y `reentrenamiento`.
+- `enumTipoModelo`, que usa `modelo`.
+- Los valores de `enumTipoEvento` sobre conjuntos y entrenamientos, porque el registro de auditoría es de solo inserción y puede tener eventos viejos (PostgreSQL no permite quitar valores de un enum).
+- El volumen `lab`, donde el reentrenamiento guarda sus modelos (rutas `lab:`). `0015` no toca sus archivos: los de conjuntos y modelos de usuario del laboratorio quedan huérfanos en `/lab/conjuntos`, `/lab/modelos` y `/lab/resultados`.
+
+**Las filas de esas tablas se pierden.** La bajada a `0014` recrea las tablas vacías, con exactamente las columnas, restricciones e índices que tenían (lo verifica `test_0015_…`).
+
+Código que se quitó con las tablas:
+- Las clases ORM `Dataset`, `DatasetClass`, `Training`, `TrainedModel` y `DatasetClassification`.
+- Las colas `entrenamiento` y `clasificacion_conjunto` del trainer.
+- Las mismas colas en `GET /api/system/status`, que ahora informa `clasificacion_qsvc` y `reentrenamiento`. El esquema de la respuesta es un diccionario, así que el contrato no cambia.
+- El tramo del laboratorio de `make smoke-real`.
+
+Resultado: **17 tablas, 147 columnas, 65 operaciones, 10 parámetros**. Diagrama: `docs/figuras-tesis/modelo-datos-*` (regenerado sobre `0015`).
 

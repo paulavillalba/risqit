@@ -20,8 +20,8 @@ TYPE_ALIAS = {
 
 AREAS = {
     "acceso": ("Acceso y auditoría", ["perfil", "perfilPermiso", "permiso", "usuario", "sesion", "registroEvento"]),
-    "modelos": ("Modelos y clasificación", ["modelo", "metricaModelo", "solicitud", "clasificacion"]),
-    "laboratorio": ("Laboratorio", ["conjuntoDatos", "claseConjunto", "entrenamiento", "modeloEntrenado", "clasificacionConjunto"]),
+    "modelos": ("Modelos y clasificación", ["modelo", "metricaModelo", "solicitud", "clasificacion", "reentrenamiento"]),
+    "deteccion": ("Detección y triaje", ["alerta", "alertaSolicitud", "veredicto", "notificacion"]),
     "sistema": ("Sistema (sin claves foráneas)", ["configuracion", "trabajador"]),
 }
 
@@ -144,7 +144,7 @@ def measure(tables: dict[str, Table], enums: dict[str, Enum], max_foot_w=300):
         n = len(e.values)
         e.ncols = 1 if n <= 12 else (2 if n <= 20 else 3)
         per = -(-n // e.ncols)
-        e.colw = snap(max(text_w(v, size=NAME_PX) for v in e.values) + 44)
-        e.w = snap(max(e.colw * e.ncols, text_w(e.name, weight=600, size=HEAD_PX) + 70))
+        e.colw = snap(max(text_w(v, size=NAME_PX) for v in e.values) + 60)
+        e.w = snap(max(e.colw * e.ncols, text_w(e.name, weight=600, size=HEAD_PX) + 96))
         e.colw = e.w // e.ncols
         e.h = snap(HEADER_H + 22 * per + 8)

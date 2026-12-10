@@ -1,6 +1,15 @@
 # Figuras de la tesis: modelo de datos y diagrama de clases
 
 Generadas el 30/11/2026 desde el código y la base reales, no desde la documentación.
+**Modelo de datos (ER) regenerado el 10/12/2026 después de la migración `0015`** (contrato 5.0.0):
+sin las 5 tablas del laboratorio ni sus 2 tipos enumerados (`0015`); con el área **Detección y
+triaje** (`alerta`, `alertaSolicitud`, `veredicto`, `notificacion`, de `0012`), `reentrenamiento`
+en «Modelos y clasificación» (`0013`), las columnas de red de `solicitud`, `usuario.notificacionesUsuario`,
+`modelo.idReentrenamiento` y `modelo.fechaActivacionModelo`, `alerta.fechaAnonimizacionAlerta`
+(`0014`) y los tipos `enumSeveridad` y `enumEstadoAlerta`. La página «Laboratorio» se reemplazó por
+«Detección y triaje»; las tarjetas de tipos enumerados se ensancharon un poco para que el título no
+toque la etiqueta «ENUM». **El diagrama de clases (`diagrama-clases*`) todavía corresponde a
+`0011`** (incluye las clases del laboratorio y no las de detección): falta regenerarlo.
 **Regeneradas el 01/12/2026 después de la migración `0008`** (replanteo como plataforma de
 experimentación: sin `alerta`, `comentarioAlerta` ni `retroalimentacion`; vista «Alertas» eliminada).
 **Regeneradas el 03/12/2026 después de la migración `0011`** (`usuario`: `nombresUsuario` y `apellidosUsuario`, con sus `CHECK`, reemplazan a `nombreCompletoUsuario`; la clase `Usuario` expone `full_name()` y `name_missing()`; las tablas de «Modelos y clasificación» y los enums del ER completo, y los enums de la vista de acceso, bajaron 24 unidades). **Regeneradas otra vez el 02/12/2026 después de la migración `0010`** («Continuar con Google» y recorrido guiado: `usuario` suma `sujetoGoogleUsuario` (UQ) y `fechaRecorridoUsuario`, `hashContrasenaUsuario` pasa a admitir NULL y `enumTipoEvento` suma `inicio_sesion_google` y `vinculacion_google`; las tablas de «Modelos y clasificación» y los enums del ER completo bajaron 48 unidades más y los enums de la vista de acceso, 64). Antes, después de `0009` (autorregistro: `usuario`
@@ -16,22 +25,22 @@ completo, y en las vistas de acceso se agregó `enumEstadoUsuario`.
 
 ## Archivos
 
-Cada `.drawio` es editable y tiene una página por vista: **Completo** y una por área (Acceso y auditoría, Modelos y clasificación, Laboratorio, Sistema). Cada página está exportada como SVG (fuentes embebidas) y PNG (3 px por unidad, 300 ppp; las páginas por área dan unos 400 ppp impresas al ancho de texto de una A4).
+Cada `.drawio` es editable y tiene una página por vista: **Completo** y una por área. Modelo de datos (desde `0015`): Acceso y auditoría, Modelos y clasificación, Detección y triaje, Sistema; diagrama de clases (todavía `0011`): Acceso y auditoría, Modelos y clasificación, Laboratorio, Sistema. Cada página está exportada como SVG (fuentes embebidas) y PNG (3 px por unidad, 300 ppp; las páginas por área dan unos 400 ppp impresas al ancho de texto de una A4).
 
 | Base | Vistas |
 |---|---|
-| `modelo-datos-oscuro` | `.drawio`, `.svg`/`.png` completo y `-acceso`, `-modelos`, `-laboratorio`, `-sistema` |
+| `modelo-datos-oscuro` | `.drawio`, `.svg`/`.png` completo y `-acceso`, `-modelos`, `-deteccion`, `-sistema` |
 | `modelo-datos-claro` | ídem (misma geometría, tarjetas blancas, para imprimir) |
-| `diagrama-clases` | ídem |
+| `diagrama-clases` | `.drawio`, `.svg`/`.png` completo y `-acceso`, `-modelos`, `-laboratorio`, `-sistema` (de `0011`) |
 
 El diagrama completo sirve de panorama: impreso en una A4 la letra queda por debajo de 4 pt. Para el texto de la tesis conviene usar las vistas por área.
 
 ## Contenido
 
-**Modelo de datos:** 17 tablas (se excluye `alembic_version`, que es de Alembic), 147 columnas, 17 claves primarias, 17 claves foráneas (17 conectores), 16 restricciones `UNIQUE` (11 de una columna, marcadas `UQ`; 5 compuestas, al pie de cada tabla), 2 índices únicos (parcial `uq_modelo_activo`, por expresión `uq_perfil_nombrePerfil_lower`, también al pie) y 13 tipos enumerados con sus 105 valores.
+**Modelo de datos (después de `0015`):** 17 tablas (se excluye `alembic_version`, que es de Alembic), 147 columnas, 17 claves primarias, 17 claves foráneas (17 conectores), 17 restricciones `UNIQUE` (14 de una columna, marcadas `UQ`; 3 compuestas, al pie de cada tabla), 2 índices únicos (parcial `uq_modelo_activo`, por expresión `uq_perfil_nombrePerfil_lower`, también al pie) y 13 tipos enumerados con sus 110 valores. Las cifras coinciden por casualidad en tablas y columnas con las de `0011`: `0012`–`0014` sumaron 5 tablas y `0015` quitó otras 5.
 
 - Íconos: llave = PK; eslabón = FK; rombo lleno = `NOT NULL`; rombo vacío = admite `NULL`; `UQ` = única.
-- Áreas: las cuatro pedidas más **Sistema** (`configuracion` y `trabajador`), porque esas dos tablas no tienen claves foráneas ni pertenecen a ninguna de las cuatro.
+- Áreas (desde `0015`): Acceso y auditoría, Modelos y clasificación, Detección y triaje y **Sistema** (`configuracion` y `trabajador`, que no tienen claves foráneas ni pertenecen a ninguna de las otras tres). `notificacion` tampoco tiene claves foráneas, pero va en Detección y triaje porque registra los resúmenes de alertas.
 - Vistas por área: las tablas de otra área a las que apunta una FK aparecen como tarjeta de referencia (borde punteado, solo la PK y el área donde está completa).
 
 **Diagrama de clases:** 17 clases, 13 enumeraciones y 35 relaciones: 10 asociaciones, 3 composiciones, 2 agregaciones, 1 asociación con clase de asociación (`PerfilPermiso`) y 19 dependencias.
@@ -67,7 +76,7 @@ Lo demás coincide (revisado el 30/11 sobre `0007`; las cifras se volvieron a co
 
 ## Cómo regenerarlas
 
-Requiere una base PostgreSQL 16 migrada hasta la última migración (el 02/12 se usó un contenedor `postgres:16-alpine` descartable, sin tocar la base de la aplicación) y las fuentes Inter y Arimo (OFL) en una carpeta. Los scripts no forman parte de la aplicación.
+Requiere una base PostgreSQL 16 migrada hasta la última migración (el 10/12, la base descartable del perfil `test`, proyecto `risqit-fig`; el 02/12 se usó un contenedor `postgres:16-alpine` descartable, sin tocar la base de la aplicación) y las fuentes Inter y Arimo (OFL) en una carpeta. Los scripts no forman parte de la aplicación.
 
 ```bash
 cd docs/figuras-tesis/fuente
