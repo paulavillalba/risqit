@@ -862,3 +862,15 @@ leyenda y tabla), nunca solo con el color.
   sistema para la ventana (habría que reconstruir `enumClaveConfiguracion`): se elige en la
   pantalla.
 
+### D56. Retención de alertas (fase 2, ítem 12)
+
+- Solo alertas **cerradas**, contando desde el cierre; las abiertas nunca vencen.
+- **Anonimizar** (por defecto) en lugar de borrar: las IPs (sintéticas, pero son el dato de red
+  que identificaría a un equipo real) pasan a 0.0.0.0, y se quitan el responsable y el comentario
+  libre del veredicto. La clase del veredicto y los atributos del flujo quedan: no son datos
+  personales y siguen sirviendo al reentrenamiento y a la evaluación en vivo.
+- **Eliminar** borra los flujos de la alerta y todo lo que cuelga de ellos. Los modelos ya
+  reentrenados no cambian (su manifiesto guarda cuántos veredictos usaron).
+- La auditoría guarda solo conteos y tiene su propia historia: la retención no la modifica.
+- El trabajador la corre al arrancar y cada 24 h (sin cola ni tabla nuevas).
+

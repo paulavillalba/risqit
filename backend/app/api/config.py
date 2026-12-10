@@ -34,6 +34,7 @@ SETTING_BOUNDS = {
     SettingKey.ALERT_GROUPING_MINUTES: (0, 60),  # 0: never group
     SettingKey.NOTIFY_WINDOW_MINUTES: (1, 60),
     SettingKey.NOTIFY_MAX_PER_HOUR: (1, 60),
+    SettingKey.ALERT_RETENTION_DAYS: (0, 3650),  # 0: keep closed alerts forever
 }
 
 
@@ -158,6 +159,12 @@ def put_setting(body: SettingChange, request: Request, ctx: CanConfigure, db: DB
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
                 "La severidad mínima tiene que ser critica, alta, media o baja.",
+            )
+    elif body.key == SettingKey.ALERT_RETENTION_ACTION:
+        if body.value not in ("anonimizar", "eliminar"):
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "La acción de retención tiene que ser anonimizar o eliminar.",
             )
     else:
         if not isinstance(body.value, int) or isinstance(body.value, bool):

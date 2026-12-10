@@ -6124,7 +6124,8 @@
           "rechazo_registro",
           "modificacion_entrenamiento",
           "inicio_sesion_google",
-          "vinculacion_google"
+          "vinculacion_google",
+          "retencion_alertas"
         ],
         "title": "EventType"
       },
@@ -8362,7 +8363,9 @@
           "alerta_ventana_agrupacion_min",
           "notificacion_severidad_minima",
           "notificacion_ventana_min",
-          "notificacion_correos_maximos_hora"
+          "notificacion_correos_maximos_hora",
+          "alerta_retencion_dias",
+          "alerta_retencion_accion"
         ],
         "title": "SettingKey"
       },

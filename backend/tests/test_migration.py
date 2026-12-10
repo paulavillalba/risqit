@@ -164,6 +164,8 @@ def test_seeds_match_p29(db):
         SettingKey.NOTIFY_MIN_SEVERITY.value: "alta",
         SettingKey.NOTIFY_WINDOW_MINUTES.value: 5,
         SettingKey.NOTIFY_MAX_PER_HOUR.value: 12,
+        SettingKey.ALERT_RETENTION_DAYS.value: 365,  # migration 0014
+        SettingKey.ALERT_RETENTION_ACTION.value: "anonimizar",
     }
 
 

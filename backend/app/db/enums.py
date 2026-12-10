@@ -130,6 +130,8 @@ class EventType(StrEnum):
     # Contract 3.2.0 (migration 0010): "Continuar con Google" (OpenID Connect).
     GOOGLE_LOGIN = "inicio_sesion_google"
     GOOGLE_LINKED = "vinculacion_google"
+    # Phase 2 (migration 0014): a run of the alert retention that changed something.
+    ALERT_RETENTION = "retencion_alertas"
 
 
 class SettingKey(StrEnum):
@@ -142,6 +144,9 @@ class SettingKey(StrEnum):
     NOTIFY_MIN_SEVERITY = "notificacion_severidad_minima"
     NOTIFY_WINDOW_MINUTES = "notificacion_ventana_min"
     NOTIFY_MAX_PER_HOUR = "notificacion_correos_maximos_hora"
+    # Phase 2 (migration 0014): retention of closed alerts.
+    ALERT_RETENTION_DAYS = "alerta_retencion_dias"
+    ALERT_RETENTION_ACTION = "alerta_retencion_accion"
 
 
 class Severity(StrEnum):

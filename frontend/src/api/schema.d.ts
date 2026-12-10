@@ -1594,7 +1594,7 @@ export interface components {
          * EventType
          * @enum {string}
          */
-        EventType: "inicio_sesion" | "inicio_sesion_fallido" | "bloqueo_usuario" | "cierre_sesion" | "cambio_contrasena" | "alta_usuario" | "modificacion_usuario" | "desactivacion_usuario" | "alta_perfil" | "modificacion_perfil" | "desactivacion_perfil" | "cambio_permisos_perfil" | "registro_modelo" | "rechazo_artefacto" | "cambio_modelo_activo" | "cambio_configuracion" | "clasificacion_lote" | "acceso_denegado" | "carga_conjunto" | "eliminacion_conjunto" | "alta_entrenamiento" | "fin_entrenamiento" | "alta_clasificacion_conjunto" | "cambio_estado_alerta" | "asignacion_alerta" | "comentario_alerta" | "retroalimentacion" | "inicio_simulacion" | "fin_simulacion" | "exportacion" | "solicitud_recuperacion" | "restablecimiento_contrasena" | "envio_correo" | "fallo_envio_correo" | "cambio_contrasena_obligatorio" | "desbloqueo_usuario" | "rechazo_entrenamiento" | "solicitud_registro" | "aprobacion_registro" | "rechazo_registro" | "modificacion_entrenamiento" | "inicio_sesion_google" | "vinculacion_google";
+        EventType: "inicio_sesion" | "inicio_sesion_fallido" | "bloqueo_usuario" | "cierre_sesion" | "cambio_contrasena" | "alta_usuario" | "modificacion_usuario" | "desactivacion_usuario" | "alta_perfil" | "modificacion_perfil" | "desactivacion_perfil" | "cambio_permisos_perfil" | "registro_modelo" | "rechazo_artefacto" | "cambio_modelo_activo" | "cambio_configuracion" | "clasificacion_lote" | "acceso_denegado" | "carga_conjunto" | "eliminacion_conjunto" | "alta_entrenamiento" | "fin_entrenamiento" | "alta_clasificacion_conjunto" | "cambio_estado_alerta" | "asignacion_alerta" | "comentario_alerta" | "retroalimentacion" | "inicio_simulacion" | "fin_simulacion" | "exportacion" | "solicitud_recuperacion" | "restablecimiento_contrasena" | "envio_correo" | "fallo_envio_correo" | "cambio_contrasena_obligatorio" | "desbloqueo_usuario" | "rechazo_entrenamiento" | "solicitud_registro" | "aprobacion_registro" | "rechazo_registro" | "modificacion_entrenamiento" | "inicio_sesion_google" | "vinculacion_google" | "retencion_alertas";
         /** Evolution */
         Evolution: {
             model_type: components["schemas"]["ModelType"];
@@ -2339,7 +2339,7 @@ export interface components {
          * SettingKey
          * @enum {string}
          */
-        SettingKey: "lote_tamano_maximo_mb" | "lote_filas_maximas_qsvc" | "entrenamiento_tiempo_maximo_min" | "simulacion_tasa_maxima" | "alerta_ventana_agrupacion_min" | "notificacion_severidad_minima" | "notificacion_ventana_min" | "notificacion_correos_maximos_hora";
+        SettingKey: "lote_tamano_maximo_mb" | "lote_filas_maximas_qsvc" | "entrenamiento_tiempo_maximo_min" | "simulacion_tasa_maxima" | "alerta_ventana_agrupacion_min" | "notificacion_severidad_minima" | "notificacion_ventana_min" | "notificacion_correos_maximos_hora" | "alerta_retencion_dias" | "alerta_retencion_accion";
         /** SettingOut */
         SettingOut: {
             key: components["schemas"]["SettingKey"];

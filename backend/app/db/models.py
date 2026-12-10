@@ -888,6 +888,10 @@ class Alert(Base):
         CheckConstraint('"ocurrenciasAlerta" >= 1', name="ocurrencias"),
         CheckConstraint("\"familiaAlerta\" NOT IN ('Benigno', 'Ataque')", name="familia"),
         CheckConstraint('"fechaUltimaAlerta" >= "fechaCreacionAlerta"', name="ultima"),
+        CheckConstraint(
+            '"fechaAnonimizacionAlerta" IS NULL OR "estadoAlerta" = \'cerrada\'',
+            name="anonimizacion",
+        ),
         Index("ix_alerta_estado_fecha", "estadoAlerta", text('"fechaCreacionAlerta" DESC')),
         Index(
             "ix_alerta_agrupacion",
@@ -938,6 +942,8 @@ class Alert(Base):
     )
     closed_at: Mapped[datetime | None] = mapped_column("fechaCierreAlerta", TS)
     notified_at: Mapped[datetime | None] = mapped_column("fechaNotificacionAlerta", TS)
+    # Migration 0014: anonymized by the retention (None: not anonymized).
+    anonymized_at: Mapped[datetime | None] = mapped_column("fechaAnonimizacionAlerta", TS)
 
     assignee: Mapped[User | None] = relationship()
     flows: Mapped[list[AlertFlow]] = relationship(

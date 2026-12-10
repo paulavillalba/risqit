@@ -127,6 +127,8 @@ test("administrador: barra completa, configuración, modelos, usuarios, perfiles
   await expect(page.getByText("lote_tamano_maximo_mb")).toBeVisible();
   await expect(page.getByText("simulacion_tasa_maxima")).toBeVisible(); // the sensor's maximum rate
   await expect(page.getByText("notificacion_severidad_minima")).toBeVisible();
+  await expect(page.getByText("alerta_retencion_dias")).toBeVisible(); // item 12
+  await expect(page.getByText("alerta_retencion_accion")).toBeVisible();
   await expect(page.getByText("entrenamientos_maximos_usuario")).toHaveCount(0); // retired with the lab
   await expect(page.getByText("registro_usuarios")).toHaveCount(0); // no self-registration
   await navTo(page, "Modelos");

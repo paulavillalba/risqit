@@ -10,7 +10,7 @@ import { int } from "../lib/format";
 
 type Setting = Schemas["SettingOut"];
 
-/** Contract 5.0.0: the only setting whose value is a string. */
+/** Settings whose value is one of a few strings (contract 5.0.0 and migration 0014). */
 export const SEVERITY_KEY = "notificacion_severidad_minima";
 export const SEVERITY_OPTIONS: { id: string; label: string; hint: string }[] = [
   { id: "critica", label: "Crítica", hint: "Solo los tres modelos de acuerdo en la misma familia de ataque." },
@@ -19,8 +19,27 @@ export const SEVERITY_OPTIONS: { id: string; label: string; hint: string }[] = [
   { id: "baja", label: "Baja", hint: "Cualquier alerta (un solo modelo alcanza): puede ser mucho correo." },
 ];
 
+export const RETENTION_ACTION_KEY = "alerta_retencion_accion";
+export const RETENTION_OPTIONS: { id: string; label: string; hint: string }[] = [
+  {
+    id: "anonimizar",
+    label: "Anonimizar",
+    hint: "Quita las IPs, el responsable y el comentario del veredicto; la clase del veredicto y los atributos quedan para el reentrenamiento.",
+  },
+  { id: "eliminar", label: "Eliminar", hint: "Borra la alerta, sus flujos y su veredicto." },
+];
+const CHOICES: Record<string, { legend: string; options: typeof SEVERITY_OPTIONS; done: string }> = {
+  [SEVERITY_KEY]: { legend: "Severidad mínima que se notifica", options: SEVERITY_OPTIONS, done: "La severidad mínima notificada quedó" },
+  [RETENTION_ACTION_KEY]: {
+    legend: "Qué hacer con una alerta cerrada al vencer la retención",
+    options: RETENTION_OPTIONS,
+    done: "La acción de retención quedó",
+  },
+};
+
 export function settingText(s: Setting): string {
-  if (s.key === SEVERITY_KEY) return SEVERITY_OPTIONS.find((m) => m.id === s.value)?.label ?? String(s.value);
+  const choice = CHOICES[s.key];
+  if (choice) return choice.options.find((m) => m.id === s.value)?.label ?? String(s.value);
   return int(Number(s.value));
 }
 
@@ -42,7 +61,7 @@ export function SettingsPage() {
           <div className="card-titles">
             <h2>Parámetros</h2>
             <span className="card-subtitle">
-              sensor (tasa máxima), agrupación de alertas, notificaciones por correo y límites del lote
+              sensor (tasa máxima), agrupación y retención de alertas, notificaciones por correo y límites del lote
             </span>
           </div>
         </header>
@@ -95,13 +114,14 @@ export function SettingsPage() {
 function SettingForm({ setting, onClose, onDone }: { setting: Setting; onClose: () => void; onDone: (m: string) => void }) {
   const qc = useQueryClient();
   const [value, setValue] = useState(String(setting.value));
-  const isMode = setting.key === SEVERITY_KEY;
+  const choice = CHOICES[setting.key];
+  const isMode = choice !== undefined;
   const save = useMutation({
     mutationFn: () =>
       call(api.PUT("/api/config/settings", { body: { key: setting.key, value: isMode ? value : Number(value) } })),
     onSuccess: (saved) => {
       qc.invalidateQueries({ queryKey: ["settings"] });
-      onDone(isMode ? `La severidad mínima notificada quedó «${settingText(saved)}».` : `«${setting.description}» quedó en ${int(Number(value))}.`);
+      onDone(isMode ? `${choice.done} «${settingText(saved)}».` : `«${setting.description}» quedó en ${int(Number(value))}.`);
     },
   });
   return (
@@ -130,10 +150,10 @@ function SettingForm({ setting, onClose, onDone }: { setting: Setting; onClose: 
       >
         {isMode ? (
           <fieldset className="radio-list">
-            <legend className="field-label">Severidad mínima que se notifica</legend>
-            {SEVERITY_OPTIONS.map((m) => (
+            <legend className="field-label">{choice.legend}</legend>
+            {choice.options.map((m) => (
               <label key={m.id} className="radio-option">
-                <input type="radio" name="min-severity" value={m.id} checked={value === m.id} onChange={() => setValue(m.id)} />
+                <input type="radio" name={setting.key} value={m.id} checked={value === m.id} onChange={() => setValue(m.id)} />
                 <span>
                   <strong>{m.label}</strong>
                   <span className="hint">{m.hint}</span>

@@ -1293,3 +1293,24 @@ en la misma versión).
    `cambio_modelo_activo` suma `"reversion": true` cuando se vuelve a activar una versión que ya
    estuvo activa.
 
+## 28. Contrato 5.0.0, fase 2 (10/12/2026): retención de alertas
+
+Migración `0014` (`0014_alert_retention.py`). Sin tablas ni operaciones nuevas (**22 tablas**,
+**65 operaciones**, **10 parámetros**).
+
+1. **`enumClaveConfiguracion`** suma `alerta_retencion_dias` (365; de 0 a 3650; 0 = sin límite) y
+   `alerta_retencion_accion` (`anonimizar` por defecto, o `eliminar`), con sus filas en
+   `configuracion`.
+2. **`enumTipoEvento`** suma `retencion_alertas` (detalle: acción, días, alertas y flujos).
+3. **`alerta`**:
+
+| Columna | Tipo | NN | Por defecto / restricción |
+|---|---|:---:|---|
+| `fechaAnonimizacionAlerta` | timestamptz |  | cuándo la anonimizó la retención; `ck_alerta_anonimizacion`: solo en alertas `cerrada` |
+
+   Anonimizar: `alerta.ipOrigenAlerta` y `solicitud.ipOrigenSolicitud` / `ipDestinoSolicitud`
+   pasan a `0.0.0.0`, `alerta.idUsuario` y `veredicto.comentarioVeredicto` a NULL. Eliminar: se
+   borran las `solicitud` de la alerta y, en cascada, la alerta, `alertaSolicitud`, `veredicto` y
+   `clasificacion`. La bajada no puede quitar los valores agregados a los tipos enumerados
+   (PostgreSQL no lo permite); quita las filas y la columna.
+

@@ -213,8 +213,10 @@ def test_every_setting_has_bounds():
     from app.api.config import SETTING_BOUNDS
     from app.db.enums import SettingKey
 
-    # notificacion_severidad_minima (0012) is a string, validated against Severity instead.
-    assert set(SETTING_BOUNDS) | {SettingKey.NOTIFY_MIN_SEVERITY} == set(SettingKey)
+    # notificacion_severidad_minima (0012) and alerta_retencion_accion (0014) are strings,
+    # validated against their own choices instead.
+    strings = {SettingKey.NOTIFY_MIN_SEVERITY, SettingKey.ALERT_RETENTION_ACTION}
+    assert set(SETTING_BOUNDS) | strings == set(SettingKey)
 
 
 def test_pending_password_change_blocks_every_route_but_three(db_url, db):

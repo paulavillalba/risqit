@@ -196,6 +196,10 @@ servicio y la base de datos).
    multiclase activos sobre el tráfico simulado, en una ventana deslizante de 1.000 flujos
    (evaluación precuencial, Gama et al., 2014), con una línea en cada activación o reversión. La
    etiqueta del conjunto de datos de cada flujo simulado se usa **solo** para estas métricas.
+10. **Retención de alertas** (Configuración): una alerta **cerrada** hace más de
+    `alerta_retencion_dias` días (365 por defecto; 0 = sin límite) se anonimiza (sin IPs,
+    responsable ni comentario; queda la clase del veredicto) o se elimina, según
+    `alerta_retencion_accion`. El trabajador lo revisa una vez por día y lo audita.
 
 ### Correo (recuperación de contraseña)
 

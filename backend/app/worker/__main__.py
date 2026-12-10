@@ -24,7 +24,7 @@ from app.db.enums import EventType, ModelType, WorkerType
 from app.db.models import Model
 from app.db.session import get_engine
 from app.registry import mounts
-from app.services import audit, notifications
+from app.services import audit, notifications, retention
 from app.services import queues as lab_queues
 from app.worker import queue, runner
 from app.worker.runner import InferenceProcess, ModelRef
@@ -32,6 +32,7 @@ from app.worker.runner import InferenceProcess, ModelRef
 log = logging.getLogger("risqit.worker")
 NAME = "cuantico"
 DIGEST_EVERY = timedelta(seconds=30)  # alert digests (contract 5.0.0)
+RETENTION_EVERY = timedelta(hours=24)  # alert retention (migration 0014), also at startup
 
 
 def _audit_integrity(db: Session, version: str) -> None:
@@ -133,6 +134,7 @@ def run(
     warm = Warmer(inference)
     started = datetime.now(UTC)
     last_digest: datetime | None = None
+    last_retention: datetime | None = None
     with factory() as db:
         recovered = queue.recover(db)
     if recovered:
@@ -149,6 +151,11 @@ def run(
                         if sent := notifications.send_digest(db):
                             log.info("Resumen de alertas: %d alertas notificadas.", sent)
                     last_digest = datetime.now(UTC)
+                if last_retention is None or datetime.now(UTC) - last_retention >= RETENTION_EVERY:
+                    with factory() as db:
+                        if done := retention.apply(db):
+                            log.info("Retención de alertas: %s", done)
+                    last_retention = datetime.now(UTC)
                 busy = process_one(factory, inference, timeout_s)
                 if not busy:
                     warmed = warm(factory, timeout_s)
