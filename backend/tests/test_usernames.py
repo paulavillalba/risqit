@@ -71,7 +71,7 @@ def test_check_reports_format_and_uniqueness(db):
 
 
 def with_email(db, username: str) -> str:
-    make_user(db, username, "Investigador")
+    make_user(db, username, "Analista")
     address = synthetic_address()
     db.execute(update(User).where(User.username == username).values(email=address))
     db.commit()

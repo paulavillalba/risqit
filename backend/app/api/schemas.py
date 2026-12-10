@@ -74,6 +74,13 @@ class ClassificationOut(BaseModel):
     username: str
     test_flow_id: int | None
     true_label: TrafficClass | None
+    # Contract 5.0.0: a flow of the simulated stream (synthetic IPs; port and protocol only
+    # when the source data has them). Its dataset label is never returned (true_label null).
+    stream_flow_id: int | None = None
+    source_ip: str | None = None
+    destination_ip: str | None = None
+    destination_port: int | None = None
+    protocol: str | None = None
     results: list[ModelResult]
     disagreement: bool  # completed models predicted different classes
     features: dict[str, Any] | None = None

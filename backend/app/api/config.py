@@ -6,7 +6,7 @@ from sqlalchemy import select
 
 from app.api.deps import DB, require_permission
 from app.api.errors import errors
-from app.db.enums import EventType, ModelType, Permission, RegistrationMode, SettingKey, Task
+from app.db.enums import EventType, ModelType, Permission, SettingKey, Severity, Task
 from app.db.models import Model, Setting
 from app.registry.loader import ArtifactIntegrityError, ArtifactMissingError
 from app.registry.store import CLASSIFYING_TYPES, ActiveModels, get_store
@@ -29,15 +29,11 @@ Store = Annotated[ActiveModels, Depends(get_store)]
 SETTING_BOUNDS = {
     SettingKey.BATCH_MAX_MB: (1, 50),
     SettingKey.BATCH_MAX_QSVC_ROWS: (0, 10_000),
-    SettingKey.DATASET_MAX_MB: (1, 50),  # nginx accepts bodies up to 51 MB
-    SettingKey.DATASET_MIN_ATTRIBUTES: (2, 50),
-    SettingKey.DATASET_MAX_CLASSES: (2, 20),
-    SettingKey.DATASET_MIN_ROWS_PER_CLASS: (5, 1_000),  # 5-fold CV needs >= 5 per class
-    SettingKey.DATASET_MAX_TRAIN_ROWS: (50, 4_000),  # the experiment's largest size
-    SettingKey.DATASET_MAX_CLASSIFY_ROWS: (1, 50_000),
-    SettingKey.DATASET_RETENTION_DAYS: (1, 365),
     SettingKey.TRAINING_MAX_MINUTES: (5, 480),
-    SettingKey.TRAINING_MAX_PER_USER: (1, 20),
+    SettingKey.SIMULATION_MAX_RATE: (1, 20),
+    SettingKey.ALERT_GROUPING_MINUTES: (0, 60),  # 0: never group
+    SettingKey.NOTIFY_WINDOW_MINUTES: (1, 60),
+    SettingKey.NOTIFY_MAX_PER_HOUR: (1, 60),
 }
 
 
@@ -78,8 +74,8 @@ class SettingOut(BaseModel):
 class SettingChange(BaseModel):
     key: SettingKey
     value: int | str = Field(
-        description="Un entero dentro del rango de la clave; para `registro_usuarios`, "
-        "con_aprobacion, abierto o cerrado."
+        description="Un entero dentro del rango de la clave; para "
+        "`notificacion_severidad_minima`, critica, alta, media o baja."
     )
 
 
@@ -157,11 +153,11 @@ def get_settings_route(ctx: CanReadSettings, db: DB) -> list[SettingOut]:
 @router.put("/settings", response_model=SettingOut)
 def put_setting(body: SettingChange, request: Request, ctx: CanConfigure, db: DB) -> SettingOut:
     """Cambia un parámetro del sistema (validado por clave)."""
-    if body.key == SettingKey.REGISTRATION_MODE:
-        if body.value not in {m.value for m in RegistrationMode}:
+    if body.key == SettingKey.NOTIFY_MIN_SEVERITY:
+        if body.value not in {s.value for s in Severity}:
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
-                "El registro de usuarios tiene que ser con_aprobacion, abierto o cerrado.",
+                "La severidad mínima tiene que ser critica, alta, media o baja.",
             )
     else:
         if not isinstance(body.value, int) or isinstance(body.value, bool):

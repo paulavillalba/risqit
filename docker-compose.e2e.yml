@@ -13,10 +13,14 @@ services:
       # e2e always sends mail to Mailpit, whatever .env says (never a real inbox).
       MAIL_MODE: mailpit
       MAIL_RETRY_DELAYS: "[0.5, 0.5]"
-      # Never the installation's real Google client: the suite checks the button hidden without
-      # it (and simulates the configured answer in the browser).
-      GOOGLE_CLIENT_ID: ""
-      GOOGLE_CLIENT_SECRET: ""
+      # A SYNTHETIC stream written at startup by scripts/e2e.sh (app.cli synthetic-stream),
+      # never the real one: the throwaway stack does not mount data/stream.
+      STREAM_DIR: /tmp/e2e-stream
+    volumes: !override
+      - ./artifacts:/artifacts:ro
+      - ./results:/results:ro
+      - lab:/lab
+      - ./data/testset:/testset:ro
 
   mailpit:
     environment:

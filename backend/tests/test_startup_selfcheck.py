@@ -175,7 +175,7 @@ def test_fresh_clone_shows_the_reference_experiment_without_artifacts(
     assert all("solo con sus resultados" in STORE.unavailable[p] for p in PAIRS)
     assert rejections(db) == []
     # the dashboard works from the registered manifests and metrics
-    viewer = logged_in(db, "synthetic-reader", "Lector")
+    viewer = logged_in(db, "synthetic-reader", "Auditor")
     cond = viewer.get("/api/metrics/conditions").json()[0]
     summary = viewer.get(
         "/api/metrics/summary",

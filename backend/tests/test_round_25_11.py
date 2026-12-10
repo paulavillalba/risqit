@@ -21,7 +21,7 @@ def lock(username: str) -> None:
 
 def test_administrator_unlocks_a_locked_account_and_it_is_audited(db):
     admin = logged_in(db, "synthetic-admin")
-    target = make_user(db, "synthetic-locked", "Investigador")
+    target = make_user(db, "synthetic-locked", "Analista")
     assert admin.post(f"/api/users/{target.id}/unlock").status_code == 409  # not locked
     lock("synthetic-locked")
     assert login(new_client(), "synthetic-locked").status_code == 401  # even with the password
@@ -46,7 +46,7 @@ def test_administrator_unlocks_a_locked_account_and_it_is_audited(db):
 
 def test_the_counter_restarts_after_an_unlock(db):
     admin = logged_in(db, "synthetic-admin")
-    target = make_user(db, "synthetic-again", "Investigador")
+    target = make_user(db, "synthetic-again", "Analista")
     lock("synthetic-again")
     admin.post(f"/api/users/{target.id}/unlock")
     c = new_client()
@@ -56,8 +56,8 @@ def test_the_counter_restarts_after_an_unlock(db):
 
 
 def test_only_user_managers_can_unlock(db):
-    analyst = logged_in(db, "synthetic-analyst", "Investigador")
-    target = make_user(db, "synthetic-other", "Investigador")
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
+    target = make_user(db, "synthetic-other", "Analista")
     lock("synthetic-other")
     assert analyst.post(f"/api/users/{target.id}/unlock").status_code == 403
     db.expire_all()

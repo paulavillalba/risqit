@@ -2,7 +2,9 @@
 [--password-stdin]` and
 `python -m app.cli selfcheck [--wait SECONDS]` (startup self-check of the active models) and
 `python -m app.cli heartbeat {cuantico,entrenamiento} [--max-age SECONDS]` (Docker healthcheck
-of the quantum worker and the lab trainer).
+of the quantum worker and the trainer) and
+`python -m app.cli synthetic-stream [--rows N] [--out DIR]` (a SYNTHETIC simulated stream for the
+throwaway e2e stack; the real one comes from `make stream`).
 
 Creates the first user with the seeded "Administrador" profile. The password is asked twice
 interactively (or read from stdin for automation) and must pass the password policy. Since
@@ -152,6 +154,28 @@ def run_heartbeat(worker_type: WorkerType, max_age_s: float) -> int:
     return 0 if ok else 1
 
 
+def run_synthetic_stream(rows: int, out: str | None) -> int:
+    """Write a SYNTHETIC stream (tests and the throwaway e2e stack only) for the active
+    multiclass models' attributes, at STREAM_DIR or --out."""
+    from pathlib import Path
+
+    from app.db.enums import ModelType, Task
+    from app.registry.store import STORE
+    from app.sensor import synthetic
+    from app.services import models as model_service
+
+    with Session(get_engine(), expire_on_commit=False) as db:
+        model_service.load_active(db, STORE)
+    model = STORE.get(ModelType.RF, Task.MULTICLASS)
+    if model is None:
+        print("Error: no está cargado el Random Forest multiclase activo.", file=sys.stderr)
+        return 1
+    directory = Path(out or get_settings().stream_dir)
+    synthetic.write(directory, model.features, rows, stats=synthetic.scaler_stats(model.model_obj))
+    print(f"Tráfico SINTÉTICO de {rows} flujos escrito en {directory}.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="app.cli", description="Administración de RisQit")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -169,7 +193,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     beat.add_argument("worker_type", choices=[t.value for t in WorkerType])
     beat.add_argument("--max-age", type=float, default=90.0, help="antigüedad máxima del latido")
+    stream = sub.add_parser(
+        "synthetic-stream",
+        help="Escribe un tráfico simulado SINTÉTICO (solo pruebas y e2e; nunca CIC-IDS2017)",
+    )
+    stream.add_argument("--rows", type=int, default=2000)
+    stream.add_argument("--out", default=None, help="carpeta (por defecto STREAM_DIR)")
     args = parser.parse_args(argv)
+    if args.command == "synthetic-stream":
+        return run_synthetic_stream(args.rows, args.out)
     if args.command == "selfcheck":
         return run_selfcheck(args.wait)
     if args.command == "heartbeat":

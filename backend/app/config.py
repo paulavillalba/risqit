@@ -91,6 +91,9 @@ class Settings(BaseSettings):
     # Common test set (contract 2.4.0): test.parquet and schema.json only, read-only, verified
     # against the active models' manifests before use. Empty directory = attributes unavailable.
     testset_dir: str = "/testset"
+    # The simulated stream (contract 5.0.0): stream.parquet + stream.json written by `make
+    # stream`, read-only. Never the common test set (checked before use).
+    stream_dir: str = "/stream"
 
     # Outgoing mail (password recovery and the test email). MAIL_MODE=smtp uses the real server
     # below (e.g. Gmail with an app password); MAIL_MODE=mailpit uses the local Mailpit catcher
@@ -108,15 +111,6 @@ class Settings(BaseSettings):
     mail_timeout_seconds: float = 20.0
     # Seconds to wait before each retry (3 attempts in all); tests shorten them.
     mail_retry_delays: list[float] = [3.0, 10.0]
-
-    # "Continuar con Google" (OpenID Connect, contract 3.2.0): offered only when both are set
-    # (README, «Iniciar sesión con Google»). Secrets live only in .env.
-    google_client_id: str = ""
-    google_client_secret: str = ""
-
-    @property
-    def google_enabled(self) -> bool:
-        return bool(self.google_client_id.strip() and self.google_client_secret.strip())
 
     @field_validator("public_origin")
     @classmethod

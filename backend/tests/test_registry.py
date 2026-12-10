@@ -205,7 +205,7 @@ def test_switch_rejections(registry, db):
 
 
 def test_only_configurers_can_switch_or_scan(registry, db):
-    analyst = logged_in(db, "synthetic-analyst", "Investigador")
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
     assert analyst.get("/api/config/active").status_code == 200
     assert (
         analyst.put(
@@ -238,7 +238,7 @@ def test_scan_route(registry, db):
 
 
 def test_models_list_and_detail(registry, db):
-    viewer = logged_in(db, "synthetic-auditor", "Lector")
+    viewer = logged_in(db, "synthetic-auditor", "Auditor")
     all_models = viewer.get("/api/models").json()
     assert len(all_models) == 16
     qsvc = viewer.get("/api/models", params={"model_type": "qsvc", "task": "binaria"}).json()
@@ -250,7 +250,7 @@ def test_models_list_and_detail(registry, db):
 
 
 def test_metrics_summary(registry, db):
-    viewer = logged_in(db, "synthetic-analyst", "Investigador")
+    viewer = logged_in(db, "synthetic-analyst", "Analista")
     r = viewer.get("/api/metrics/summary", params={"task": "binaria", "size": 4000, "prop": 0.2})
     assert r.status_code == 200
     body = r.json()
@@ -281,7 +281,7 @@ def test_metrics_summary(registry, db):
 
 
 def test_metrics_grid_curves_conditions(registry, db):
-    viewer = logged_in(db, "synthetic-analyst", "Investigador")
+    viewer = logged_in(db, "synthetic-analyst", "Analista")
     grid = viewer.get("/api/metrics/grid", params={"task": "binaria"}).json()
     assert len(grid) == 8 and all(p["repetitions"]["value"] == 0.5 for p in grid)
     size_curve = viewer.get(
@@ -297,7 +297,7 @@ def test_metrics_grid_curves_conditions(registry, db):
 
 
 def test_metric_detail_and_importance(registry, db):
-    viewer = logged_in(db, "synthetic-analyst", "Investigador")
+    viewer = logged_in(db, "synthetic-analyst", "Analista")
     d = viewer.get("/api/metrics/xgb-multiclass_n4000_p50-synthetic").json()
     assert d["confusion_matrix"]["labels"][0] == "Benigno"
     assert {c["traffic_class"] for c in d["per_class"]} >= {"Benigno"}
@@ -313,7 +313,7 @@ def test_metric_detail_and_importance(registry, db):
 
 def test_settings(registry, db):
     admin = logged_in(db, "synthetic-admin")
-    analyst = logged_in(db, "synthetic-analyst", "Investigador")
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
     assert {s["key"] for s in analyst.get("/api/config/settings").json()} == {
         k.value for k in SettingKey
     }

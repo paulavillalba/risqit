@@ -48,6 +48,10 @@ services:
       # data/processed/ (the pool is never mounted). Verified against the active models'
       # manifests before use (contract 2.4.0).
       - ./data/testset:/testset:ro
+      # The simulated stream (contract 5.0.0): stream.parquet + stream.json written by `make
+      # stream` (pool without the common test set and without any training subsample). Checked
+      # again before use: no flow of the common test set is ever streamed.
+      - ./data/stream:/stream:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3).status == 200 else 1)"]
       interval: 10s

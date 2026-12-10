@@ -69,7 +69,7 @@ def _results(db, request_id):
 
 
 def test_end_to_end_minimal_qsvc(registry, db, db_url):
-    analyst = logged_in(db, "synthetic-analyst", "Investigador")
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
     body, x = _manual(analyst, task="multiclase")
     factory, proc = _factory(db_url), _proc()
     assert worker.process_one(factory, proc, 30) is True
@@ -84,7 +84,7 @@ def test_end_to_end_minimal_qsvc(registry, db, db_url):
 
 
 def test_worker_failure_never_affects_classical_results(registry, db, db_url):
-    analyst = logged_in(db, "synthetic-analyst", "Investigador")
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
     body, _ = _manual(analyst)
     before = {
         t: (r.state, r.predicted_class, r.score)
@@ -111,7 +111,7 @@ def test_worker_failure_never_affects_classical_results(registry, db, db_url):
 
 
 def test_timeout_kills_the_child_and_requeues(registry, db, db_url):
-    analyst = logged_in(db, "synthetic-analyst", "Investigador")
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
     body, _ = _manual(analyst)
     t0 = time.perf_counter()
     worker.process_one(_factory(db_url), _proc(sleepy), 0.5)
@@ -122,7 +122,7 @@ def test_timeout_kills_the_child_and_requeues(registry, db, db_url):
 
 
 def test_crashed_child_is_reported(registry, db, db_url):
-    analyst = logged_in(db, "synthetic-analyst", "Investigador")
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
     body, _ = _manual(analyst)
     worker.process_one(_factory(db_url), _proc(crash), 10)
     qsvc = _results(db, body["request_id"])[ModelType.QSVC]
@@ -135,7 +135,7 @@ def test_worker_verifies_the_artifact_hash(db_url, db, artifact_dirs, monkeypatc
     artifacts, results = artifact_dirs
     point_registry(monkeypatch, artifacts, results)
     start_registry()
-    analyst = logged_in(db, "synthetic-analyst", "Investigador")
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
     body, _ = _manual(analyst)
     path = artifacts / "qsvc-binary_n4000_p20-synthetic" / "model.joblib"
     path.write_bytes(path.read_bytes() + b"\0")  # tampered after the API loaded it
@@ -151,7 +151,7 @@ def test_worker_verifies_the_artifact_hash(db_url, db, artifact_dirs, monkeypatc
 
 
 def test_two_workers_never_take_the_same_job(registry, db, db_url):
-    analyst = logged_in(db, "synthetic-analyst", "Investigador")
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
     _manual(analyst, 0)
     _manual(analyst, 1)
     engine = create_engine(db_url)
@@ -188,7 +188,7 @@ def _claim_stmt():
 
 
 def test_concurrent_claims_through_the_queue_module(registry, db, db_url):
-    analyst = logged_in(db, "synthetic-analyst", "Investigador")
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
     for i in range(4):
         _manual(analyst, i)
     factory, taken, barrier = _factory(db_url), [], threading.Barrier(4)
@@ -208,7 +208,7 @@ def test_concurrent_claims_through_the_queue_module(registry, db, db_url):
 
 
 def test_recovery_on_startup(registry, db, db_url):
-    analyst = logged_in(db, "synthetic-analyst", "Investigador")
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
     first, _ = _manual(analyst, 0)
     second, _ = _manual(analyst, 1)
     ids = [_results(db, r["request_id"])[ModelType.QSVC].id for r in (first, second)]
@@ -233,7 +233,7 @@ def test_recovery_on_startup(registry, db, db_url):
 
 
 def test_loop_processes_until_stopped(registry, db, db_url):
-    analyst = logged_in(db, "synthetic-analyst", "Investigador")
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
     body, _ = _manual(analyst)
     stop = threading.Event()
     thread = threading.Thread(
@@ -253,7 +253,7 @@ def test_loop_processes_until_stopped(registry, db, db_url):
 def test_kernel_cache_is_built_once_and_dropped_on_restart(registry, db, db_url):
     """The second job of the same model reuses the cached states; after a timeout restart the
     cache is rebuilt; and every cached prediction equals the uncached one."""
-    analyst = logged_in(db, "synthetic-analyst", "Investigador")
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
     factory, proc = _factory(db_url), _proc()
     model = STORE.get(ModelType.QSVC, Task.BINARY)
     hits = []
@@ -282,7 +282,7 @@ def test_active_qsvc_models_are_warmed(registry, db, db_url):
     warmed = warmer(factory, 30)
     assert set(warmed) == {"qsvc-binary_n4000_p20-synthetic", "qsvc-multiclass_n4000_p50-synthetic"}
     assert warmer(factory, 30) == []  # already built: nothing to do until the active model changes
-    analyst = logged_in(db, "synthetic-analyst", "Investigador")
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
     _manual(analyst)
     assert proc.run(_claim_job(factory), 30).cache_hit is True
     admin = logged_in(db, "synthetic-admin")

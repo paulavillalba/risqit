@@ -170,3 +170,9 @@ def summarize(
                 bucket = counts.setdefault(by_id[c.model_id], {})
                 bucket[c.predicted_class.value] = bucket.get(c.predicted_class.value, 0) + 1
     return counts
+
+
+# Shared with the simulated stream (app.services.simulation).
+classic = _classic
+done = _done
+failed = _failed

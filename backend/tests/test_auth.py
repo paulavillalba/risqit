@@ -18,18 +18,18 @@ def events(db, event_type: EventType) -> list[AuditEvent]:
 
 
 def test_login_sets_hardened_cookie_and_stores_only_the_token_hash(client, db):
-    make_user(db, "synthetic-ana", "Investigador")
+    make_user(db, "synthetic-ana", "Analista")
     response = login(client, "Synthetic-Ana ")  # usernames are case- and space-insensitive
     assert response.status_code == 200
     body = response.json()
     assert body["username"] == "synthetic-ana"
-    assert body["profile"]["name"] == "Investigador"
-    assert body["permissions"] == [  # replanteo 01/12 (docs/db-schema.md, section 22)
+    assert body["profile"]["name"] == "Analista"
+    assert body["permissions"] == [  # contract 5.0.0 (docs/db-schema.md, section 26)
         "clasificar_flujos",
-        "entrenar_modelos",
-        "gestionar_conjuntos_datos",
+        "gestionar_alertas",
+        "ver_alertas",
+        "ver_estado_sistema",
         "ver_historial",
-        "ver_laboratorio",
         "ver_panel",
     ]
     cookie = response.headers["set-cookie"]
@@ -140,7 +140,7 @@ def test_inactive_user_cannot_log_in(client, db):
 
 
 def test_deactivated_user_loses_open_sessions(client, db):
-    user = make_user(db, "synthetic-juan", "Investigador")
+    user = make_user(db, "synthetic-juan", "Analista")
     login(client, "synthetic-juan")
     db.execute(update(User).where(User.id == user.id).values(active=False))
     db.commit()

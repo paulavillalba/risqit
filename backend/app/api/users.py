@@ -19,7 +19,6 @@ from app.services import (
     fullname,
     guard,
     recovery,
-    registration,
     usernames,
 )
 from app.services.auth import AuthContext
@@ -39,8 +38,7 @@ class UserProfile(BaseModel):
 class UserOut(BaseModel):
     id: int
     username: str = Field(
-        description="Nombre de usuario. En una solicitud pendiente es el propuesto por la regla "
-        "(apellido + inicial), reservado hasta que se apruebe."
+        description="Nombre de usuario (lo propone RisQit: apellido + inicial; editable al crear)."
     )
     given_names: str | None = Field(description="Nombre(s).")
     surnames: str | None = Field(description="Apellido(s).")
@@ -58,37 +56,10 @@ class UserOut(BaseModel):
         description="Tiene que elegir su contraseña en el próximo ingreso (la puso un "
         "administrador).",
     )
-    state: UserState = Field(
-        default=UserState.ACTIVE,
-        description="pendiente (autorregistro que espera aprobación; pestaña «Solicitudes»), "
-        "activo o rechazado. Solo una cuenta activa puede activarse e iniciar sesión.",
-    )
-    registration_reason: str | None = Field(
-        default=None,
-        description="Para qué va a usar la plataforma (solo cuentas autorregistradas).",
-    )
-    rejection_reason: str | None = Field(
-        default=None, description="Motivo del rechazo, si quien rechazó lo escribió."
-    )
-    google: bool = Field(
-        default=False, description="Inicia sesión con Google (cuenta creada o vinculada)."
-    )
     has_password: bool = Field(
         default=True,
-        description="Tiene contraseña local (false: cuenta creada con Google; la recuperación "
-        "no se aplica).",
-    )
-
-
-class ApproveRequest(BaseModel):
-    profile_id: int | None = Field(
-        default=None, description="Perfil de la cuenta; si se omite, Investigador."
-    )
-    username: str | None = Field(
-        default=None,
-        max_length=100,
-        description="Nombre de usuario que confirma quien aprueba (contrato 4.0.0); si se omite, "
-        "queda el reservado al registrarse. Mismo formato y único.",
+        description="Tiene contraseña local (false solo en cuentas creadas con el inicio de sesión "
+        "con Google, retirado en el contrato 5.0.0; la recuperación no se aplica).",
     )
 
 
@@ -100,14 +71,6 @@ class UsernameCheck(BaseModel):
     username: str = Field(description="El nombre normalizado (minúsculas, sin espacios).")
     ok: bool
     message: str | None = Field(default=None, description="Por qué no se puede usar.")
-
-
-class RejectRequest(BaseModel):
-    reason: str | None = Field(
-        default=None,
-        max_length=2000,
-        description="Motivo opcional (hasta 500 caracteres); va en el correo al solicitante.",
-    )
 
 
 class RecoverySent(BaseModel):
@@ -168,10 +131,6 @@ def _out(user: User, last_login: datetime | None = None) -> UserOut:
         created_at=user.created_at,
         last_login_at=last_login,
         must_change_password=user.must_change_password,
-        state=user.state,
-        registration_reason=user.registration_reason,
-        rejection_reason=user.rejection_reason,
-        google=user.google_subject is not None,
         has_password=user.password_hash is not None,
     )
 
@@ -215,7 +174,7 @@ def username_suggestion(
 ) -> UsernameSuggestion:
     """Nombre de usuario que propone la regla (contrato 4.0.0): primer apellido + inicial del
     primer nombre; si está en uso, + inicial del segundo nombre; si sigue en uso, 2, 3… Sin
-    tildes ni espacios. `exclude_id`: la cuenta que se aprueba (su nombre reservado no cuenta)."""
+    tildes ni espacios. `exclude_id`: una cuenta cuyo nombre no cuenta como ocupado."""
     try:
         given, family = fullname.normalize_names(given_names, surnames)
     except fullname.FullNameError as exc:
@@ -379,7 +338,8 @@ def update_user(
     if body.active and not user.active and user.state != UserState.ACTIVE:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "La cuenta no está aprobada: aprobala desde «Solicitudes» para activarla.",
+            "La cuenta viene del autorregistro retirado y nunca se aprobó: no se puede activar. "
+            "Creá una cuenta nueva.",
         )
     deactivated = body.active is False and user.active
     if body.active is not None and body.active != user.active:
@@ -454,9 +414,7 @@ def send_recovery(user_id: int, request: Request, ctx: CanManageUsers, db: DB) -
     if user.password_hash is None:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "La cuenta entra con Google y no tiene contraseña local: no hay nada que recuperar. "
-            "Si perdió el acceso a Google, podés ponerle una contraseña con «Restablecer "
-            "contraseña».",
+            "La cuenta no tiene contraseña local: ponele una con «Restablecer contraseña».",
         )
     job = recovery.request_recovery(db, user.username, request, by_admin=ctx.user.id)
     if job is None:
@@ -476,56 +434,3 @@ def _get_user(db: Session, user_id: int) -> User:
     if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "El usuario no existe.")
     return user
-
-
-@router.post("/{user_id}/approve", response_model=UserOut, responses=errors(404, 409, 422))
-def approve_user(
-    user_id: int, body: ApproveRequest, request: Request, ctx: CanManageUsers, db: DB
-) -> UserOut:
-    """Aprueba una solicitud de cuenta (pendiente, o una rechazada antes) con el perfil elegido
-    (Investigador si se omite) y el nombre de usuario que confirma quien aprueba (el propuesto,
-    o uno editado: mismo formato y único, si no 422/409): la cuenta queda activa y se le avisa
-    por correo con su usuario y que puede entrar con él o con su correo. Solo perfiles
-    con permisos que quien aprueba ya tiene. Queda auditado (`aprobacion_registro`)."""
-    guard.lock(db)
-    user = _get_user(db, user_id)
-    if user.state == UserState.ACTIVE:
-        raise HTTPException(status.HTTP_409_CONFLICT, "La cuenta ya está aprobada.")
-    if body.profile_id is None:
-        default = registration.default_profile(db)
-        if default is None:
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT,
-                "El perfil Investigador no existe o está desactivado: elegí otro perfil.",
-            )
-        profile_id = default.id
-    else:
-        profile_id = body.profile_id
-    profile = _assignable_profile(db, profile_id, ctx)
-    username = None
-    if body.username is not None:
-        username = auth.normalize_username(body.username)
-        problem = usernames.check(db, username, exclude_id=user.id)
-        if problem == usernames.TAKEN_ERROR:
-            raise HTTPException(status.HTTP_409_CONFLICT, problem)
-        if problem is not None:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, problem)
-    registration.approve(db, user, profile, actor=ctx.user.id, request=request, username=username)
-    return _out(user, _last_logins(db).get(user.id))
-
-
-@router.post("/{user_id}/reject", response_model=UserOut, responses=errors(404, 409, 422))
-def reject_user(
-    user_id: int, body: RejectRequest, request: Request, ctx: CanManageUsers, db: DB
-) -> UserOut:
-    """Rechaza una solicitud pendiente, con un motivo opcional que se le envía por correo. La
-    cuenta se conserva (el nombre y el correo siguen reservados) y puede aprobarse más tarde.
-    Queda auditado (`rechazo_registro`)."""
-    user = _get_user(db, user_id)
-    if user.state != UserState.PENDING:
-        raise HTTPException(status.HTTP_409_CONFLICT, "La cuenta no tiene una solicitud pendiente.")
-    try:
-        registration.reject(db, user, body.reason, actor=ctx.user.id, request=request)
-    except registration.RegistrationError as exc:
-        raise HTTPException(exc.status, str(exc)) from exc
-    return _out(user, _last_logins(db).get(user.id))

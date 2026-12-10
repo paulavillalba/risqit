@@ -1,7 +1,8 @@
 """Quantum worker entry point: `python -m app.worker` (same image as the API).
 
 Loop: recover jobs left `en_proceso`, then claim one `pendiente` QSVC job at a time and run it in
-the long-lived inference process with a 60 s limit (3 attempts, then `fallido`). The QSVC kernel
+the long-lived inference process with a 60 s limit (3 attempts, then `fallido`). Every 30 s it
+also sends the alert digest by email (contract 5.0.0, app.services.notifications). The QSVC kernel
 cache of the active models is warmed at startup and whenever the active model changes. The
 worker only ever writes the claimed QSVC row, so its failures cannot affect classical results
 (RNF-04).
@@ -23,14 +24,14 @@ from app.db.enums import EventType, ModelType, WorkerType
 from app.db.models import Model
 from app.db.session import get_engine
 from app.registry import mounts
-from app.services import audit, datasets
+from app.services import audit, notifications
 from app.services import queues as lab_queues
 from app.worker import queue, runner
 from app.worker.runner import InferenceProcess, ModelRef
 
 log = logging.getLogger("risqit.worker")
 NAME = "cuantico"
-PURGE_EVERY = timedelta(days=1)  # daily retention purge of lab datasets (also at startup)
+DIGEST_EVERY = timedelta(seconds=30)  # alert digests (contract 5.0.0)
 
 
 def _audit_integrity(db: Session, version: str) -> None:
@@ -131,7 +132,7 @@ def run(
     inference = InferenceProcess(artifacts_dir or get_settings().artifacts_dir, target)
     warm = Warmer(inference)
     started = datetime.now(UTC)
-    last_purge: datetime | None = None
+    last_digest: datetime | None = None
     with factory() as db:
         recovered = queue.recover(db)
     if recovered:
@@ -143,11 +144,11 @@ def run(
             try:
                 with factory() as db:
                     lab_queues.heartbeat(db, NAME, WorkerType.QUANTUM, started)
-                if last_purge is None or datetime.now(UTC) - last_purge >= PURGE_EVERY:
+                if last_digest is None or datetime.now(UTC) - last_digest >= DIGEST_EVERY:
                     with factory() as db:
-                        if purged := datasets.purge_expired(db):
-                            log.info("Purga por retención: conjuntos %s", purged)
-                    last_purge = datetime.now(UTC)
+                        if sent := notifications.send_digest(db):
+                            log.info("Resumen de alertas: %d alertas notificadas.", sent)
+                    last_digest = datetime.now(UTC)
                 busy = process_one(factory, inference, timeout_s)
                 if not busy:
                     warmed = warm(factory, timeout_s)

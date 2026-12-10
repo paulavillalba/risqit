@@ -1,7 +1,7 @@
 """Historial de clasificaciones.
 
-Visibility (replanteo 01/12): each user sees the requests they made; a profile with
-`ver_todos_los_experimentos` sees everyone's (same rule as the lab trainings)."""
+Visibility (contract 5.0.0): the history is shared, like an IDS's log: whoever has "ver
+historial" sees every request, including the flows of the simulated stream (origin `sensor`)."""
 
 from datetime import datetime
 from typing import Annotated
@@ -65,7 +65,8 @@ def _disagreement():
 
 
 def _known_label():
-    return ClassificationRequest.true_label.is_not(None)
+    R = ClassificationRequest
+    return R.true_label.is_not(None) & (R.origin != FlowOrigin.SENSOR)
 
 
 def _pending_qsvc():
@@ -81,13 +82,9 @@ def _pending_qsvc():
     )
 
 
-def _sees_all(ctx: AuthContext) -> bool:
-    return Permission.VIEW_ALL_EXPERIMENTS.value in ctx.permissions
-
-
 def _filters(ctx: AuthContext, from_, to, model, origin, label, disagreement=None):
     R = ClassificationRequest
-    filters = [] if _sees_all(ctx) else [R.user_id == ctx.user.id]
+    filters = [R.origin != FlowOrigin.SIMULATION]  # the retired test-set replay (0008)
     if disagreement is not None:
         filters.append(_disagreement() if disagreement else ~_disagreement())
     if from_ is not None:
@@ -125,8 +122,8 @@ def history(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> HistoryPage:
-    """Historial de solicitudes, de la más reciente a la más vieja: las propias, o las de todos
-    los usuarios con "ver todos los experimentos".
+    """Historial de solicitudes de todos los usuarios y del tráfico simulado (origen `sensor`),
+    de la más reciente a la más vieja.
 
     `model` y `label` filtran por resultado: solicitudes en las que ese modelo (o cualquiera,
     si no se indica) predijo esa clase. `disagreement=true` deja solo los desacuerdos entre

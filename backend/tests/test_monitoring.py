@@ -19,7 +19,7 @@ def test_system_status(registry, db):
         .values(heartbeat_at=datetime.now(UTC) - timedelta(minutes=5))
     )
     db.commit()
-    analyst = logged_in(db, "synthetic-analyst", "Investigador")
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
     analyst.post(
         "/api/classify/manual", json={"task": "binaria", "csv_row": "0.1,0.2,0.3,0.4,0.5,0.6"}
     )
@@ -34,6 +34,6 @@ def test_system_status(registry, db):
     times = {t["model_type"]: t for t in status["times_last_24h"]}
     assert times["rf"]["classifications"] == 1 and times["qsvc"]["classifications"] == 0
     assert "simulation_running" not in status  # live simulation removed (0008)
-    assert analyst.get("/api/system/status").status_code == 403  # Investigador: no status page
-    reader = logged_in(db, "synthetic-reader", "Lector")
-    assert reader.get("/api/system/status").status_code == 403  # Lector: no status page
+    assert analyst.get("/api/system/status").status_code == 200  # Analista (5.0.0): status page
+    reader = logged_in(db, "synthetic-reader", "Auditor")
+    assert reader.get("/api/system/status").status_code == 200  # Auditor (5.0.0): status page

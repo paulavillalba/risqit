@@ -1,5 +1,7 @@
-"""FastAPI application. Serves the reference experiment's pre-trained models; it never trains
-(the lab's user trainings run in the `trainer` service)."""
+"""FastAPI application: the console and detection engine of the RisQit NIDS (contract 5.0.0).
+
+It serves the reference experiment's pre-trained models, runs the simulated stream (sensor) and
+keeps alerts, verdicts and the audit log. It never trains."""
 
 import logging
 import os
@@ -14,17 +16,18 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api import (
+    alerts,
     audit,
     auth,
     classify,
     config,
     health,
     history,
-    lab,
     metrics,
     models,
     monitoring,
     profiles,
+    soc,
     users,
 )
 from app.api.deps import CodedHTTPError
@@ -134,10 +137,6 @@ async def lifespan(_: FastAPI):
     if settings.registry_autoload:
         configure_logging()
         log.info("Orígenes permitidos: %s", ", ".join(settings.allowed_origins))
-        log.info(
-            "Inicio de sesión con Google: %s",
-            "configurado" if settings.google_enabled else "no configurado (botón oculto)",
-        )
         selfcheck.clear_status()  # a report from a previous run never passes the self-check
         if start_registry() and settings.mount_restart_seconds > 0:
             _restart_for_mounts(settings.mount_restart_seconds)
@@ -146,10 +145,11 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="RisQit API",
-    version="4.0.0",  # frozen contract (docs/openapi.json)
+    version="5.0.0",  # frozen contract (docs/openapi.json)
     description=(
-        "Plataforma de experimentación para comparar clasificadores clásicos y cuánticos "
-        "simulados en la detección de intrusiones de red (CIC-IDS2017)."
+        "Sistema de detección de intrusiones de red (NIDS) con aprendizaje automático: un "
+        "sensor de tráfico simulado (CIC-IDS2017), un motor de detección con Random Forest, "
+        "XGBoost y un QSVC simulado, alertas con triaje y notificaciones (NIST SP 800-94)."
     ),
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
@@ -164,7 +164,8 @@ ROUTERS = (
         for m in (health, auth, users, profiles, audit, models, config, metrics, classify, history)
     ),
     monitoring.router,
-    lab.router,
+    alerts.router,
+    soc.router,
 )
 
 origin.install(app)

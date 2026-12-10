@@ -62,7 +62,7 @@ def test_every_export_in_both_formats_is_audited(registry, db):
 
 
 def test_dashboard_summary_csv_is_readable(registry, db):
-    viewer = logged_in(db, "synthetic-analyst", "Investigador")
+    viewer = logged_in(db, "synthetic-analyst", "Analista")
     r = viewer.get("/api/metrics/summary/export.csv?task=binaria&size=4000&prop=0.2")
     frame = pd.read_csv(io.StringIO(r.text.lstrip("﻿")), sep=";", decimal=",")
     assert list(frame["Modelo"]) == [
@@ -152,7 +152,7 @@ def test_fingerprint_is_the_experiments():
 
 
 def test_flow_detail_shows_the_verified_attributes(registry, db):
-    analyst = logged_in(db, "synthetic-analyst", "Investigador")
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
     r = analyst.get("/api/test-flows/3", params={"task": "binaria"})
     assert r.status_code == 200
     body = r.json()
@@ -165,7 +165,7 @@ def test_flow_detail_shows_the_verified_attributes(registry, db):
     assert analyst.get("/api/test-flows/99999", params={"task": "binaria"}).status_code == 404
     attrs = analyst.get("/api/classify/attributes", params={"task": "multiclase"}).json()
     assert attrs["features"] == FEATURES
-    auditor = logged_in(db, "synthetic-auditor", "Lector")
+    auditor = logged_in(db, "synthetic-auditor", "Auditor")
     assert auditor.get("/api/test-flows/3", params={"task": "binaria"}).status_code == 403
 
 
@@ -191,7 +191,7 @@ def test_a_test_set_that_does_not_match_the_manifests_is_not_shown(
     start_registry()
     with pytest.raises(TestSetUnavailableError):
         TESTSET.get(STORE)
-    analyst = logged_in(db, "synthetic-analyst", "Investigador")
+    analyst = logged_in(db, "synthetic-analyst", "Analista")
     body = analyst.get("/api/test-flows/1", params={"task": "binaria"}).json()
     assert body["attributes"] is None and body["attributes_unavailable"]
     # Classification itself is never blocked by the attributes.
@@ -215,7 +215,6 @@ def test_shared_formatter_shows_argentina_time_regardless_of_server_zone(monkeyp
 
 def test_total_training_time_adds_search_final_fit_and_final_kernel():
     """27/11: «Entrenamiento (total)» = CV search + final fit (+ QSVC final kernel). Synthetic."""
-    from app.api.lab import _final_fit_s
     from app.api.metrics import Times, total_train_s
     from app.api.schemas import MetricValue
 
@@ -226,5 +225,3 @@ def test_total_training_time_adds_search_final_fit_and_final_kernel():
     )
     assert total_train_s(times) == 12.5
     assert total_train_s(Times(cv_search_s=MetricValue(value=10.0))) is None
-    assert _final_fit_s({"train_s": 0.5, "train_kernel_s": None}) == 0.5
-    assert _final_fit_s({"train_s": 0.5, "train_kernel_s": 2.0}) == 2.5

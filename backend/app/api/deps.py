@@ -26,17 +26,6 @@ PUBLIC_ROUTES = {
     # Password recovery (contract 2.4.0): generic answers, rate-limited, audited.
     ("POST", "/api/auth/recovery"),
     ("POST", "/api/auth/reset"),
-    # Self-registration (contract 3.1.0): the mode (to show "Crear cuenta") and the form;
-    # rate-limited per IP and audited, 403 when the installation closed it.
-    ("GET", "/api/auth/registration"),
-    ("POST", "/api/auth/register"),
-    # "Continuar con Google" (contract 3.2.0): the redirect to Google, its callback (state,
-    # PKCE and the ID token are verified), the identity waiting in this browser and the
-    # sign-up that only asks for the reason. 404 when it is not configured.
-    ("GET", "/api/auth/google/start"),
-    ("GET", "/api/auth/google/callback"),
-    ("GET", "/api/auth/google/pending"),
-    ("POST", "/api/auth/google/register"),
 }
 GUARD_MARK = "__risqit_guard__"
 

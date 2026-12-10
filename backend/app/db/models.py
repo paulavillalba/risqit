@@ -38,6 +38,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 from app.db.enums import (
     PG_ENUM_NAMES,
+    AlertState,
     DatasetPurpose,
     DeletionReason,
     EventType,
@@ -47,6 +48,7 @@ from app.db.enums import (
     MetricScope,
     ModelType,
     SettingKey,
+    Severity,
     Task,
     TrafficClass,
     UserState,
@@ -256,6 +258,10 @@ class User(Base):
     # welcome is offered on the next login).
     google_subject: Mapped[str | None] = mapped_column("sujetoGoogleUsuario", Text, unique=True)
     tour_completed_at: Mapped[datetime | None] = mapped_column("fechaRecorridoUsuario", TS)
+    # Contract 5.0.0 (migration 0012): alert digests by email (only with "gestionar alertas").
+    notifications: Mapped[bool] = mapped_column(
+        "notificacionesUsuario", Boolean, nullable=False, server_default=text("false")
+    )
 
     profile: Mapped[Profile] = relationship(lazy="joined", innerjoin=True)
 
@@ -398,14 +404,38 @@ class ClassificationRequest(Base):
         CheckConstraint(
             """("origenSolicitud" IN ('prueba', 'simulacion')
                  AND "codigoPruebaSolicitud" IS NOT NULL AND "etiquetaRealSolicitud" IS NOT NULL
-                 AND "atributosSolicitud" IS NULL AND "loteSolicitud" IS NULL)
+                 AND "atributosSolicitud" IS NULL AND "loteSolicitud" IS NULL
+                 AND "codigoFlujoSolicitud" IS NULL)
             OR ("origenSolicitud" = 'manual'
                  AND "codigoPruebaSolicitud" IS NULL AND "etiquetaRealSolicitud" IS NULL
-                 AND "atributosSolicitud" IS NOT NULL AND "loteSolicitud" IS NULL)
+                 AND "atributosSolicitud" IS NOT NULL AND "loteSolicitud" IS NULL
+                 AND "codigoFlujoSolicitud" IS NULL)
             OR ("origenSolicitud" = 'lote'
                  AND "codigoPruebaSolicitud" IS NULL AND "etiquetaRealSolicitud" IS NULL
-                 AND "atributosSolicitud" IS NOT NULL AND "loteSolicitud" IS NOT NULL)""",
+                 AND "atributosSolicitud" IS NOT NULL AND "loteSolicitud" IS NOT NULL
+                 AND "codigoFlujoSolicitud" IS NULL)
+            OR ("origenSolicitud" = 'sensor'
+                 AND "codigoPruebaSolicitud" IS NULL AND "codigoFlujoSolicitud" IS NOT NULL
+                 AND "etiquetaRealSolicitud" IS NOT NULL
+                 AND "atributosSolicitud" IS NOT NULL AND "loteSolicitud" IS NULL)""",
             name="origen",
+        ),
+        # Contract 5.0.0 (migration 0012): only a flow of the simulated stream has (synthetic)
+        # IPs, and a port or protocol only when the source data has them.
+        CheckConstraint(
+            """("origenSolicitud" = 'sensor')
+                 = ("ipOrigenSolicitud" IS NOT NULL AND "ipDestinoSolicitud" IS NOT NULL)
+            AND ("origenSolicitud" = 'sensor'
+                 OR ("puertoDestinoSolicitud" IS NULL AND "protocoloSolicitud" IS NULL))""",
+            name="red",
+        ),
+        CheckConstraint(
+            '"puertoDestinoSolicitud" IS NULL OR "puertoDestinoSolicitud" BETWEEN 0 AND 65535',
+            name="puerto",
+        ),
+        CheckConstraint(
+            '"protocoloSolicitud" IS NULL OR char_length("protocoloSolicitud") BETWEEN 1 AND 20',
+            name="protocolo",
         ),
         CheckConstraint(
             """"etiquetaRealSolicitud" IS NULL
@@ -419,6 +449,11 @@ class ClassificationRequest(Base):
         ),
         Index("ix_solicitud_fechaSolicitud", text('"fechaSolicitud" DESC')),
         Index("ix_solicitud_origen_fecha", "origenSolicitud", text('"fechaSolicitud" DESC')),
+        Index(
+            "ix_solicitud_codigoFlujoSolicitud",
+            "codigoFlujoSolicitud",
+            postgresql_where=text('"codigoFlujoSolicitud" IS NOT NULL'),
+        ),
         Index(
             "ix_solicitud_loteSolicitud",
             "loteSolicitud",
@@ -446,6 +481,13 @@ class ClassificationRequest(Base):
     )
     features: Mapped[dict[str, Any] | None] = mapped_column("atributosSolicitud", JSONB)
     batch_id: Mapped[uuid.UUID | None] = mapped_column("loteSolicitud", UUID(as_uuid=True))
+    # Contract 5.0.0 (migration 0012): a flow of the simulated stream. `true_label` holds its
+    # dataset label, used ONLY for the live evaluation, never for alerts, severity or verdicts.
+    stream_flow_id: Mapped[int | None] = mapped_column("codigoFlujoSolicitud", BigInteger)
+    source_ip: Mapped[str | None] = mapped_column("ipOrigenSolicitud", INET)
+    destination_ip: Mapped[str | None] = mapped_column("ipDestinoSolicitud", INET)
+    destination_port: Mapped[int | None] = mapped_column("puertoDestinoSolicitud", Integer)
+    protocol: Mapped[str | None] = mapped_column("protocoloSolicitud", Text)
 
     classifications: Mapped[list[Classification]] = relationship(
         back_populates="request", cascade="all, delete-orphan"
@@ -819,3 +861,157 @@ class Worker(Base):
     )
     started_at: Mapped[datetime] = mapped_column("fechaInicioTrabajador", TS, nullable=False)
     heartbeat_at: Mapped[datetime] = mapped_column("fechaLatidoTrabajador", TS, nullable=False)
+
+
+class Alert(Base):
+    """Contract 5.0.0 (migration 0012): one alert per group of flows of the simulated stream
+    (same simulated source and majority family within the grouping window)."""
+
+    __tablename__ = "alerta"
+    __table_args__ = (
+        CheckConstraint(
+            '("fechaCierreAlerta" IS NOT NULL) = ("estadoAlerta" = \'cerrada\')',
+            name="cierre",
+        ),
+        CheckConstraint('"ocurrenciasAlerta" >= 1', name="ocurrencias"),
+        CheckConstraint("\"familiaAlerta\" NOT IN ('Benigno', 'Ataque')", name="familia"),
+        CheckConstraint('"fechaUltimaAlerta" >= "fechaCreacionAlerta"', name="ultima"),
+        Index("ix_alerta_estado_fecha", "estadoAlerta", text('"fechaCreacionAlerta" DESC')),
+        Index(
+            "ix_alerta_agrupacion",
+            "ipOrigenAlerta",
+            "familiaAlerta",
+            text('"fechaUltimaAlerta" DESC'),
+            postgresql_where=text("\"estadoAlerta\" IN ('nueva', 'en_revision')"),
+        ),
+        Index(
+            "ix_alerta_idUsuario",
+            "idUsuario",
+            postgresql_where=text('"idUsuario" IS NOT NULL'),
+        ),
+        Index(
+            "ix_alerta_notificacion",
+            "fechaCreacionAlerta",
+            postgresql_where=text('"fechaNotificacionAlerta" IS NULL'),
+        ),
+    )
+
+    id: Mapped[int] = pk("idAlerta")
+    # The flow that opened the alert.
+    request_id: Mapped[int] = mapped_column(
+        "idSolicitud",
+        ForeignKey("solicitud.idSolicitud", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    assignee_id: Mapped[int | None] = mapped_column(
+        "idUsuario", ForeignKey("usuario.idUsuario", ondelete="RESTRICT")
+    )
+    source_ip: Mapped[str] = mapped_column("ipOrigenAlerta", INET, nullable=False)
+    family: Mapped[TrafficClass] = mapped_column(
+        "familiaAlerta", pg_enum(TrafficClass), nullable=False
+    )
+    severity: Mapped[Severity] = mapped_column("severidadAlerta", pg_enum(Severity), nullable=False)
+    state: Mapped[AlertState] = mapped_column(
+        "estadoAlerta", pg_enum(AlertState), nullable=False, server_default=text("'nueva'")
+    )
+    occurrences: Mapped[int] = mapped_column(
+        "ocurrenciasAlerta", Integer, nullable=False, server_default=text("1")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        "fechaCreacionAlerta", TS, nullable=False, server_default=func.now()
+    )
+    last_seen_at: Mapped[datetime] = mapped_column(
+        "fechaUltimaAlerta", TS, nullable=False, server_default=func.now()
+    )
+    closed_at: Mapped[datetime | None] = mapped_column("fechaCierreAlerta", TS)
+    notified_at: Mapped[datetime | None] = mapped_column("fechaNotificacionAlerta", TS)
+
+    assignee: Mapped[User | None] = relationship()
+    flows: Mapped[list[AlertFlow]] = relationship(
+        back_populates="alert", order_by="AlertFlow.id", cascade="all, delete-orphan"
+    )
+    verdict: Mapped[Verdict | None] = relationship(
+        back_populates="alert", uselist=False, cascade="all, delete-orphan"
+    )
+
+
+class AlertFlow(Base):
+    """A flow of an alert, with the severity of that flow alone."""
+
+    __tablename__ = "alertaSolicitud"
+
+    id: Mapped[int] = pk("idAlertaSolicitud")
+    alert_id: Mapped[int] = mapped_column(
+        "idAlerta", ForeignKey("alerta.idAlerta", ondelete="CASCADE"), nullable=False, index=True
+    )
+    request_id: Mapped[int] = mapped_column(
+        "idSolicitud",
+        ForeignKey("solicitud.idSolicitud", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    severity: Mapped[Severity] = mapped_column(
+        "severidadAlertaSolicitud", pg_enum(Severity), nullable=False
+    )
+    added_at: Mapped[datetime] = mapped_column(
+        "fechaAlertaSolicitud", TS, nullable=False, server_default=func.now()
+    )
+
+    alert: Mapped[Alert] = relationship(back_populates="flows")
+    request: Mapped[ClassificationRequest] = relationship()
+
+
+class Verdict(Base):
+    """The analyst's real class for an alert: every flow of the alert becomes a labeled
+    example for retraining."""
+
+    __tablename__ = "veredicto"
+    __table_args__ = (
+        CheckConstraint("\"claseVeredicto\" <> 'Ataque'", name="clase"),
+        CheckConstraint(
+            '"comentarioVeredicto" IS NULL'
+            ' OR char_length("comentarioVeredicto") BETWEEN 1 AND 2000',
+            name="comentario",
+        ),
+    )
+
+    id: Mapped[int] = pk("idVeredicto")
+    alert_id: Mapped[int] = mapped_column(
+        "idAlerta", ForeignKey("alerta.idAlerta", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        "idUsuario", ForeignKey("usuario.idUsuario", ondelete="RESTRICT"), nullable=False
+    )
+    true_class: Mapped[TrafficClass] = mapped_column(
+        "claseVeredicto", pg_enum(TrafficClass), nullable=False
+    )
+    comment: Mapped[str | None] = mapped_column("comentarioVeredicto", Text)
+    recorded_at: Mapped[datetime] = mapped_column(
+        "fechaVeredicto", TS, nullable=False, server_default=func.now()
+    )
+
+    alert: Mapped[Alert] = relationship(back_populates="verdict")
+    user: Mapped[User] = relationship(lazy="joined")
+
+
+class Notification(Base):
+    """A digest email (one per window, to every recipient), for the hourly cap."""
+
+    __tablename__ = "notificacion"
+    __table_args__ = (
+        CheckConstraint(
+            '"alertasNotificacion" >= 1 AND "destinatariosNotificacion" >= 0 '
+            'AND "enviadosNotificacion" BETWEEN 0 AND "destinatariosNotificacion"',
+            name="cantidades",
+        ),
+        Index("ix_notificacion_fecha", text('"fechaNotificacion" DESC')),
+    )
+
+    id: Mapped[int] = pk("idNotificacion")
+    sent_at: Mapped[datetime] = mapped_column(
+        "fechaNotificacion", TS, nullable=False, server_default=func.now()
+    )
+    alerts: Mapped[int] = mapped_column("alertasNotificacion", Integer, nullable=False)
+    recipients: Mapped[int] = mapped_column("destinatariosNotificacion", Integer, nullable=False)
+    sent: Mapped[int] = mapped_column("enviadosNotificacion", Integer, nullable=False)

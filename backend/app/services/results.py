@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.schemas import ClassificationOut, ModelResult
-from app.db.enums import JobState, ModelType
+from app.db.enums import FlowOrigin, JobState, ModelType
 from app.db.models import Classification, ClassificationRequest, User
 
 TYPE_ORDER = {ModelType.RF: 0, ModelType.XGB: 1, ModelType.QSVC: 2, ModelType.SVM: 3}
@@ -65,7 +65,14 @@ def to_out(
                 requested_at=r.requested_at,
                 username=users.get(r.user_id, ""),
                 test_flow_id=r.test_flow_id,
-                true_label=r.true_label,
+                # The dataset label of a stream flow is only for the live evaluation: never
+                # shown next to the models' answers (it would bias the analyst's verdict).
+                true_label=None if r.origin == FlowOrigin.SENSOR else r.true_label,
+                stream_flow_id=r.stream_flow_id,
+                source_ip=str(r.source_ip) if r.source_ip else None,
+                destination_ip=str(r.destination_ip) if r.destination_ip else None,
+                destination_port=r.destination_port,
+                protocol=r.protocol,
                 results=results,
                 disagreement=len(done) > 1,
                 features=r.features if with_features else None,

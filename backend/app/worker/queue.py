@@ -12,8 +12,9 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from app.db.enums import JobState, TrafficClass
+from app.db.enums import FlowOrigin, JobState, TrafficClass
 from app.db.models import Classification, ClassificationRequest, Model
+from app.services import alerts
 
 MAX_ATTEMPTS = 3
 TIMEOUT_S = 60.0
@@ -75,6 +76,8 @@ def _now() -> datetime:
 
 
 def complete(db: Session, job_id: int, predicted: str, score: float, time_ms: float) -> None:
+    """Store the QSVC answer and, for a flow of the simulated stream, recompute its alert
+    (contract 5.0.0) in the same transaction."""
     db.execute(
         update(Classification)
         .where(Classification.id == job_id)
@@ -87,6 +90,12 @@ def complete(db: Session, job_id: int, predicted: str, score: float, time_ms: fl
             finished_at=_now(),
         )
     )
+    request_id = db.execute(
+        select(Classification.request_id).where(Classification.id == job_id)
+    ).scalar_one()
+    request = db.get(ClassificationRequest, request_id)
+    if request is not None and request.origin == FlowOrigin.SENSOR:
+        alerts.on_flow_classified(db, request)
     db.commit()
 
 

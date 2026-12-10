@@ -34,9 +34,12 @@ class FlowOrigin(StrEnum):
     TEST = "prueba"
     MANUAL = "manual"
     BATCH = "lote"
-    # Legacy (live simulation removed by migration 0008, 01/12): kept so the requests it created
-    # stay readable in the history; the application never creates new ones.
+    # Legacy (the test-set replay removed by migration 0008, 01/12): kept so the requests it
+    # created stay readable; the application never creates new ones.
     SIMULATION = "simulacion"
+    # Contract 5.0.0 (migration 0012): a flow of the simulated stream (the IDS sensor), drawn
+    # from the cleaned pool without the common test set nor any training subsample.
+    SENSOR = "sensor"
 
 
 class JobState(StrEnum):
@@ -98,8 +101,8 @@ class EventType(StrEnum):
     TRAINING_CREATED = "alta_entrenamiento"
     TRAINING_FINISHED = "fin_entrenamiento"
     DATASET_CLASSIFICATION_CREATED = "alta_clasificacion_conjunto"
-    # Legacy (alerts, verdicts and live simulation removed by migration 0008, 01/12): the audit
-    # log is append-only, so these values stay readable; the application never writes them.
+    # Alerts, verdicts and the simulated stream (written again from contract 5.0.0, migration
+    # 0012; `retroalimentacion` is the analyst's verdict).
     ALERT_STATE_CHANGED = "cambio_estado_alerta"
     ALERT_ASSIGNED = "asignacion_alerta"
     ALERT_COMMENTED = "comentario_alerta"
@@ -132,31 +135,42 @@ class EventType(StrEnum):
 class SettingKey(StrEnum):
     BATCH_MAX_MB = "lote_tamano_maximo_mb"
     BATCH_MAX_QSVC_ROWS = "lote_filas_maximas_qsvc"
-    DATASET_MAX_MB = "conjunto_tamano_maximo_mb"
-    DATASET_MIN_ATTRIBUTES = "conjunto_atributos_minimos"
-    DATASET_MAX_CLASSES = "conjunto_clases_maximas"
-    DATASET_MIN_ROWS_PER_CLASS = "conjunto_filas_minimas_clase"
-    DATASET_MAX_TRAIN_ROWS = "conjunto_filas_maximas_entrenamiento"
-    DATASET_MAX_CLASSIFY_ROWS = "conjunto_filas_maximas_clasificacion"
-    DATASET_RETENTION_DAYS = "conjunto_retencion_dias"
     TRAINING_MAX_MINUTES = "entrenamiento_tiempo_maximo_min"
-    # Contract 3.0.0 (migration 0008): queued + running trainings allowed per user.
-    TRAINING_MAX_PER_USER = "entrenamientos_maximos_usuario"
-    # Contract 3.1.0 (migration 0009): how accounts are created (a string, not a number).
-    REGISTRATION_MODE = "registro_usuarios"
+    # Contract 5.0.0 (migration 0012): the IDS.
+    SIMULATION_MAX_RATE = "simulacion_tasa_maxima"
+    ALERT_GROUPING_MINUTES = "alerta_ventana_agrupacion_min"
+    NOTIFY_MIN_SEVERITY = "notificacion_severidad_minima"
+    NOTIFY_WINDOW_MINUTES = "notificacion_ventana_min"
+    NOTIFY_MAX_PER_HOUR = "notificacion_correos_maximos_hora"
 
 
-class RegistrationMode(StrEnum):
-    """Values of the `registro_usuarios` setting."""
+class Severity(StrEnum):
+    """Contract 5.0.0: alert severity (most severe first)."""
 
-    WITH_APPROVAL = "con_aprobacion"
-    OPEN = "abierto"
-    CLOSED = "cerrado"
+    CRITICAL = "critica"
+    HIGH = "alta"
+    MEDIUM = "media"
+    LOW = "baja"
+
+
+SEVERITY_RANK = {Severity.CRITICAL: 4, Severity.HIGH: 3, Severity.MEDIUM: 2, Severity.LOW: 1}
+
+
+class AlertState(StrEnum):
+    """Contract 5.0.0: Nueva -> En revisión -> Confirmada / Falso positivo -> Cerrada."""
+
+    NEW = "nueva"
+    IN_REVIEW = "en_revision"
+    CONFIRMED = "confirmada"
+    FALSE_POSITIVE = "falso_positivo"
+    CLOSED = "cerrada"
+
+
+OPEN_ALERT_STATES = (AlertState.NEW, AlertState.IN_REVIEW)
 
 
 class Permission(StrEnum):
-    """Stable permission codes (table `permiso`, seeded by migrations 0001, 0002, 0003 and 0008;
-    0008 removed the alert, verdict and simulation permissions)."""
+    """Stable permission codes (table `permiso`; catalog of migration 0012, the IDS)."""
 
     VIEW_DASHBOARD = "ver_panel"
     CLASSIFY = "clasificar_flujos"
@@ -165,12 +179,10 @@ class Permission(StrEnum):
     MANAGE_PROFILES = "gestionar_perfiles"
     VIEW_AUDIT = "ver_auditoria"
     EDIT_SETTINGS = "modificar_configuracion"
-    VIEW_LAB = "ver_laboratorio"
-    MANAGE_DATASETS = "gestionar_conjuntos_datos"
-    TRAIN_MODELS = "entrenar_modelos"
     VIEW_SYSTEM_STATUS = "ver_estado_sistema"
-    VIEW_ALL_DATASETS = "ver_todos_los_conjuntos"
-    VIEW_ALL_EXPERIMENTS = "ver_todos_los_experimentos"
+    VIEW_ALERTS = "ver_alertas"
+    MANAGE_ALERTS = "gestionar_alertas"
+    CONTROL_SIMULATION = "controlar_simulacion"
 
 
 class DatasetPurpose(StrEnum):
@@ -214,4 +226,6 @@ PG_ENUM_NAMES: dict[type[StrEnum], str] = {
     DeletionReason: "enumMotivoEliminacion",
     WorkerType: "enumTipoTrabajador",
     UserState: "enumEstadoUsuario",
+    Severity: "enumSeveridad",
+    AlertState: "enumEstadoAlerta",
 }

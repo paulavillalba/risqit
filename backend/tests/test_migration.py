@@ -33,7 +33,12 @@ TABLES = {
     "modeloEntrenado",
     "clasificacionConjunto",
     "trabajador",
-}  # 0008 dropped alerta, comentarioAlerta and retroalimentacion
+    # contract 5.0.0 (migration 0012): the IDS
+    "alerta",
+    "alertaSolicitud",
+    "veredicto",
+    "notificacion",
+}  # 0008 dropped the old alerta, comentarioAlerta and retroalimentacion
 
 
 @pytest.fixture
@@ -126,18 +131,24 @@ def test_seeds_match_p29(db):
         by_profile.setdefault(profile, set()).add(code)
     assert by_profile == {
         "Administrador": {p.value for p in Permission},
-        # Replanteo 01/12 (migration 0008, docs/db-schema.md, section 22)
-        "Investigador": {
+        # Contract 5.0.0 (migration 0012, docs/db-schema.md, section 26)
+        "Analista": {
             "ver_panel",
+            "ver_alertas",
+            "gestionar_alertas",
             "clasificar_flujos",
             "ver_historial",
-            "ver_laboratorio",
-            "gestionar_conjuntos_datos",
-            "entrenar_modelos",
+            "ver_estado_sistema",
         },
-        "Lector": {"ver_panel", "ver_laboratorio", "ver_todos_los_experimentos"},
+        "Auditor": {
+            "ver_panel",
+            "ver_alertas",
+            "ver_historial",
+            "ver_auditoria",
+            "ver_estado_sistema",
+        },
     }
-    assert len(by_profile["Administrador"]) == 13
+    assert len(by_profile["Administrador"]) == 11
     settings = dict(
         db.execute(
             text('SELECT "claveConfiguracion"::text, "valorConfiguracion" FROM configuracion')
@@ -146,16 +157,12 @@ def test_seeds_match_p29(db):
     assert settings == {
         SettingKey.BATCH_MAX_MB.value: 5,
         SettingKey.BATCH_MAX_QSVC_ROWS.value: 100,
-        SettingKey.DATASET_MAX_MB.value: 50,
-        SettingKey.DATASET_MIN_ATTRIBUTES.value: 2,
-        SettingKey.DATASET_MAX_CLASSES.value: 10,
-        SettingKey.DATASET_MIN_ROWS_PER_CLASS.value: 10,
-        SettingKey.DATASET_MAX_TRAIN_ROWS.value: 2000,
-        SettingKey.DATASET_MAX_CLASSIFY_ROWS.value: 10000,
-        SettingKey.DATASET_RETENTION_DAYS.value: 30,
         SettingKey.TRAINING_MAX_MINUTES.value: 120,
-        SettingKey.TRAINING_MAX_PER_USER.value: 2,
-        SettingKey.REGISTRATION_MODE.value: "con_aprobacion",  # migration 0009
+        SettingKey.SIMULATION_MAX_RATE.value: 5,  # migration 0012
+        SettingKey.ALERT_GROUPING_MINUTES.value: 5,
+        SettingKey.NOTIFY_MIN_SEVERITY.value: "alta",
+        SettingKey.NOTIFY_WINDOW_MINUTES.value: 5,
+        SettingKey.NOTIFY_MAX_PER_HOUR.value: 12,
     }
 
 
@@ -598,4 +605,66 @@ def test_0011_splits_full_names_into_given_names_and_surnames(empty_db):
             ("sint-tres", "Ana María Sintética"),
             ("sint-uno", "Madonna"),
         ]
+    engine.dispose()
+
+
+def test_0012_ids_renames_profiles_sets_grants_and_goes_back(empty_db):
+    """Contract 5.0.0: 0012 renames Investigador/Lector to Analista/Auditor with the IDS grants,
+    audits it in a deployment with users, swaps the settings and adds the alert tables; its
+    downgrade restores 0011 (names, grants, settings). Synthetic user."""
+    cfg = alembic_config(empty_db)
+    command.upgrade(cfg, "0011")
+    engine = create_engine(empty_db)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                'INSERT INTO usuario ("idPerfil", "nombreUsuario", "hashContrasenaUsuario") '
+                "SELECT \"idPerfil\", 'sint-ana', 'x' FROM perfil "
+                "WHERE \"nombrePerfil\" = 'Investigador'"
+            )
+        )
+    command.upgrade(cfg, "0012")
+    grants = text(
+        'SELECT pm."codigoPermiso" FROM perfil pe JOIN "perfilPermiso" pp USING ("idPerfil") '
+        'JOIN permiso pm USING ("idPermiso") WHERE pe."nombrePerfil" = :n ORDER BY 1'
+    )
+    with engine.begin() as conn:
+        names = conn.execute(text('SELECT "nombrePerfil" FROM perfil ORDER BY 1')).scalars()
+        assert list(names) == ["Administrador", "Analista", "Auditor"]
+        assert "gestionar_alertas" in conn.execute(grants, {"n": "Analista"}).scalars().all()
+        assert "ver_auditoria" in conn.execute(grants, {"n": "Auditor"}).scalars().all()
+        assert (
+            conn.execute(
+                text(
+                    'SELECT p."nombrePerfil" FROM usuario u JOIN perfil p USING ("idPerfil") '
+                    "WHERE u.\"nombreUsuario\" = 'sint-ana'"
+                )
+            ).scalar_one()
+            == "Analista"
+        )
+        audited = (
+            conn.execute(
+                text(
+                    'SELECT "detalleRegistroEvento" FROM "registroEvento" '
+                    "WHERE \"detalleRegistroEvento\"->>'origen' = 'migracion 0012'"
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert {d["nombrePerfil"] for d in audited} >= {"Analista", "Auditor"}
+        tables = set(inspect(conn).get_table_names())
+        assert {"alerta", "alertaSolicitud", "veredicto", "notificacion"} <= tables
+    command.downgrade(cfg, "0011")
+    with engine.begin() as conn:
+        names = conn.execute(text('SELECT "nombrePerfil" FROM perfil ORDER BY 1')).scalars()
+        assert list(names) == ["Administrador", "Investigador", "Lector"]
+        assert "entrenar_modelos" in conn.execute(grants, {"n": "Investigador"}).scalars().all()
+        keys = (
+            conn.execute(text('SELECT "claveConfiguracion"::text FROM configuracion'))
+            .scalars()
+            .all()
+        )
+        assert "registro_usuarios" in keys and "notificacion_ventana_min" not in keys
+        assert "alerta" not in set(inspect(conn).get_table_names())
     engine.dispose()
